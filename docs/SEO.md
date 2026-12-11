@@ -31,6 +31,14 @@ for compatibility, but sitemap discovery must not depend on it. Submit the
 sitemap directly in Search Console. If the host-root repository is managed
 separately, its robots.txt can also advertise this project's sitemap.
 
+## AI assistants
+
+`website/llms.txt` is a plain-text summary of ExileWorth for AI assistants and
+their search tools. Keep its facts, download links and guide list in step with
+the README and website whenever a release or guide changes. The
+`guides/mac-price-checker/` comparison cites other tools' GitHub release files;
+re-check them and update the "Checked" date when editing that page.
+
 ## Content maintenance
 
 Keep requirements, shortcuts and troubleshooting aligned with the README and app

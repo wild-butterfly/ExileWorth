@@ -1040,3 +1040,33 @@ kbd + kbd {
     flex-wrap: wrap;
   }
 }
+
+.table-wrap {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.table-wrap table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.table-wrap th,
+.table-wrap td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table-wrap thead th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.note {
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
