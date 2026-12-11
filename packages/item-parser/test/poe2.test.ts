@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseItemText } from '../src';
@@ -102,5 +102,92 @@ describe('parseItemText — Path of Exile 2', () => {
       quality: 20,
       requirements: { level: 86, int: 180 },
     });
+  });
+
+  // The Mac client copies with Ctrl+Option+C, the advanced description:
+  // each modifier is preceded by a { … } line and carries its roll range.
+  it('parses an advanced (Ctrl+Option+C) copy like the plain one', () => {
+    const advanced = parseOk('poe2-rare-ring-advanced.txt');
+    if (advanced.kind !== 'equipment') throw new Error('expected equipment');
+    expect(advanced).toMatchObject({
+      name: 'Vortex Loop',
+      baseType: 'Sapphire Ring',
+      itemLevel: 79,
+      requirements: { level: 52 },
+      unknownLines: [],
+    });
+    expect(
+      advanced.modifiers.map(({ text, type, range }) => ({ text, type, range })),
+    ).toEqual([
+      { text: '+25% to Cold Resistance', type: 'implicit', range: { min: 20, max: 30 } },
+      {
+        text: '+152 to Accuracy Rating',
+        type: 'explicit',
+        range: { min: 124, max: 167 },
+      },
+      { text: '+34 to maximum Life', type: 'explicit', range: { min: 30, max: 39 } },
+      { text: '+12% to Fire Resistance', type: 'explicit', range: { min: 11, max: 15 } },
+      {
+        text: '+16% to Lightning Resistance',
+        type: 'explicit',
+        range: { min: 16, max: 20 },
+      },
+    ]);
+    expect(advanced.modifiers[1]?.annotation).toMatchObject({
+      affix: 'prefix',
+      name: 'Precise',
+      tier: 3,
+    });
+  });
+
+  it('parses a unique, leaving its flavour text out of the modifiers', () => {
+    const item = parseOk('poe2-unique-amulet.txt');
+    if (item.kind !== 'equipment') throw new Error('expected equipment');
+    expect(item).toMatchObject({
+      rarity: 'unique',
+      name: 'Astramentis',
+      baseType: 'Stellar Amulet',
+      requirements: { level: 64 },
+    });
+    expect(item.modifiers).toEqual([
+      { text: '+13 to all Attributes', type: 'implicit' },
+      { text: '+94 to all Attributes', type: 'explicit' },
+      { text: '-4 Physical Damage taken from Attack Hits', type: 'explicit' },
+    ]);
+  });
+
+  it('parses an unidentified PoE 2 weapon with its base and totals', () => {
+    const item = parseOk('poe2-unidentified-quarterstaff.txt');
+    if (item.kind !== 'equipment') throw new Error('expected equipment');
+    expect(item).toMatchObject({
+      identified: false,
+      baseType: 'Striking Quarterstaff',
+      requirements: { level: 65, dex: 121, int: 50 },
+      modifiers: [],
+    });
+    expect(item.properties).toMatchObject({ criticalChance: 10, physicalDps: 97.3 });
+  });
+
+  it('parses a stack of exalted orbs, the PoE 2 price currency', () => {
+    expect(parseOk('poe2-currency-exalted.txt')).toMatchObject({
+      kind: 'currency',
+      name: 'Exalted Orb',
+      stackSize: { current: 17, max: 20 },
+    });
+  });
+
+  it('reads every PoE 2 copy the same with Windows or Mac line endings', () => {
+    const dir = join(__dirname, 'fixtures');
+    const names = readdirSync(dir).filter((name) => name.startsWith('poe2-'));
+    expect(names.length).toBeGreaterThanOrEqual(10);
+    for (const name of names) {
+      const text = readFileSync(join(dir, name), 'utf8');
+      const lf = parseItemText(text.replace(/\r\n/g, '\n'));
+      const crlf = parseItemText(text.replace(/\r?\n/g, '\r\n'));
+      if (!lf.ok || !crlf.ok) throw new Error(`${name} did not parse`);
+      const { rawText: _lf, ...lfItem } = lf.item;
+      const { rawText: _crlf, ...crlfItem } = crlf.item;
+      expect(crlfItem, name).toEqual(lfItem);
+    }
   });
 });

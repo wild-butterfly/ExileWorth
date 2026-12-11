@@ -1,0 +1,20 @@
+Item Class: Rings
+Rarity: Rare
+Vortex Loop
+Sapphire Ring
+--------
+Requires: Level 52
+--------
+Item Level: 79
+--------
+{ Implicit Modifier — Elemental, Cold, Resistance }
++25(20-30)% to Cold Resistance (implicit)
+--------
+{ Prefix Modifier "Precise" (Tier: 3) — Attack }
++152(124-167) to Accuracy Rating
+{ Prefix Modifier "Hale" (Tier: 6) — Life }
++34(30-39) to maximum Life
+{ Suffix Modifier "of the Salamander" (Tier: 7) — Elemental, Fire, Resistance }
++12(11-15)% to Fire Resistance
+{ Suffix Modifier "of the Squall" (Tier: 6) — Elemental, Lightning, Resistance }
++16(16-20)% to Lightning Resistance

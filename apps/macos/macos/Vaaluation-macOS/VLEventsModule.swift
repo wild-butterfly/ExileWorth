@@ -56,11 +56,13 @@ final class VLEventsModule: RCTEventEmitter {
   }
 
   /// Fired after a price-check hotkey successfully captured item text.
-  static func emitItemCopied(text: String, persistent: Bool) {
+  /// `game` is the client it was copied from; `switched` is true when that
+  /// moved price checks to the other game.
+  static func emitItemCopied(text: String, persistent: Bool, game: String, switched: Bool) {
     guard let instance = shared, instance.hasListeners else { return }
     instance.sendEvent(
       withName: "vl:item-copied",
-      body: ["text": text, "persistent": persistent]
+      body: ["text": text, "persistent": persistent, "game": game, "switched": switched]
     )
   }
 

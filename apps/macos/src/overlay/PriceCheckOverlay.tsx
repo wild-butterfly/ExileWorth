@@ -9,6 +9,11 @@ import {
   View,
 } from 'react-native';
 import { parseItemText } from '@vaaluation/item-parser';
+import {
+  LISTING_STATUSES,
+  gameLabel,
+  listingStatusLabel,
+} from '@vaaluation/shared-types';
 import type { Game, ListingStatus, ParsedItem } from '@vaaluation/shared-types';
 import type {
   PriceDistribution,
@@ -62,6 +67,17 @@ type SearchState =
   | { status: 'error'; message: string; rateLimited?: boolean };
 
 const round = formatAmount;
+
+/** The footer chip's label for each seller filter. */
+function shortListingStatus(status: ListingStatus): string {
+  return status === 'securable' ? 'Instant' : status === 'online' ? 'In person' : 'Both';
+}
+
+/** The next seller filter, so one chip can offer all three. */
+function nextListingStatus(status: ListingStatus): ListingStatus {
+  const index = LISTING_STATUSES.indexOf(status);
+  return LISTING_STATUSES[(index + 1) % LISTING_STATUSES.length] ?? 'securable';
+}
 
 /**
  * The only currency a chaos price is worth restating in.
@@ -126,12 +142,14 @@ export function PriceCheckOverlay({
   leagueError,
   game,
   listingStatus,
+  onListingStatusChange,
 }: {
   league: string | null;
   /** Which game's trade site the league belongs to. */
   game: Game;
   /** Which sellers to count: Instant Buyout, In Person, or both. */
   listingStatus: ListingStatus;
+  onListingStatusChange: (status: ListingStatus) => void;
   leagueError: string | null;
   onContentHeight: (height: number) => void;
 }) {
@@ -140,6 +158,19 @@ export function PriceCheckOverlay({
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const [item, setItem] = useState<ParsedItem | null>(null);
+  /**
+   * The client the item was copied from. A copy from the other game switches
+   * games first; until `game` has caught up, nothing is searched, so the item
+   * never reaches the wrong game's trade site.
+   */
+  const [itemGame, setItemGame] = useState<Game | null>(null);
+  const [switchedTo, setSwitchedTo] = useState<Game | null>(null);
+  const ready = itemGame === null || itemGame === game;
+  // Once the games match the wait is over; a later manual switch re-prices
+  // the same item on the other game, as it always has.
+  useEffect(() => {
+    if (itemGame !== null && itemGame === game) setItemGame(null);
+  }, [itemGame, game]);
   const [parseError, setParseError] = useState<string | null>(null);
   const [filters, setFilters] = useState<SelectableFilter[]>([]);
   const [state, setState] = useState<SearchState>({ status: 'idle' });
@@ -160,8 +191,10 @@ export function PriceCheckOverlay({
 
   useEffect(
     () =>
-      onItemCopied(({ text }) => {
+      onItemCopied(({ text, game: copiedFrom, switched }) => {
         const parsed = parseItemText(text);
+        setItemGame(copiedFrom);
+        setSwitchedTo(switched ? copiedFrom : null);
         searchRevision.current++;
         setFilters([]);
         setState({ status: 'idle' });
@@ -191,7 +224,7 @@ export function PriceCheckOverlay({
     setFilters([]);
     setCombined(false);
     setDirty(false);
-    if (item === null || league === null) {
+    if (item === null || league === null || !ready) {
       setFilters([]);
       return;
     }
@@ -199,11 +232,11 @@ export function PriceCheckOverlay({
     return () => {
       searchRevision.current++;
     };
-  }, [item, league, game, cooldown.start]);
+  }, [item, league, game, ready, listingStatus, cooldown.start]);
 
   const runSearch = useCallback(
     async (withFilters: SelectableFilter[] = filters, automatic = false) => {
-      if (item === null || league === null || cooldown.seconds > 0) return;
+      if (item === null || league === null || !ready || cooldown.seconds > 0) return;
       const revision = ++searchRevision.current;
       setState({ status: 'searching' });
       try {
@@ -280,7 +313,7 @@ export function PriceCheckOverlay({
         });
       }
     },
-    [item, league, game, listingStatus, filters, cooldown.seconds, cooldown.start],
+    [item, league, game, ready, listingStatus, filters, cooldown.seconds, cooldown.start],
   );
 
   runSearchRef.current = (withFilters) => {
@@ -437,6 +470,12 @@ export function PriceCheckOverlay({
                 onValidityChange={setValidMinimums}
               />
 
+              {switchedTo !== null ? (
+                <Text style={styles.notice}>
+                  Copied from {gameLabel(switchedTo)}, so prices now come from its trade
+                  site.
+                </Text>
+              ) : null}
               {leagueError !== null ? (
                 <Text style={styles.error}>{leagueError}</Text>
               ) : null}
@@ -557,6 +596,17 @@ export function PriceCheckOverlay({
                   : 'Search'}
             </Text>
           )}
+        </Pressable>
+        {/* Which sellers count. Tapping steps through the three choices; In
+          Person bait listings are why PoE 2 starts on Instant Buyout. */}
+        <Pressable
+          style={styles.ghost}
+          accessibilityRole="button"
+          accessibilityLabel={`Sellers: ${listingStatusLabel(listingStatus)}. Change`}
+          onPress={() => onListingStatusChange(nextListingStatus(listingStatus))}
+          disabled={state.status === 'searching'}
+        >
+          <Text style={styles.ghostText}>{shortListingStatus(listingStatus)} ▾</Text>
         </Pressable>
         <View style={{ marginLeft: 'auto', zIndex: 30 }}>
           {state.status !== 'exchange' ? (
@@ -766,6 +816,14 @@ function makeStyles(theme: Theme) {
       color: semantic.down,
       paddingHorizontal: spacing.xl,
       paddingVertical: spacing.sm,
+    },
+    notice: {
+      fontFamily: fonts.sans,
+      fontSize: scale.caption,
+      color: palette.secondary,
+      paddingHorizontal: spacing.xl,
+      paddingVertical: spacing.sm,
+      lineHeight: 16,
     },
     warning: {
       fontFamily: fonts.sans,

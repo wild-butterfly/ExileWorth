@@ -170,6 +170,18 @@ describe('PoE 2 stat mapping', () => {
     ).toBe('explicit.stat_803737631');
   });
 
+  it('maps an advanced (Mac) copy to the same stats as the plain copy', () => {
+    const index = stats();
+    const ids = (name: string) =>
+      buildFilters(item(name), index)
+        .filter((filter) => filter.kind === 'stat')
+        .map((filter) => filter.statId);
+    // The plain ring also has a desecrated modifier the advanced one lacks.
+    const plain = ids('poe2-rare-ring.txt').filter((id) => !id.startsWith('desecrated.'));
+    expect(ids('poe2-rare-ring-advanced.txt')).toEqual(plain);
+    expect(plain).toHaveLength(5);
+  });
+
   it('does not apply PoE 2 unsigned matching to a PoE 1 catalogue', () => {
     const poe1 = new StatIndex([
       {

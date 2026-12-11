@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { parseItemText } from '@vaaluation/item-parser';
-import type { ParsedItem } from '@vaaluation/shared-types';
+import type { Game, ParsedItem } from '@vaaluation/shared-types';
 import type {
   PriceSummary,
   PriceWarning,
@@ -97,6 +97,18 @@ export function PriceCheckScreen() {
 
   const parsed = useMemo(() => parseItemText(text), [text]);
   const item = parsed.ok ? parsed.item : null;
+  /**
+   * The client a hotkey copy came from, while `game` has yet to follow it.
+   * Nothing is looked up until it has, so the item never reaches the other
+   * game's trade site.
+   */
+  const [itemGame, setItemGame] = useState<Game | null>(null);
+  const ready = itemGame === null || itemGame === game;
+  useEffect(() => {
+    if (itemGame !== null && itemGame === game) setItemGame(null);
+  }, [itemGame, game]);
+  const gameRef = useRef(game);
+  gameRef.current = game;
 
   const league = resolveLeagueId(leagues, selectedLeagueId(settings));
   useEffect(() => {
@@ -108,11 +120,15 @@ export function PriceCheckScreen() {
   // A price-check hotkey fills this screen with the copied item.
   useEffect(
     () =>
-      onItemCopied(({ text: copied }) => {
+      onItemCopied(({ text: copied, game: copiedFrom }) => {
         setText(copied);
         setState({ status: 'idle' });
+        setItemGame(copiedFrom);
+        if (copiedFrom !== null && copiedFrom !== gameRef.current) {
+          update({ game: copiedFrom });
+        }
       }),
-    [],
+    [update],
   );
 
   // Recompute selectable filters whenever the item changes.
@@ -123,7 +139,7 @@ export function PriceCheckScreen() {
     setFilters([]);
     setCombined(false);
     setDirty(false);
-    if (item === null || league === null) {
+    if (item === null || league === null || !ready) {
       setFilters([]);
       return;
     }
@@ -155,10 +171,10 @@ export function PriceCheckScreen() {
     return () => {
       cancelled = true;
     };
-  }, [item, league, game, cooldown.start]);
+  }, [item, league, game, ready, cooldown.start]);
 
   const runSearch = useCallback(async () => {
-    if (item === null || league === null || cooldown.seconds > 0) return;
+    if (item === null || league === null || !ready || cooldown.seconds > 0) return;
     const revision = ++searchRevision.current;
     setState({ status: 'searching' });
     try {
@@ -207,7 +223,16 @@ export function PriceCheckScreen() {
       });
       log('warn', 'trade', message);
     }
-  }, [item, league, game, listingStatus, filters, cooldown.seconds, cooldown.start]);
+  }, [
+    item,
+    league,
+    game,
+    ready,
+    listingStatus,
+    filters,
+    cooldown.seconds,
+    cooldown.start,
+  ]);
 
   const editFilters = (next: SelectableFilter[]) => {
     setFilters(next);

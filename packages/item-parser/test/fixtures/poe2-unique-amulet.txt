@@ -1,0 +1,16 @@
+Item Class: Amulets
+Rarity: Unique
+Astramentis
+Stellar Amulet
+--------
+Requires: Level 64
+--------
+Item Level: 81
+--------
++13 to all Attributes (implicit)
+--------
++94 to all Attributes
+-4 Physical Damage taken from Attack Hits
+--------
+Witnessed by the stars,
+the oath that sealed fate.

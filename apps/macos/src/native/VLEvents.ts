@@ -1,4 +1,6 @@
 import { NativeEventEmitter, NativeModules } from 'react-native';
+import { isGame } from '@vaaluation/shared-types';
+import type { Game } from '@vaaluation/shared-types';
 
 export type AppRoute =
   | 'onboarding'
@@ -49,13 +51,30 @@ export function onHotkey(handler: (action: string) => void): () => void {
 }
 
 /** Fired after a price-check hotkey successfully captured item text. */
-export function onItemCopied(
-  handler: (payload: { text: string; persistent: boolean }) => void,
-): () => void {
+export interface ItemCopiedPayload {
+  text: string;
+  persistent: boolean;
+  /** The client the item was copied from; absent from older native builds. */
+  game: Game | null;
+  /** True when this copy moved price checks to `game`. */
+  switched: boolean;
+}
+
+export function onItemCopied(handler: (payload: ItemCopiedPayload) => void): () => void {
   const subscription = emitter.addListener('vl:item-copied', (payload: unknown) => {
-    const data = payload as { text?: unknown; persistent?: unknown } | null;
+    const data = payload as {
+      text?: unknown;
+      persistent?: unknown;
+      game?: unknown;
+      switched?: unknown;
+    } | null;
     if (data !== null && typeof data?.text === 'string') {
-      handler({ text: data.text, persistent: data.persistent === true });
+      handler({
+        text: data.text,
+        persistent: data.persistent === true,
+        game: isGame(data.game) ? data.game : null,
+        switched: data.switched === true,
+      });
     }
   });
   return () => subscription.remove();

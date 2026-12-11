@@ -126,19 +126,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     switch action {
     case "priceCheck", "priceCheckPersistent":
       let persistent = action == "priceCheckPersistent"
-      ClipboardService.shared.triggerGameCopyAndRead(timeoutMs: 600) { result in
+      ClipboardService.shared.triggerGameCopy(timeoutMs: 600) { result in
         switch result {
-        case .success(let text):
+        case .success(let copied):
           LogStore.shared.append(
             level: "info",
             scope: "price-check",
-            message: "Item copied from game (\(text.count) chars)"
+            message: "Item copied from \(copied.game) (\(copied.text.count) chars)"
           )
           // Copying is asynchronous: do not raise a result over an app the
           // user switched to while we waited for the game's clipboard update.
           self.syncShortcutContext()
           guard HotkeyCenter.shared.shortcutsEnabled else { return }
-          VLEventsModule.emitItemCopied(text: text, persistent: persistent)
+          // The item came from one game's client, so price it on that game's
+          // trade site: follow the client the user is playing, and tell every
+          // window before the item arrives.
+          var switched = false
+          if let json = SettingsStore.shared.setGame(copied.game) {
+            switched = true
+            LogStore.shared.append(
+              level: "info",
+              scope: "price-check",
+              message: "Switched to \(copied.game) to match the game client"
+            )
+            AppDelegate.syncLogWatcher()
+            VLEventsModule.emitSettings(json: json)
+          }
+          VLEventsModule.emitItemCopied(
+            text: copied.text, persistent: persistent, game: copied.game, switched: switched)
           self.showOverlay(pinned: persistent)
         case .failure(let error):
           LogStore.shared.append(

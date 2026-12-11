@@ -1,0 +1,14 @@
+Item Class: Quarterstaves
+Rarity: Rare
+Striking Quarterstaff
+--------
+Quarterstaff
+Physical Damage: 52-87
+Critical Hit Chance: 10.00%
+Attacks per Second: 1.40
+--------
+Requires: Level 65, 121 Dex, 50 Int
+--------
+Item Level: 82
+--------
+Unidentified
