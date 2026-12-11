@@ -46,6 +46,7 @@ import { onItemCopied } from '../native/VLEvents';
 import { useTradeCooldown } from '../hooks/useTradeCooldown';
 import { PriceModifiers, PriceFilterActions } from '../components/PriceModifiers';
 import { ExchangePriceCard } from '../components/ExchangePriceCard';
+import { SellersMenu } from '../components/SellersMenu';
 
 type SearchState =
   | { status: 'idle' }
@@ -126,12 +127,14 @@ export function PriceCheckOverlay({
   leagueError,
   game,
   listingStatus,
+  onListingStatusChange,
 }: {
   league: string | null;
   /** Which game's trade site the league belongs to. */
   game: Game;
   /** Which sellers to count: Instant Buyout, In Person, or both. */
   listingStatus: ListingStatus;
+  onListingStatusChange: (status: ListingStatus) => void;
   leagueError: string | null;
   onContentHeight: (height: number) => void;
 }) {
@@ -199,7 +202,7 @@ export function PriceCheckOverlay({
     return () => {
       searchRevision.current++;
     };
-  }, [item, league, game, cooldown.start]);
+  }, [item, league, game, listingStatus, cooldown.start]);
 
   const runSearch = useCallback(
     async (withFilters: SelectableFilter[] = filters, automatic = false) => {
@@ -558,6 +561,13 @@ export function PriceCheckOverlay({
             </Text>
           )}
         </Pressable>
+        {/* Which sellers count, so In Person bait listings can be left out. */}
+        <SellersMenu
+          status={listingStatus}
+          onChange={onListingStatusChange}
+          opensUp
+          disabled={state.status === 'searching'}
+        />
         <View style={{ marginLeft: 'auto', zIndex: 30 }}>
           {state.status !== 'exchange' ? (
             <PriceFilterActions
@@ -776,6 +786,8 @@ function makeStyles(theme: Theme) {
       lineHeight: 16,
     },
     footer: {
+      // Above the scroller, so the sellers menu can open over the listings.
+      zIndex: 30,
       flexShrink: 0,
       flexDirection: 'row',
       alignItems: 'center',
