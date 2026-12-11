@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script defer src="../../analytics.js?v=2"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PoE 2 Price Checker for Windows: Free In-Game Overlay | ExileWorth</title>
+    <meta
+      name="description"
+      content="Free Path of Exile 2 price checker for Windows. Hover an item, press Alt + D and compare live PoE 2 trade listings in Exalted Orbs, with Instant Buyout filtering and new leagues loaded automatically."
+    />
+    <meta name="author" content="wild-butterfly" />
+    <meta
+      name="google-site-verification"
+      content="2EwRL0ML-hXd7nE0qeoocyJdXS6FfZHdXkP7_79-Cck"
+    />
+    <meta name="theme-color" content="#110d10" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link
+      rel="canonical"
+      href="https://wild-butterfly.github.io/ExileWorth/guides/poe2-price-checker/"
+    />
+    <link rel="icon" href="../../assets/app-icon.png" type="image/png" />
+    <link rel="stylesheet" href="../../styles.css" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ExileWorth" />
+    <meta
+      property="og:title"
+      content="PoE 2 Price Checker for Windows: Free In-Game Overlay | ExileWorth"
+    />
+    <meta
+      property="og:description"
+      content="Free Path of Exile 2 price checker for Windows. Hover an item, press Alt + D and compare live PoE 2 trade listings in Exalted Orbs, with Instant Buyout filtering and new leagues loaded automatically."
+    />
+    <meta
+      property="og:url"
+      content="https://wild-butterfly.github.io/ExileWorth/guides/poe2-price-checker/"
+    />
+    <meta
+      property="og:image"
+      content="https://wild-butterfly.github.io/ExileWorth/assets/social-preview.jpg"
+    />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="ExileWorth Path of Exile price checker running on macOS"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="PoE 2 Price Checker for Windows: Free In-Game Overlay | ExileWorth"
+    />
+    <meta
+      name="twitter:description"
+      content="Free Path of Exile 2 price checker for Windows. Hover an item, press Alt + D and compare live PoE 2 trade listings in Exalted Orbs, with Instant Buyout filtering and new leagues loaded automatically."
+    />
+    <meta
+      name="twitter:image"
+      content="https://wild-butterfly.github.io/ExileWorth/assets/social-preview.jpg"
+    />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://wild-butterfly.github.io/ExileWorth/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Guides",
+                "item": "https://wild-butterfly.github.io/ExileWorth/guides/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "PoE 2 price checker",
+                "item": "https://wild-butterfly.github.io/ExileWorth/guides/poe2-price-checker/"
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Is there a free price checker for Path of Exile 2?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. ExileWorth is a free, open-source price checker that supports Path of Exile 2 on Windows 11. Hover an item, press Alt + D, and it compares live listings from the official PoE 2 trade site."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does ExileWorth work with the new Path of Exile 2 league?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Leagues load from the official trade site, so a new PoE 2 league appears in ExileWorth as soon as GGG opens it, with no app update needed. Until you pick a league, the newest trade league is used."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Why does ExileWorth count only Instant Buyout listings for PoE 2?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "In Person listings can be priced far below the market by sellers who never answer. Path of Exile 2 checks therefore count Instant Buyout listings by default. You can switch to In Person or both from the sellers menu."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does ExileWorth support Path of Exile 2 on Mac?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Not yet. The Mac app currently supports Path of Exile 1. Path of Exile 2 price checks are available in the Windows app."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I use ExileWorth for both PoE 1 and PoE 2?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes, on Windows. Select PoE 1 or PoE 2 at the top of the overlay or the Price Check page, or under Settings → Game. Each game keeps its own league."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <nav class="nav shell" aria-label="Main navigation">
+        <a class="brand" href="../../" aria-label="ExileWorth home">
+          <img src="../../assets/app-icon.png" alt="" width="42" height="42" />
+          <span>ExileWorth</span>
+        </a>
+        <button
+          class="menu-button"
+          type="button"
+          aria-expanded="false"
+          aria-controls="nav-links"
+        >
+          Menu
+        </button>
+        <div class="nav-links" id="nav-links">
+          <a href="../../#features">Features</a>
+          <a href="../../#how-it-works">How it works</a>
+          <a href="../../#install">Install</a>
+          <a href="../">Guides</a>
+          <a href="https://github.com/wild-butterfly/ExileWorth">GitHub</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main" class="shell guide">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../../">Home</a> / <a href="../">Guides</a> /
+        <span>PoE 2 price checker</span>
+      </nav>
+      <article>
+        <header class="guide-heading">
+          <p class="eyebrow">ExileWorth guide · Path of Exile 2</p>
+          <h1>PoE 2 price checker for Windows</h1>
+          <p class="lede">
+            Price Path of Exile 2 items in game: hover, press one shortcut, and compare
+            live listings from the official PoE 2 trade site. Free and open source.
+          </p>
+        </header>
+        <nav class="guide-toc" aria-label="On this page">
+          <strong>On this page</strong>
+          <ul>
+            <li><a href="#how-it-works">How it works</a></li>
+            <li><a href="#setup">Set up ExileWorth for PoE 2</a></li>
+            <li><a href="#leagues">New leagues and seasons</a></li>
+            <li><a href="#sellers">Instant Buyout and In Person</a></li>
+            <li><a href="#mac">PoE 2 on Mac</a></li>
+            <li><a href="#faq">Questions</a></li>
+          </ul>
+        </nav>
+        <section id="how-it-works">
+          <h2>How it works</h2>
+          <ol>
+            <li>
+              Bring Path of Exile 2 to the front and hover an item in your inventory or
+              stash.
+            </li>
+            <li>
+              Press <kbd>Alt</kbd> + <kbd>D</kbd>, the default shortcut. You can change it
+              in Settings.
+            </li>
+            <li>
+              The overlay opens beside the item with the typical ask and the cheapest
+              listings from the official PoE 2 trade site, priced in Exalted Orbs.
+            </li>
+            <li>Tick or untick modifiers to find closer matches, then search again.</li>
+          </ol>
+          <p>
+            Prices are asking prices from current listings, not completed sales. Compare
+            several listings before you price an item.
+          </p>
+        </section>
+        <section id="setup">
+          <h2>Set up ExileWorth for PoE 2</h2>
+          <ol>
+            <li>
+              <a href="../../#install">Download ExileWorth for Windows</a>, extract the
+              entire ZIP and run <code>ExileWorth.exe</code>. It is a portable app with no
+              installer. The preview is unsigned, so SmartScreen may warn the first time.
+            </li>
+            <li>
+              Select <strong>PoE 2</strong> at the top of the Price Check page or the
+              in-game overlay. The same choice is under <strong>Settings → Game</strong>.
+            </li>
+            <li>
+              Check that the league matches your character, then price your first item.
+            </li>
+          </ol>
+          <p>
+            Playing both games? Switch with the <strong>PoE 1</strong> /
+            <strong>PoE 2</strong> buttons. Each game remembers its own league, and
+            switching prices the current item again on the other game's trade site. See
+            the <a href="../windows/">Windows guide</a> for the full setup.
+          </p>
+        </section>
+        <section id="leagues">
+          <h2>New leagues and seasons</h2>
+          <p>
+            ExileWorth loads leagues from the official trade site, so a new Path of Exile
+            2 league appears as soon as Grinding Gear Games opens it. You do not need an
+            app update. Until you pick a league, ExileWorth uses the newest trade league.
+          </p>
+          <p>
+            On launch day the trade site can be busy and new leagues can take a little
+            while to appear. If prices or leagues do not load, wait a few minutes and try
+            again.
+          </p>
+        </section>
+        <section id="sellers">
+          <h2>Instant Buyout and In Person</h2>
+          <p>
+            The sellers menu beside the currency filter chooses which listings count:
+            <strong>Instant Buyout</strong>, <strong>In Person</strong>, or both. In
+            Person listings can be priced far below the market by sellers who never
+            answer, so Path of Exile 2 checks count Instant Buyout listings by default.
+          </p>
+        </section>
+        <section id="mac">
+          <h2>PoE 2 on Mac</h2>
+          <p>
+            The ExileWorth Mac app currently supports Path of Exile 1. Path of Exile 2
+            price checks are available on Windows. For other options on macOS, see
+            <a href="../mac-price-checker/">PoE price checkers for Mac compared</a>.
+          </p>
+        </section>
+        <section id="faq">
+          <h2>Questions</h2>
+          <div class="faq-list">
+            <details>
+              <summary>Is there a free price checker for Path of Exile 2?</summary>
+              <p>
+                Yes. ExileWorth is a free, open-source price checker that supports Path of
+                Exile 2 on Windows 11. Hover an item, press Alt + D, and it compares live
+                listings from the official PoE 2 trade site.
+              </p>
+            </details>
+            <details>
+              <summary>Does ExileWorth work with the new Path of Exile 2 league?</summary>
+              <p>
+                Yes. Leagues load from the official trade site, so a new PoE 2 league
+                appears in ExileWorth as soon as GGG opens it, with no app update needed.
+                Until you pick a league, the newest trade league is used.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Why does ExileWorth count only Instant Buyout listings for PoE 2?
+              </summary>
+              <p>
+                In Person listings can be priced far below the market by sellers who never
+                answer. Path of Exile 2 checks therefore count Instant Buyout listings by
+                default. You can switch to In Person or both from the sellers menu.
+              </p>
+            </details>
+            <details>
+              <summary>Does ExileWorth support Path of Exile 2 on Mac?</summary>
+              <p>
+                Not yet. The Mac app currently supports Path of Exile 1. Path of Exile 2
+                price checks are available in the Windows app.
+              </p>
+            </details>
+            <details>
+              <summary>Can I use ExileWorth for both PoE 1 and PoE 2?</summary>
+              <p>
+                Yes, on Windows. Select PoE 1 or PoE 2 at the top of the overlay or the
+                Price Check page, or under Settings → Game. Each game keeps its own
+                league.
+              </p>
+            </details>
+          </div>
+        </section>
+      </article>
+      <aside class="related-guides" aria-label="Related guides">
+        <h2>More guides</h2>
+        <ul>
+          <li><a href="../windows/">Install ExileWorth on Windows</a></li>
+          <li>
+            <a href="../price-check/">PoE price checker guide for Mac and Windows</a>
+          </li>
+          <li><a href="../mac-price-checker/">PoE price checkers for Mac compared</a></li>
+        </ul>
+      </aside>
+    </main>
+    <footer>
+      <div class="shell footer-inner">
+        <div>
+          <a class="brand" href="../../">
+            <img src="../../assets/app-icon.png" alt="" width="34" height="34" />
+            <span>ExileWorth</span>
+          </a>
+          <p>Path of Exile price checking for Mac and Windows.</p>
+        </div>
+        <div class="footer-links">
+          <a href="../../privacy/">Website privacy</a>
+          <button type="button" class="analytics-settings">Analytics choices</button>
+          <a
+            href="https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.15-macos/ExileWorth-0.1.15-macOS.zip"
+            >Download</a
+          >
+          <a href="../">Guides</a>
+          <a href="https://github.com/wild-butterfly/ExileWorth/issues">Support</a>
+          <a href="https://github.com/wild-butterfly/ExileWorth">Source</a>
+        </div>
+      </div>
+      <p class="disclaimer shell">
+        ExileWorth is not affiliated with or endorsed by Grinding Gear Games. Path of
+        Exile is a trademark of Grinding Gear Games.
+      </p>
+    </footer>
+    <script src="../../script.js"></script>
+  </body>
+</html>

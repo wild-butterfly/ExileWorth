@@ -18,6 +18,7 @@ Key facts:
 
 ## Guides
 
+- [PoE 2 price checker for Windows](https://wild-butterfly.github.io/ExileWorth/guides/poe2-price-checker/): price Path of Exile 2 items with Alt + D, Instant Buyout filtering and automatic new leagues
 - [PoE price checker for Mac: which one works?](https://wild-butterfly.github.io/ExileWorth/guides/mac-price-checker/): Path of Exile price checkers that run on macOS, compared for PoE 1 and PoE 2
 - [Install ExileWorth on Mac](https://wild-butterfly.github.io/ExileWorth/guides/install/): download, Accessibility permission and first price check
 - [Install ExileWorth on Windows](https://wild-butterfly.github.io/ExileWorth/guides/windows/): download, setup, and choosing Path of Exile 1 or 2
