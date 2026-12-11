@@ -143,6 +143,8 @@ RCT_EXTERN_METHOD(getStatus : (RCTPromiseResolveBlock)resolve
 
 RCT_EXTERN_METHOD(checkForUpdates)
 
+RCT_EXTERN_METHOD(installUpdate)
+
 RCT_EXTERN_METHOD(setAutomaticChecks : (BOOL)enabled
                   resolver : (RCTPromiseResolveBlock)resolve
                   rejecter : (RCTPromiseRejectBlock)reject)

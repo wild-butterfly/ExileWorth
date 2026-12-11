@@ -3,6 +3,7 @@ import type { UpdateStatus } from '../native/VLUpdates';
 import {
   checkForUpdates,
   getUpdateStatus,
+  installUpdate,
   onUpdateStatus,
   setAutomaticUpdateChecks,
 } from '../native/VLUpdates';
@@ -31,7 +32,7 @@ export function useUpdates() {
       .catch(() => {});
   }, []);
 
-  return { status, check: checkForUpdates, setAutomatic };
+  return { status, check: checkForUpdates, install: installUpdate, setAutomatic };
 }
 
 /** "Last checked 11 Dec, 14:05", or null when never checked. */

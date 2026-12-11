@@ -15,6 +15,11 @@ internal static class Program
             Environment.ExitCode = CaptureDesktop(args[1], args[2], args.Skip(3).ToArray()).GetAwaiter().GetResult();
             return;
         }
+        if (args.Length >= 3 && args[0] == "--update")
+        {
+            Environment.ExitCode = UpdateBanner(args[1], args[2]).GetAwaiter().GetResult();
+            return;
+        }
         bool exchangeCapture = args.Length > 0 && args[0] == "--exchange";
         if (exchangeCapture) args = args.Skip(1).ToArray();
         using var game = new GameFixture { Text = "ExileWorth game fixture", WindowState = FormWindowState.Maximized, BackColor = Color.FromArgb(38, 34, 31), KeyPreview = true };
@@ -218,6 +223,47 @@ internal static class Program
     }
 
     /// <summary>Starts a packaged build, hovers the second sidebar row, and captures the window.</summary>
+    /// <summary>
+    /// With a newer release offered, the banner appears across the open page
+    /// after the first check, names the version, and Later dismisses it.
+    /// </summary>
+    private static async Task<int> UpdateBanner(string exe, string path)
+    {
+        var start = new ProcessStartInfo(exe);
+        start.Environment["EXILEWORTH_TEST_UPDATE"] = "1";
+        using var app = Process.Start(start) ?? throw new Exception("App could not start.");
+        try
+        {
+            await Until(() => FindAppWindow(app.Id) != 0, "app window");
+            nint desktop = FindAppWindow(app.Id);
+            Foreground(desktop);
+            // The first check runs a few seconds after launch.
+            for (int i = 0; i < 60 && FindButton(desktop, "Update now") is null; i++) await Task.Delay(500);
+            Assert(FindButton(desktop, "Update now") is not null, "The update banner did not appear.");
+            Assert(FindButton(desktop, "What's new ↗") is not null, "The banner has no What's new link.");
+            var title = AutomationElement.FromHandle(desktop).FindFirst(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.NameProperty, "ExileWorth 9.9.9 is available"));
+            Assert(title is not null, "The banner does not name the new version.");
+            await Task.Delay(500);
+            CaptureOverlay(desktop, path);
+            Console.WriteLine($"PASS: update banner shown on launch; captured to {path}.");
+            InvokeButton(desktop, "Later");
+            await Until(() => FindButton(desktop, "Update now") is null, "banner hidden after Later");
+            Console.WriteLine("PASS: Later hid the update banner.");
+            return 0;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            if (!app.HasExited) DescribeWindows(app.Id);
+            return 1;
+        }
+        finally
+        {
+            if (!app.HasExited) app.Kill(entireProcessTree: true);
+        }
+    }
+
     private static async Task<int> CaptureDesktop(string exe, string path, string[] pages)
     {
         using var app = Process.Start(exe) ?? throw new Exception("App could not start.");

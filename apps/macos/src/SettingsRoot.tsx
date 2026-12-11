@@ -113,7 +113,7 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
         {updates.status?.updateAvailable ? (
           <Pressable
             style={styles.updateCard}
-            onPress={updates.check}
+            onPress={updates.install}
             accessibilityRole="button"
             accessibilityLabel={`Update to ExileWorth ${updates.status.latestVersion}`}
             testID="sidebar-update"
@@ -147,7 +147,7 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
       </View>
 
       <View style={styles.main}>
-        <UpdateBanner status={updates.status} onUpdate={updates.check} />
+        <UpdateBanner status={updates.status} onUpdate={updates.install} />
         {/* Asked once: ExileWorth cannot start itself when the game opens, so
             starting at login is how the shortcut is always ready. */}
         {!settings.startupPromptAnswered &&

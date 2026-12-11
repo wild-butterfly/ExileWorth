@@ -18,6 +18,7 @@ export interface UpdateStatus {
 interface VLUpdatesNative {
   getStatus(): Promise<unknown>;
   checkForUpdates(): void;
+  installUpdate(): void;
   setAutomaticChecks(enabled: boolean): Promise<unknown>;
 }
 
@@ -50,9 +51,17 @@ export async function getUpdateStatus(): Promise<UpdateStatus> {
   return parseUpdateStatus(native ? await native.getStatus() : null);
 }
 
-/** Opens Sparkle's window: what is new and Install, or "you're up to date". */
+/**
+ * Checks without any Sparkle window; the result arrives as a status event.
+ * With an update already found, opens the install window instead.
+ */
 export function checkForUpdates(): void {
   native?.checkForUpdates();
+}
+
+/** Opens Sparkle's window for the found update: what is new, then Install. */
+export function installUpdate(): void {
+  native?.installUpdate();
 }
 
 export async function setAutomaticUpdateChecks(enabled: boolean): Promise<UpdateStatus> {

@@ -29,18 +29,22 @@ final class UpdateController: NSObject {
 
   private var updater: SPUUpdater? { controller?.updater }
 
+  /// A local appcast for testing an update end to end before anything is
+  /// published: `defaults write com.vaaluation.app VLUpdateFeedURL
+  /// http://127.0.0.1:8765/appcast.xml`. Only a loopback address is accepted,
+  /// and downloads are still checked against the public key.
+  static var localFeedOverride: String? {
+    guard let feed = UserDefaults.standard.string(forKey: "VLUpdateFeedURL"),
+          feed.hasPrefix("http://127.0.0.1:") else { return nil }
+    return feed
+  }
+
   /// The public key that verifies downloads. Development builds without one
   /// can't update, and say so in Settings.
   static var isConfigured: Bool {
     let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? ""
     let feed = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String ?? ""
-    #if DEBUG
-      // Lets a development build be tested against a local appcast.
-      let local = feed.hasPrefix("http://127.0.0.1:")
-    #else
-      let local = false
-    #endif
-    return key.count == 44 && (feed.hasPrefix("https://") || local)
+    return key.count == 44 && (feed.hasPrefix("https://") || localFeedOverride != nil)
   }
 
   static var currentVersion: String {
@@ -75,9 +79,26 @@ final class UpdateController: NSObject {
     updater.checkForUpdateInformation()
   }
 
-  /// "Update now" and "Check for updates": Sparkle shows what is new and
-  /// installs with one more click (or says this version is the latest).
+  /// "Check now" and the menu's "Check for Updates…". With an update already
+  /// found, opens Sparkle's window to install it. Otherwise asks the appcast
+  /// without any Sparkle window, and the answer (or why it failed) shows in
+  /// the app: a missing or unreachable feed never raises Sparkle's error alert.
   func checkForUpdates() {
+    guard UpdateController.isConfigured, let updater else { return }
+    if availableVersion != nil {
+      installUpdate()
+      return
+    }
+    guard !updater.sessionInProgress else { return }
+    checking = true
+    problem = nil
+    notify()
+    updater.checkForUpdateInformation()
+  }
+
+  /// "Update now": Sparkle shows what is new, downloads, verifies the
+  /// signature and installs with one more click.
+  func installUpdate() {
     guard UpdateController.isConfigured, let controller else { return }
     NSApp.activate(ignoringOtherApps: true)
     controller.checkForUpdates(nil)
@@ -123,6 +144,10 @@ final class UpdateController: NSObject {
 }
 
 extension UpdateController: SPUUpdaterDelegate {
+  func feedURLString(for updater: SPUUpdater) -> String? {
+    UpdateController.localFeedOverride
+  }
+
   func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
     latest = item
     checking = false

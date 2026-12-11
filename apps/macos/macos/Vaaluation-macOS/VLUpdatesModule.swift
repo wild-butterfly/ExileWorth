@@ -18,6 +18,10 @@ final class VLUpdatesModule: NSObject {
     DispatchQueue.main.async { UpdateController.shared.checkForUpdates() }
   }
 
+  @objc func installUpdate() {
+    DispatchQueue.main.async { UpdateController.shared.installUpdate() }
+  }
+
   @objc func setAutomaticChecks(
     _ enabled: Bool,
     resolver resolve: @escaping RCTPromiseResolveBlock,

@@ -229,7 +229,9 @@ extension AppDelegate: StatusItemActions {
     showSettingsWindow(route: "about")
   }
 
+  /// Shows Settings so the answer (or the update banner) is in view, then checks.
   func checkForUpdates() {
+    if UpdateController.shared.availableVersion == nil { showSettingsWindow(route: "settings") }
     UpdateController.shared.checkForUpdates()
   }
 
