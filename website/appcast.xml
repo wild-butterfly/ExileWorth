@@ -6,6 +6,17 @@
     <description>Signed, notarized updates for ExileWorth on macOS. Sparkle reads this feed; Windows updates come from GitHub releases.</description>
     <language>en</language>
     <item>
+      <title>ExileWorth 0.1.21</title>
+      <link>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.21-macos</link>
+      <pubDate>Fri, 11 Dec 2026 14:11:45 GMT</pubDate>
+      <sparkle:version>21</sparkle:version>
+      <sparkle:shortVersionString>0.1.21</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.21-macos</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<p>Fixed: the in-game panel now stays with the game. Switching to another app puts it away, and switching back to Path of Exile brings the Trades panel back where you left it. A buyer who whispers while you are in another app appears when you return to the game.</p><p>Also in this version (from 0.1.20): start ExileWorth with the game through a Steam launch option (Settings → Startup), and an anonymous user count you can turn off under Settings → Privacy.</p><p>If you have 0.1.16 or later, ExileWorth offers this update itself. Signed and notarized.</p>]]></description>
+      <enclosure url="https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.21-macos/ExileWorth-0.1.21-macOS.zip" length="12381562" type="application/octet-stream" sparkle:edSignature="Bia61vXmjfQUw+kX0lNjNORf2KjBn+qZoYPgbx2PLxoDdWNtkZTvbXh2UgQWv6muioq9ICnNKW9LWfUmhgpwBQ=="/>
+    </item>
+    <item>
       <title>ExileWorth 0.1.20</title>
       <link>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.20-macos</link>
       <pubDate>Fri, 11 Dec 2026 13:42:42 GMT</pubDate>

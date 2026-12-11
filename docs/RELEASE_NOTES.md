@@ -1,5 +1,5 @@
-New: start ExileWorth with the game. Settings → Startup → Copy launch option, then paste it in Steam under Path of Exile (or Path of Exile 2) → Properties → Launch Options. Pressing Play opens ExileWorth in the background too, so it no longer has to start with your Mac.
+Fixed: the in-game panel now stays with the game. Switching to another app puts it away, and switching back to Path of Exile brings the Trades panel back where you left it. A buyer who whispers while you are in another app appears when you return to the game.
 
-New: an anonymous user count. While ExileWorth is open it sends a random id, "Mac", which game and the app version every ten minutes, so we can see how many people use the app. Nothing else is sent and no IP address is kept. Turn it off under Settings → Privacy.
+Also in this version (from 0.1.20): start ExileWorth with the game through a Steam launch option (Settings → Startup), and an anonymous user count you can turn off under Settings → Privacy.
 
 If you have 0.1.16 or later, ExileWorth offers this update itself. Signed and notarized.
