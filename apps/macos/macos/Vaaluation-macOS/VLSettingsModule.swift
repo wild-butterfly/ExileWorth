@@ -33,6 +33,7 @@ final class VLSettingsModule: NSObject {
     DispatchQueue.main.async {
       HotkeyCenter.shared.applyFromSettings()
       AppDelegate.syncLogWatcher()
+      VLEventsModule.emitSettings(json: json)
     }
     resolve(nil)
   }

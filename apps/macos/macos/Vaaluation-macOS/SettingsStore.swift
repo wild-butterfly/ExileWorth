@@ -41,6 +41,34 @@ final class SettingsStore {
     return object[key] as? String
   }
 
+  /// Which game the user chose: "poe1" (also for settings saved before PoE 2
+  /// support) or "poe2".
+  var game: String {
+    stringField("game") == "poe2" ? "poe2" : "poe1"
+  }
+
+  /// Records which game price checks are for, keeping every other setting.
+  /// Returns the saved JSON so the React windows can be told, or nil when
+  /// nothing changed (or there is no settings object to change yet: the
+  /// first launch writes the defaults before any hotkey can fire).
+  func setGame(_ game: String) -> String? {
+    guard game == "poe1" || game == "poe2", self.game != game,
+      let json = settingsJSON,
+      let data = json.data(using: .utf8),
+      var object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    else {
+      return nil
+    }
+    object["game"] = game
+    guard let updated = try? JSONSerialization.data(withJSONObject: object),
+      let text = String(data: updated, encoding: .utf8)
+    else {
+      return nil
+    }
+    settingsJSON = text
+    return text
+  }
+
   /// Whether the user has opted into watching the client log.
   var tradeWhispersEnabled: Bool {
     boolField("tradeWhispersEnabled")

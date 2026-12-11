@@ -15,8 +15,12 @@ export interface LeaguesState {
  * them, while a league GGG starts mid-session still shows up without a
  * restart or an app update.
  */
+const NO_LEAGUES: League[] = [];
+
 export function useLeagues(game: Game): LeaguesState {
-  const [leagues, setLeagues] = useState<League[]>([]);
+  // Leagues are stored with the game they belong to, so the render right
+  // after a switch never offers the other game's leagues.
+  const [loaded, setLoaded] = useState<{ game: Game; leagues: League[] } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A slow answer for the game the user just switched away from is dropped.
@@ -24,14 +28,14 @@ export function useLeagues(game: Game): LeaguesState {
 
   const reload = useCallback(() => {
     const request = ++latest.current;
-    setLeagues([]);
+    setLoaded(null);
     setLoading(true);
     setError(null);
     getTradeClient(game)
       .getLeagues()
       .then((result) => {
         if (request !== latest.current) return;
-        setLeagues(result);
+        setLoaded({ game, leagues: result });
         setLoading(false);
       })
       .catch((cause: unknown) => {
@@ -42,6 +46,8 @@ export function useLeagues(game: Game): LeaguesState {
   }, [game]);
 
   useEffect(reload, [reload]);
+
+  const leagues = loaded?.game === game ? loaded.leagues : NO_LEAGUES;
 
   // While only the built-in permanent leagues are known (the trade site's
   // list was empty), ask again every minute so a new league shows up.
@@ -54,7 +60,7 @@ export function useLeagues(game: Game): LeaguesState {
       getTradeClient(game)
         .getLeagues()
         .then((result) => {
-          if (request === latest.current) setLeagues(result);
+          if (request === latest.current) setLoaded({ game, leagues: result });
         })
         .catch(() => {});
     }, 60_000);

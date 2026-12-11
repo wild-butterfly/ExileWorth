@@ -1,3 +1,4 @@
+import type { Game } from '@vaaluation/shared-types';
 import type { FetchLike } from './client';
 import type { CurrencyHistoryClient, Market } from './history';
 import { absoluteIconUrl } from './icons';
@@ -15,9 +16,14 @@ import { absoluteIconUrl } from './icons';
 
 export const CHAOS_ID = 'Metadata/Items/Currency/CurrencyRerollRare';
 export const DIVINE_ID = 'Metadata/Items/Currency/CurrencyModValues';
+/** Exalted Orb: a minor currency in PoE 1, the everyday unit of PoE 2. */
+export const EXALTED_ID = 'Metadata/Items/Currency/CurrencyAddModToRare';
 
 /** Game-file item names (RePoE, maintained fork). Owned by GGG; loaded on demand. */
 export const REPOE_BASE_ITEMS_URL = 'https://repoe-fork.github.io/base_items.min.json';
+/** The same table for Path of Exile 2, whose item ids and names differ. */
+export const REPOE_POE2_BASE_ITEMS_URL =
+  'https://repoe-fork.github.io/poe2/base_items.min.json';
 
 export type MarketPeriod = '24h' | '7d' | '30d';
 
@@ -43,11 +49,71 @@ export const MARKET_CATEGORIES: readonly { id: string; label: string }[] = [
   { id: 'Other', label: 'Other' },
 ];
 
+/**
+ * PoE 2's trade catalogue groups (GGG `/api/trade2/data/static`, read
+ * 2026-12-11), in reading order.
+ */
+export const POE2_MARKET_CATEGORIES: readonly { id: string; label: string }[] = [
+  { id: 'Currency', label: 'Currency' },
+  { id: 'Fragments', label: 'Fragments' },
+  { id: 'Runes', label: 'Runes' },
+  { id: 'Essences', label: 'Essences' },
+  { id: 'Abyss', label: 'Abyssal Bones' },
+  { id: 'Breach', label: 'Breach' },
+  { id: 'Delirium', label: 'Delirium' },
+  { id: 'Ritual', label: 'Ritual & Omens' },
+  { id: 'Expedition', label: 'Expedition' },
+  { id: 'Vaal', label: 'Vaal' },
+  { id: 'UncutGems', label: 'Uncut Gems' },
+  { id: 'LineageSupportGems', label: 'Lineage Support Gems' },
+  { id: 'Waystones', label: 'Waystones' },
+  { id: 'Forgemarks', label: 'Forgemarks & Bloodmarks' },
+  { id: 'Verisium', label: 'Verisium' },
+  { id: 'Other', label: 'Other' },
+];
+
+/**
+ * What the Currency page needs to know about one game's exchange. Prices are
+ * kept in the game's everyday unit: Chaos in PoE 1, Exalted in PoE 2.
+ */
+export interface MarketProfile {
+  readonly game: Game;
+  /** Item id every price is measured in. */
+  readonly baseId: string;
+  readonly baseName: string;
+  /** Short suffix shown after a price in the base unit. */
+  readonly baseShort: string;
+  readonly categories: readonly { id: string; label: string }[];
+  readonly namesUrl: string;
+}
+
+export const POE1_MARKET: MarketProfile = {
+  game: 'poe1',
+  baseId: CHAOS_ID,
+  baseName: 'Chaos Orb',
+  baseShort: 'c',
+  categories: MARKET_CATEGORIES,
+  namesUrl: REPOE_BASE_ITEMS_URL,
+};
+
+export const POE2_MARKET: MarketProfile = {
+  game: 'poe2',
+  baseId: EXALTED_ID,
+  baseName: 'Exalted Orb',
+  baseShort: 'ex',
+  categories: POE2_MARKET_CATEGORIES,
+  namesUrl: REPOE_POE2_BASE_ITEMS_URL,
+};
+
+export function marketProfile(game: Game = 'poe1'): MarketProfile {
+  return game === 'poe2' ? POE2_MARKET : POE1_MARKET;
+}
+
 export interface MarketItem {
   /** GGG's internal item id, as used by the exchange digests. */
   readonly id: string;
   readonly name: string;
-  /** One of MARKET_CATEGORIES' ids. */
+  /** One of the game's market category ids. */
   readonly category: string;
   /** Absolute icon URL on GGG's CDN, when the trade catalogue has one. */
   readonly icon: string | null;
@@ -82,9 +148,14 @@ export class MarketCatalog {
 
   /**
    * @param baseItems RePoE `base_items` JSON: metadata id → { name, item_class }.
-   * @param staticData GGG `/api/trade/data/static` response.
+   * @param staticData GGG `/api/trade/data/static` response, of the same game.
+   * @param categories The game's market categories; anything else is Other.
    */
-  constructor(baseItems: unknown, staticData: unknown) {
+  constructor(
+    baseItems: unknown,
+    staticData: unknown,
+    categories: readonly { id: string }[] = MARKET_CATEGORIES,
+  ) {
     if (!record(baseItems)) throw new Error('The item name table could not be read.');
     for (const [id, entry] of Object.entries(baseItems)) {
       if (!record(entry) || typeof entry.name !== 'string' || entry.name.trim() === '')
@@ -94,7 +165,7 @@ export class MarketCatalog {
         itemClass: typeof entry.item_class === 'string' ? entry.item_class : '',
       });
     }
-    const known = new Set(MARKET_CATEGORIES.map((category) => category.id));
+    const known = new Set(categories.map((category) => category.id));
     if (record(staticData) && Array.isArray(staticData.result)) {
       for (const group of staticData.result) {
         if (
@@ -151,20 +222,32 @@ export class MarketCatalog {
   }
 }
 
-/** Fetches the RePoE name table and GGG's catalogue, and builds the catalog. */
+/**
+ * Fetches one game's RePoE name table and GGG catalogue, and builds the
+ * catalog. `staticData` must come from the same game's trade site.
+ */
 export async function loadMarketCatalog(
   fetch: FetchLike,
   userAgent: string,
   staticData: Promise<unknown>,
+  game: Game = 'poe1',
 ): Promise<MarketCatalog> {
-  const response = await fetch(REPOE_BASE_ITEMS_URL, {
+  const profile = marketProfile(game);
+  const response = await fetch(profile.namesUrl, {
     headers: { 'User-Agent': userAgent, Accept: 'application/json' },
   });
   if (!response.ok) throw new Error(`Item names unavailable (${response.status}).`);
-  return new MarketCatalog(JSON.parse(await response.text()), await staticData);
+  return new MarketCatalog(
+    JSON.parse(await response.text()),
+    await staticData,
+    profile.categories,
+  );
 }
 
-/** Traded volumes for one item against Chaos and against Divine over some hours. */
+/**
+ * Traded volumes for one item against the base unit and against Divine over
+ * some hours. `chaos` is the base-unit side (Exalted in PoE 2).
+ */
 interface Totals {
   chaos: number;
   itemForChaos: number;
@@ -173,7 +256,9 @@ interface Totals {
 }
 
 /**
- * Volume-weighted Chaos prices for every item over a set of hourly digests.
+ * Volume-weighted prices for every item over a set of hourly digests, in the
+ * base unit (Chaos by default; PoE 2 passes Exalted). The result's `chaos`
+ * field keeps its historical name: it is the amount in `base`.
  * Trades against Divine Orbs count too, converted at the same hours' Divine
  * price, so an item traded mostly for Divines is still priced. Trades between
  * two other items cannot be valued and are left out.
@@ -181,6 +266,7 @@ interface Totals {
 export function priceHours(
   digests: readonly (readonly Market[])[],
   league: string,
+  base: string = CHAOS_ID,
 ): Map<string, { chaos: number; volume: number }> {
   const totals = new Map<string, Totals>();
   const entry = (id: string) => {
@@ -197,9 +283,9 @@ export function priceHours(
       if (market.league !== league) continue;
       const ids = Object.keys(market.volume);
       if (ids.length !== 2) continue;
-      const chaos = market.volume[CHAOS_ID];
+      const chaos = market.volume[base];
       const divine = market.volume[DIVINE_ID];
-      const other = ids.find((id) => id !== CHAOS_ID && id !== DIVINE_ID);
+      const other = ids.find((id) => id !== base && id !== DIVINE_ID);
       if (chaos !== undefined && divine !== undefined) {
         const totalsForDivine = entry(DIVINE_ID);
         totalsForDivine.chaos += chaos;
@@ -221,7 +307,7 @@ export function priceHours(
       ? divineTotals.chaos / divineTotals.itemForChaos
       : null;
   const prices = new Map<string, { chaos: number; volume: number }>();
-  prices.set(CHAOS_ID, { chaos: 1, volume: 0 });
+  prices.set(base, { chaos: 1, volume: 0 });
   for (const [id, item] of totals) {
     const valuedDivine = divineChaos !== null && id !== DIVINE_ID;
     const chaos = item.chaos + (valuedDivine ? item.divine * divineChaos! : 0);
@@ -256,17 +342,23 @@ export function periodBuckets(period: MarketPeriod, latestHour: number): number[
 
 export interface MarketRow {
   readonly item: MarketItem;
-  /** Chaos value of one item over the last 24 hours of completed trades. */
+  /**
+   * Value of one item in the snapshot's base unit (Chaos in PoE 1, Exalted in
+   * PoE 2) over the last 24 hours of completed trades.
+   */
   readonly chaos: number;
   /** Items traded over those 24 hours. */
   readonly volume: number;
-  /** Chaos value per point of the period, oldest first; null where nothing traded. */
+  /** Base-unit value per point of the period, oldest first; null where nothing traded. */
   readonly series: readonly (number | null)[];
   /** Percent change between the first and last priced points, if both exist. */
   readonly change: number | null;
 }
 
 export interface MarketSnapshot {
+  readonly game: Game;
+  /** Item id the rows' values are measured in. */
+  readonly base: string;
   readonly league: string;
   readonly period: MarketPeriod;
   /** Start of the newest completed hour included. */
@@ -305,8 +397,9 @@ async function loadHours(
 }
 
 /**
- * Prices every traded item for a league. The price and volume always cover
- * the last 24 hours; the series covers the chosen period.
+ * Prices every traded item for a league of the history client's game. The
+ * price and volume always cover the last 24 hours; the series covers the
+ * chosen period.
  */
 export async function loadMarket(
   history: CurrencyHistoryClient,
@@ -326,11 +419,12 @@ export async function loadMarket(
       return markets ? [markets] : [];
     });
 
-  const current = priceHours(hoursOf(window.flat()), league);
-  const points = buckets.map((bucket) => priceHours(hoursOf(bucket), league));
+  const base = marketProfile(history.game).baseId;
+  const current = priceHours(hoursOf(window.flat()), league, base);
+  const points = buckets.map((bucket) => priceHours(hoursOf(bucket), league, base));
   const rows: MarketRow[] = [];
   for (const [id, price] of current) {
-    if (id === CHAOS_ID) continue;
+    if (id === base) continue;
     const series = points.map((point) => point.get(id)?.chaos ?? null);
     rows.push({
       item: catalog.item(id),
@@ -341,7 +435,15 @@ export async function loadMarket(
     });
   }
   rows.sort((a, b) => b.chaos - a.chaos);
-  return { league, period, latestHour, rows, failedHours: failed };
+  return {
+    game: history.game,
+    base,
+    league,
+    period,
+    latestHour,
+    rows,
+    failedHours: failed,
+  };
 }
 
 export interface ItemHistoryPoint {
@@ -366,6 +468,7 @@ export async function loadItemHistory(
     [...new Set(buckets.flat())].sort((a, b) => b - a),
     cancelled,
   );
+  const base = marketProfile(history.game).baseId;
   const points = buckets.map((bucket) => {
     const prices = priceHours(
       bucket.flatMap((hour) => {
@@ -373,6 +476,7 @@ export async function loadItemHistory(
         return markets ? [markets] : [];
       }),
       league,
+      base,
     );
     const item = prices.get(itemId);
     const unit = prices.get(unitId);
@@ -386,20 +490,22 @@ export async function loadItemHistory(
 }
 
 /**
- * Converts a Chaos value into a unit. "auto" reads like a player would say
- * it: Divines once the value is worth at least one, Chaos below that.
+ * Converts a base-unit value (Chaos unless `base` says otherwise) into a
+ * unit. "auto" reads like a player would say it: Divines once the value is
+ * worth at least one, the base unit below that.
  */
 export function inUnit(
   chaos: number,
   unit: string,
   unitChaos: ReadonlyMap<string, number>,
+  base: string = CHAOS_ID,
 ): { amount: number; unit: string } | null {
   if (unit === 'auto') {
     const divine = unitChaos.get(DIVINE_ID);
     return divine !== undefined && chaos >= divine
       ? { amount: chaos / divine, unit: DIVINE_ID }
-      : { amount: chaos, unit: CHAOS_ID };
+      : { amount: chaos, unit: base };
   }
-  const rate = unit === CHAOS_ID ? 1 : unitChaos.get(unit);
+  const rate = unit === base ? 1 : unitChaos.get(unit);
   return rate !== undefined && rate > 0 ? { amount: chaos / rate, unit } : null;
 }

@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { describeRequest } from '@vaaluation/trade-whispers';
+import { gameLabel } from '@vaaluation/shared-types';
 import { colors, glass, radii, spacing, typography } from '@vaaluation/ui';
 import { useTradeHistory } from '../hooks/useTradeHistory';
+import { useSettings } from '../state/SettingsContext';
 
 function dayLabel(iso: string): string {
   const date = new Date(iso);
@@ -16,7 +18,9 @@ function dayLabel(iso: string): string {
 }
 
 export function HistoryScreen() {
-  const { entries, loaded, clear } = useTradeHistory();
+  const { settings } = useSettings();
+  const game = settings.game;
+  const { entries, loaded, clear } = useTradeHistory(game);
 
   const grouped = useMemo(() => {
     const groups = new Map<string, typeof entries>();
@@ -31,7 +35,7 @@ export function HistoryScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
-          <Text style={styles.heading}>Trade History</Text>
+          <Text style={styles.heading}>Trade History · {gameLabel(game)}</Text>
           <Text style={styles.hint}>
             {entries.length === 0
               ? 'Requests you mark Done are recorded here.'
@@ -46,9 +50,9 @@ export function HistoryScreen() {
       </View>
 
       <Text style={styles.disclaimer}>
-        This records the buy requests you marked Done, not confirmed sales — the game
-        gives no way to know whether a trade actually completed. Stored on this Mac only
-        and never uploaded.
+        This records the {gameLabel(game)} buy requests you marked Done, not confirmed
+        sales — the game gives no way to know whether a trade actually completed. Each
+        game keeps its own history. Stored on this Mac only and never uploaded.
       </Text>
 
       {!loaded ? null : entries.length === 0 ? (

@@ -5,6 +5,7 @@ import {
   KEY_CODE_D,
   KEY_CODE_SPACE,
   leagueChange,
+  listingStatusChange,
   normalizeGame,
   selectedLeagueId,
 } from './settings';
@@ -84,22 +85,35 @@ describe('game setting', () => {
 });
 
 describe('listing status setting', () => {
+  const none = { listingStatus: null, poe2ListingStatus: null };
+
   it('defaults to Instant Buyout on PoE 2 and both kinds on PoE 1', () => {
     expect(DEFAULT_SETTINGS.listingStatus).toBeNull();
-    expect(effectiveListingStatus({ game: 'poe2', listingStatus: null })).toBe(
-      'securable',
-    );
-    expect(effectiveListingStatus({ game: 'poe1', listingStatus: null })).toBe(
-      'available',
-    );
+    expect(DEFAULT_SETTINGS.poe2ListingStatus).toBeNull();
+    expect(effectiveListingStatus({ game: 'poe2', ...none })).toBe('securable');
+    expect(effectiveListingStatus({ game: 'poe1', ...none })).toBe('available');
   });
 
-  it('uses the chosen sellers for either game', () => {
-    expect(effectiveListingStatus({ game: 'poe2', listingStatus: 'online' })).toBe(
-      'online',
-    );
-    expect(effectiveListingStatus({ game: 'poe1', listingStatus: 'securable' })).toBe(
-      'securable',
-    );
+  it('keeps a separate seller filter per game', () => {
+    const settings = { listingStatus: 'online', poe2ListingStatus: 'available' } as const;
+    expect(effectiveListingStatus({ game: 'poe1', ...settings })).toBe('online');
+    expect(effectiveListingStatus({ game: 'poe2', ...settings })).toBe('available');
+  });
+
+  it("never carries one game's choice into the other", () => {
+    // A PoE 1 choice leaves PoE 2 on its own default, and the other way round.
+    expect(
+      effectiveListingStatus({ game: 'poe2', ...none, listingStatus: 'online' }),
+    ).toBe('securable');
+    expect(
+      effectiveListingStatus({ game: 'poe1', ...none, poe2ListingStatus: 'online' }),
+    ).toBe('available');
+  });
+
+  it('records a choice for the current game only', () => {
+    expect(listingStatusChange('poe2', 'online')).toEqual({
+      poe2ListingStatus: 'online',
+    });
+    expect(listingStatusChange('poe1', 'online')).toEqual({ listingStatus: 'online' });
   });
 });

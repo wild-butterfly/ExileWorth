@@ -100,24 +100,29 @@ RCT_EXTERN_METHOD(sendChatCommand : (NSString *)command
                   resolver : (RCTPromiseResolveBlock)resolve
                   rejecter : (RCTPromiseRejectBlock)reject)
 
-RCT_EXTERN_METHOD(drainPendingLines : (RCTPromiseResolveBlock)resolve
+RCT_EXTERN_METHOD(drainPendingLines : (NSString *)game
+                  resolver : (RCTPromiseResolveBlock)resolve
                   rejecter : (RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(consumePendingShowTrades : (RCTPromiseResolveBlock)resolve
                   rejecter : (RCTPromiseRejectBlock)reject)
 
-RCT_EXTERN_METHOD(loadHistory : (RCTPromiseResolveBlock)resolve
-                  rejecter : (RCTPromiseRejectBlock)reject)
-
-RCT_EXTERN_METHOD(saveHistory : (NSString *)json
+RCT_EXTERN_METHOD(loadHistory : (NSString *)game
                   resolver : (RCTPromiseResolveBlock)resolve
                   rejecter : (RCTPromiseRejectBlock)reject)
 
-RCT_EXTERN_METHOD(appendHistory : (NSString *)json
+RCT_EXTERN_METHOD(saveHistory : (NSString *)game
+                  json : (NSString *)json
                   resolver : (RCTPromiseResolveBlock)resolve
                   rejecter : (RCTPromiseRejectBlock)reject)
 
-RCT_EXTERN_METHOD(clearHistory : (RCTPromiseResolveBlock)resolve
+RCT_EXTERN_METHOD(appendHistory : (NSString *)game
+                  json : (NSString *)json
+                  resolver : (RCTPromiseResolveBlock)resolve
+                  rejecter : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(clearHistory : (NSString *)game
+                  resolver : (RCTPromiseResolveBlock)resolve
                   rejecter : (RCTPromiseRejectBlock)reject)
 
 @end

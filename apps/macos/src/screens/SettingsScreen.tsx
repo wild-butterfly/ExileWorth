@@ -16,6 +16,7 @@ import {
   LISTING_STATUSES,
   listingStatusLabel,
   leagueChange,
+  listingStatusChange,
   resolveLeagueId,
   selectedLeagueId,
 } from '@vaaluation/shared-types';
@@ -297,12 +298,13 @@ export function SettingsScreen() {
           ))}
         </View>
         <Text style={styles.hint}>
-          Price checks use this game&apos;s trade site and leagues. Each game remembers
-          its own league.
+          Every page follows this choice: price checks, the trade site, Currency, trade
+          requests and trade history. The two games never share data, and each remembers
+          its own league and sellers below.
         </Text>
       </Section>
 
-      <Section title="Sellers">
+      <Section title={`Sellers · ${gameLabel(settings.game)}`}>
         <View style={styles.leagueList}>
           {LISTING_STATUSES.map((status) => (
             <Pressable
@@ -311,7 +313,7 @@ export function SettingsScreen() {
                 styles.smallButton,
                 effectiveListingStatus(settings) === status && styles.smallButtonActive,
               ]}
-              onPress={() => update({ listingStatus: status })}
+              onPress={() => update(listingStatusChange(settings.game, status))}
             >
               <Text style={styles.smallButtonText}>{listingStatusLabel(status)}</Text>
             </Pressable>
@@ -323,7 +325,7 @@ export function SettingsScreen() {
         </Text>
       </Section>
 
-      <Section title="League">
+      <Section title={`League · ${gameLabel(settings.game)}`}>
         {leagues.loading && leagues.leagues.length === 0 ? (
           <Text style={styles.hint}>Loading leagues…</Text>
         ) : leagues.error !== null ? (

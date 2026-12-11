@@ -1,16 +1,18 @@
 import { NativeEventEmitter, NativeModules } from 'react-native';
+import { isGame } from '@vaaluation/shared-types';
+import type { Game } from '@vaaluation/shared-types';
 
 interface VLTradeNative {
   startWatching(): Promise<string | null>;
   stopWatching(): void;
   isWatching(): Promise<boolean>;
   sendChatCommand(command: string): Promise<void>;
-  drainPendingLines(): Promise<string[]>;
+  drainPendingLines(game: Game): Promise<string[]>;
   consumePendingShowTrades(): Promise<boolean>;
-  loadHistory(): Promise<string | null>;
-  saveHistory(json: string): Promise<void>;
-  appendHistory(json: string): Promise<void>;
-  clearHistory(): Promise<void>;
+  loadHistory(game: Game): Promise<string | null>;
+  saveHistory(game: Game, json: string): Promise<void>;
+  appendHistory(game: Game, json: string): Promise<void>;
+  clearHistory(game: Game): Promise<void>;
 }
 
 const native = NativeModules.VLTrade as VLTradeNative;
@@ -38,11 +40,11 @@ export function sendChatCommand(command: string): Promise<void> {
 }
 
 /**
- * Log lines that arrived before this React root was listening. Draining is
- * explicit so delivery does not depend on subscription timing.
+ * One game's log lines that arrived before this React root was listening.
+ * Draining is explicit so delivery does not depend on subscription timing.
  */
-export function drainPendingLogLines(): Promise<string[]> {
-  return native.drainPendingLines();
+export function drainPendingLogLines(game: Game): Promise<string[]> {
+  return native.drainPendingLines(game);
 }
 
 /** Whether a buy request asked for the Trades view while it was not mounted. */
@@ -50,30 +52,41 @@ export function consumePendingShowTrades(): Promise<boolean> {
   return native.consumePendingShowTrades();
 }
 
-/** Trade history, persisted locally and never uploaded. */
-export function loadTradeHistory(): Promise<string | null> {
-  return native.loadHistory();
+/**
+ * Trade history, persisted locally and never uploaded. Each game keeps its
+ * own; history recorded before PoE 2 support is PoE 1 history.
+ */
+export function loadTradeHistory(game: Game): Promise<string | null> {
+  return native.loadHistory(game);
 }
 
-export function saveTradeHistory(json: string): Promise<void> {
-  return native.saveHistory(json);
+export function saveTradeHistory(game: Game, json: string): Promise<void> {
+  return native.saveHistory(game, json);
 }
 
-/** Records one completed request. Ignored if already recorded. */
-export function appendTradeHistory(entry: unknown): Promise<void> {
-  return native.appendHistory(JSON.stringify(entry));
+/** Records one completed request in its game's history. Ignored if already recorded. */
+export function appendTradeHistory(game: Game, entry: unknown): Promise<void> {
+  return native.appendHistory(game, JSON.stringify(entry));
 }
 
-export function clearTradeHistory(): Promise<void> {
-  return native.clearHistory();
+export function clearTradeHistory(game: Game): Promise<void> {
+  return native.clearHistory(game);
 }
 
-/** Raw appended log lines. Callers must discard anything not a trade whisper. */
-export function onLogLines(handler: (lines: string[]) => void): () => void {
+/**
+ * Raw appended log lines with the game whose log they came from. Callers
+ * must discard anything not a trade whisper, and lines of the other game.
+ */
+export function onLogLines(handler: (lines: string[], game: Game) => void): () => void {
   const subscription = emitter.addListener('vl:log-lines', (payload: unknown) => {
-    const lines = (payload as { lines?: unknown } | null)?.lines;
+    const data = payload as { lines?: unknown; game?: unknown } | null;
+    const lines = data?.lines;
     if (Array.isArray(lines)) {
-      handler(lines.filter((line): line is string => typeof line === 'string'));
+      handler(
+        lines.filter((line): line is string => typeof line === 'string'),
+        // Older native builds sent no game: they only watched PoE 1 logs.
+        isGame(data?.game) ? data.game : 'poe1',
+      );
     }
   });
   return () => subscription.remove();

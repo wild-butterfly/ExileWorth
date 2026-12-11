@@ -64,8 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // The log watcher belongs to the app, not to a React view. Driving it
     // from component lifecycle meant either window unmounting stopped it for
     // both, so whispers silently went unwatched.
-    GameLogWatcher.shared.onLines = { [weak self] lines in
-      VLEventsModule.emitLogLines(lines)
+    GameLogWatcher.shared.onLines = { [weak self] lines, game in
+      VLEventsModule.emitLogLines(lines, game: game)
       guard lines.contains(where: GameLogWatcher.looksLikeTradeWhisper) else { return }
       LogStore.shared.append(
         level: "info",
@@ -132,19 +132,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     switch action {
     case "priceCheck", "priceCheckPersistent":
       let persistent = action == "priceCheckPersistent"
-      ClipboardService.shared.triggerGameCopyAndRead(timeoutMs: 600) { result in
+      ClipboardService.shared.triggerGameCopy(timeoutMs: 600) { result in
         switch result {
-        case .success(let text):
+        case .success(let copied):
           LogStore.shared.append(
             level: "info",
             scope: "price-check",
-            message: "Item copied from game (\(text.count) chars)"
+            message: "Item copied from \(copied.game) (\(copied.text.count) chars)"
           )
           // Copying is asynchronous: do not raise a result over an app the
           // user switched to while we waited for the game's clipboard update.
           self.syncShortcutContext()
           guard HotkeyCenter.shared.shortcutsEnabled else { return }
-          VLEventsModule.emitItemCopied(text: text, persistent: persistent)
+          // The item came from one game's client, so price it on that game's
+          // trade site: follow the client the user is playing, and tell every
+          // window before the item arrives.
+          var switched = false
+          if let json = SettingsStore.shared.setGame(copied.game) {
+            switched = true
+            LogStore.shared.append(
+              level: "info",
+              scope: "price-check",
+              message: "Switched to \(copied.game) to match the game client"
+            )
+            AppDelegate.syncLogWatcher()
+            VLEventsModule.emitSettings(json: json)
+          }
+          VLEventsModule.emitItemCopied(
+            text: copied.text, persistent: persistent, game: copied.game, switched: switched)
           self.showOverlay(pinned: persistent)
         case .failure(let error):
           LogStore.shared.append(
@@ -161,11 +176,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  /// Starts or stops log watching to match the persisted setting. Safe to
-  /// call repeatedly; starting an already-running watcher is a no-op.
+  /// Starts or stops log watching to match the persisted settings, on the
+  /// chosen game's log. Safe to call repeatedly; starting an already-running
+  /// watcher on the same log is a no-op, and a game switch moves logs.
   static func syncLogWatcher() {
     if SettingsStore.shared.tradeWhispersEnabled {
-      GameLogWatcher.shared.start()
+      GameLogWatcher.shared.start(game: SettingsStore.shared.game)
     } else {
       GameLogWatcher.shared.stop()
     }
