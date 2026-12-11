@@ -110,6 +110,25 @@ internal static class Program
                     Assert(IsWindowVisible(overlay), "Escape closed the pinned Trades panel.");
                     Assert(GetForegroundWindow() == game.Handle, "The pinned Trades panel took focus from the game.");
                     if (args.Length > 1) CaptureOverlay(overlay, args[1]);
+                    // One whisper: a short strip of buttons, not a 430-pixel panel over the game.
+                    int Px(int points) => (int)Math.Round(points * GetDpiForWindow(overlay) / 96.0);
+                    Assert(GetWindowRect(overlay, out var popup) && popup.Bottom - popup.Top < Px(300),
+                        $"The Trades popup is {popup.Bottom - popup.Top}px tall for one whisper; it should fit its rows.");
+                    // Done on the last open request puts the popup away.
+                    var row = new WindowPoint { X = Px(8), Y = Px(38) + Px(30) + Px(4) };
+                    Assert(ClientToScreen(overlay, ref row), "Could not find the Trades list on screen.");
+                    int doneChip = Math.Min(Px(72), (Px(430) - Px(12) - Px(8) - 2 * Px(10) - 5 * Px(4)) / 6);
+                    Click(new Point(row.X + Px(10) + 5 * (doneChip + Px(4)) + doneChip / 2, row.Y + Px(50)));
+                    await Until(() => !IsWindowVisible(overlay), "Done on the last buy request hides the Trades popup");
+                    await Task.Delay(1500);
+                    Assert(!IsWindowVisible(overlay), "The Trades popup came back after Done.");
+                    Console.WriteLine("PASS: The Trades popup fits one whisper and Done on the last request put it away.");
+                    // The next buyer opens it again; the close button still works.
+                    Foreground(game.Handle);
+                    await Until(() => GetForegroundWindow() == game.Handle, "game focus");
+                    File.AppendAllText(Path.Combine(logFolder, "Client.txt"),
+                        "2026/11/15 21:07:00 123458 cffb0716 [INFO Client 1234] @From SecondBuyer: Hi, I would like to buy your Tabula Rasa listed for 5 chaos in Covens\r\n");
+                    await Until(() => IsWindowVisible(overlay), "Trades popup reopened by the next buy whisper");
                     InvokeButton(overlay, "Hide overlay");
                     await Until(() => !IsWindowVisible(overlay), "close button hides the Trades panel");
                     // Once closed it is an ordinary overlay again: it stays hidden.

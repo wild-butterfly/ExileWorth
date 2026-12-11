@@ -980,6 +980,15 @@ internal sealed class TradeView : ScrollList
     /// <summary>Raised with the whisper, the chat command, and a description of it.</summary>
     public event Action<TradeWhisper, string, string>? CommandChosen;
 
+    /// <summary>Raised when the rows change height: new whispers, or replies opened or closed.</summary>
+    public event Action? ContentChanged;
+
+    /// <summary>Raised when Done finishes the last buy request that was still open.</summary>
+    public event Action? AllDone;
+
+    /// <summary>Whether a buy request is still waiting (not marked Done).</summary>
+    public bool HasOpenRequests => trades.Any(trade => trade.Direction == "incoming" && !done.Contains(Key(trade)));
+
     public IReadOnlyList<TradeWhisper> Trades
     {
         get => trades;
@@ -988,6 +997,7 @@ internal sealed class TradeView : ScrollList
             trades = value;
             if (expanded is not null && !value.Any(trade => Key(trade) == expanded)) expanded = null;
             Reset();
+            ContentChanged?.Invoke();
         }
     }
 
@@ -1026,8 +1036,17 @@ internal sealed class TradeView : ScrollList
                 case "Trade": CommandChosen?.Invoke(trade, trade.Trade, $"Trade with {trade.Character}"); break;
                 case "Thanks": CommandChosen?.Invoke(trade, trade.Reply, $"Thanks to {trade.Character}"); break;
                 case "Kick": CommandChosen?.Invoke(trade, trade.Kick, $"Kick {trade.Character}"); break;
-                case "Reply": expanded = IsExpanded(trade) ? null : Key(trade); break;
-                case "Done": if (!done.Add(Key(trade))) done.Remove(Key(trade)); break;
+                case "Reply":
+                    expanded = IsExpanded(trade) ? null : Key(trade);
+                    Invalidate();
+                    ContentChanged?.Invoke();
+                    return;
+                case "Done":
+                    bool finishing = done.Add(Key(trade));
+                    if (!finishing) done.Remove(Key(trade));
+                    Invalidate();
+                    if (finishing && trade.Direction == "incoming" && !HasOpenRequests) AllDone?.Invoke();
+                    return;
             }
             Invalidate();
             return;
