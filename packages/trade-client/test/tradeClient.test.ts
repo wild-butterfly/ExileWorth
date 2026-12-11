@@ -185,7 +185,8 @@ describe('TradeClient', () => {
   it('rejects an unexpected response shape rather than guessing', async () => {
     const { fetch } = stubFetch({ nonsense: true });
     const client = new TradeClient({ fetch, userAgent: UA });
-    await expect(client.getLeagues()).rejects.toBeInstanceOf(TradeError);
+    // Leagues fall back to the permanent ones instead (leagues-fallback.test.ts).
+    await expect(client.getStatIndex()).rejects.toBeInstanceOf(TradeError);
   });
 
   it('parses real listings and requests at most ten hashes', async () => {
