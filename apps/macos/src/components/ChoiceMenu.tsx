@@ -21,6 +21,8 @@ export function ChoiceMenu({
   note,
   opensUp = false,
   disabled = false,
+  size = 'chip',
+  alignRight = false,
 }: {
   /** What is being chosen, for VoiceOver ("Sellers", "Trade league"). */
   name: string;
@@ -34,6 +36,10 @@ export function ChoiceMenu({
   /** Open above the button, for a control at the bottom of a panel. */
   opensUp?: boolean;
   disabled?: boolean;
+  /** "page" matches the Price Check page's buttons; "chip" is the compact overlay size. */
+  size?: 'chip' | 'page';
+  /** Line the list up with the button's right edge, for a control near the window's edge. */
+  alignRight?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const off = disabled || choices.length === 0;
@@ -45,16 +51,20 @@ export function ChoiceMenu({
         accessibilityLabel={`${name}: ${label}. Change`}
         accessibilityState={{ expanded: open, disabled: off }}
         disabled={off}
-        style={[styles.button, off && styles.off]}
+        style={[styles.button, size === 'page' && styles.pageButton, off && styles.off]}
         onPress={() => setOpen((value) => !value)}
       >
-        <Text style={styles.text} numberOfLines={1}>
+        <Text style={[styles.text, size === 'page' && styles.pageText]} numberOfLines={1}>
           {label} ▾
         </Text>
       </Pressable>
       {open && !off ? (
         <View
-          style={[styles.menu, opensUp ? styles.up : styles.down]}
+          style={[
+            styles.menu,
+            opensUp ? styles.up : size === 'page' ? styles.pageDown : styles.down,
+            alignRight && styles.alignRight,
+          ]}
           accessibilityRole="menu"
         >
           {choices.map((choice) => {
@@ -95,6 +105,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
   },
+  pageButton: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  pageText: { fontSize: typography.sizeBody },
   off: { opacity: 0.45 },
   text: { color: colors.textPrimary, fontSize: typography.sizeCaption },
   menu: {
@@ -113,6 +125,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
   },
   down: { top: 28 },
+  alignRight: { left: undefined, right: 0 },
+  pageDown: { top: 36 },
   up: { bottom: 28 },
   option: { paddingHorizontal: spacing.sm, paddingVertical: 5, borderRadius: radii.sm },
   optionActive: { backgroundColor: colors.vaalRed },

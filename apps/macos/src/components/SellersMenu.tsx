@@ -18,11 +18,13 @@ export function SellersMenu({
   onChange,
   opensUp,
   disabled,
+  size,
 }: {
   status: ListingStatus;
   onChange: (status: ListingStatus) => void;
   opensUp?: boolean;
   disabled?: boolean;
+  size?: 'chip' | 'page';
 }) {
   return (
     <ChoiceMenu
@@ -33,6 +35,7 @@ export function SellersMenu({
       onChange={(id) => onChange(id as ListingStatus)}
       opensUp={opensUp}
       disabled={disabled}
+      size={size}
     />
   );
 }

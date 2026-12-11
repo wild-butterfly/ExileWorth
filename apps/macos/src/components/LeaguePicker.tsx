@@ -21,6 +21,7 @@ export function LeaguePicker({
   return (
     <ChoiceMenu
       name="Trade league"
+      alignRight
       label={current?.text ?? selected ?? 'No league'}
       choices={leagues.map(({ id, text }) => ({ id, label: text }))}
       selected={selected}
