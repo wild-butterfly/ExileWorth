@@ -1,9 +1,7 @@
-New: ExileWorth now tells you when an update is ready, with a banner in the window, a card in the sidebar and an arrow on the menu-bar icon. Click Update now to install it in place: ExileWorth checks the download's signature, replaces itself and reopens, and your settings and Accessibility permission stay. Check by hand or turn automatic checks off in Settings → Updates.
+New: choose which sellers count right in the in-game price window. The Sellers button at the bottom of the overlay opens Instant Buyout, In Person, or both; pick one and the price is checked again. Instant Buyout leaves out In Person listings from sellers who never answer, so it gives the most reliable price. The same choice is on the Price Check page and in Settings, and it works for Path of Exile 1 and Path of Exile 2.
 
-New: Path of Exile 2 price checks (preview), with a PoE 1 / PoE 2 switch on the Price Check page and in Settings, and a seller filter: Instant Buyout, In Person, or both.
+New: pick the trade league from a dropdown on the Price Check page instead of going to Settings.
 
-New: clearer Accessibility setup. If System Settings already shows ExileWorth switched on but the app still asks, click Reset Permission and allow it again.
+Fixed: when the trade site briefly lists no leagues (as it can around a new league launch), ExileWorth now falls back to Standard and Hardcore instead of showing an error, and picks up the new league as soon as it is listed.
 
-This is the last version you need to download by hand: from 0.1.16 on, updates come to you inside the app. The Mac default shortcut remains Control + D.
-
-Signed and notarized. Quit ExileWorth fully before replacing the old installation.
+Signed and notarized. If you have 0.1.16, ExileWorth offers this update itself; otherwise quit ExileWorth fully before replacing the old installation.

@@ -6,6 +6,17 @@
     <description>Signed, notarized updates for ExileWorth on macOS. Sparkle reads this feed; Windows updates come from GitHub releases.</description>
     <language>en</language>
     <item>
+      <title>ExileWorth 0.1.17</title>
+      <link>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.17-macos</link>
+      <pubDate>Fri, 11 Dec 2026 11:16:25 GMT</pubDate>
+      <sparkle:version>17</sparkle:version>
+      <sparkle:shortVersionString>0.1.17</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.17-macos</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<p>New: choose which sellers count right in the in-game price window. The Sellers button at the bottom of the overlay opens Instant Buyout, In Person, or both; pick one and the price is checked again. Instant Buyout leaves out In Person listings from sellers who never answer, so it gives the most reliable price. The same choice is on the Price Check page and in Settings, and it works for Path of Exile 1 and Path of Exile 2.</p><p>New: pick the trade league from a dropdown on the Price Check page instead of going to Settings.</p><p>Fixed: when the trade site briefly lists no leagues (as it can around a new league launch), ExileWorth now falls back to Standard and Hardcore instead of showing an error, and picks up the new league as soon as it is listed.</p><p>Signed and notarized. If you have 0.1.16, ExileWorth offers this update itself; otherwise quit ExileWorth fully before replacing the old installation.</p>]]></description>
+      <enclosure url="https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.17-macos/ExileWorth-0.1.17-macOS.zip" length="12354926" type="application/octet-stream" sparkle:edSignature="jo7+H9DYFzAIlW5mgEWeBBtd39Bxbbu6buT/WwM3EFiA/nh7vYZVYAxDNF8u52rLhL/GiajwcUjkqay7wLJSCg=="/>
+    </item>
+    <item>
       <title>ExileWorth 0.1.16</title>
       <link>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.16-macos</link>
       <pubDate>Fri, 11 Dec 2026 10:46:08 GMT</pubDate>
