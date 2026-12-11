@@ -13,7 +13,7 @@ Key facts:
 
 ## Download
 
-- [Download for Mac (latest)](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.17-macos/ExileWorth-0.1.17-macOS.zip)
+- [Download for Mac (latest)](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.19-macos/ExileWorth-0.1.19-macOS.zip)
 - [Download for Windows (latest)](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.31/ExileWorth-0.1.31-Windows-x64.zip)
 - [All releases and release notes](https://github.com/wild-butterfly/ExileWorth/releases)
 
