@@ -65,8 +65,11 @@ internal sealed class GameHotkey : IDisposable
         try
         {
             using var process = Process.GetProcessById((int)pid);
+            // Path of Exile 2 ships the same executable names; the "2" forms are
+            // accepted in case a build or launcher renames them.
             return process.ProcessName.ToLowerInvariant() is "pathofexile" or "pathofexile_x64"
-                or "pathofexilesteam" or "pathofexile_x64steam" ? active : 0;
+                or "pathofexilesteam" or "pathofexile_x64steam"
+                or "pathofexile2" or "pathofexile2steam" ? active : 0;
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException
             or System.ComponentModel.Win32Exception)
@@ -76,7 +79,7 @@ internal sealed class GameHotkey : IDisposable
     }
 
     private static readonly string[] GameProcesses =
-        ["PathOfExile", "PathOfExile_x64", "PathOfExileSteam", "PathOfExile_x64Steam"];
+        ["PathOfExile", "PathOfExile_x64", "PathOfExileSteam", "PathOfExile_x64Steam", "PathOfExile2", "PathOfExile2Steam"];
 
     public static string? ClientLog(nint game)
     {

@@ -6,7 +6,8 @@ namespace ExileWorth.Windows;
 /// <summary>What the compact overlay shows for the current price check.</summary>
 internal sealed record PriceView(
     string Title, string Meta, IReadOnlyList<Listing> Listings, IReadOnlyList<Modifier> Filters,
-    TypicalPrice? Typical, int Total, string? Currency, bool Busy, bool HasItem, Uri? TradeUrl, int CooldownSeconds = 0, bool Exchange = false);
+    TypicalPrice? Typical, int Total, string? Currency, bool Busy, bool HasItem, Uri? TradeUrl, int CooldownSeconds = 0, bool Exchange = false,
+    string ExchangeUnit = "chaos");
 
 /// <summary>
 /// The compact in-game panel. It opens without focus; clicking a minimum input
@@ -421,6 +422,7 @@ internal sealed class GamePriceOverlay : Form
         hasItem = view.HasItem;
         header.Show(view.Title, view.Meta, view.Typical, view.Total, view.Exchange);
         listings.Exchange = view.Exchange;
+        listings.ExchangeUnit = view.ExchangeUnit;
         if (priceLayout.RowStyles[0].Height != header.MeasuredHeight) priceLayout.RowStyles[0].Height = header.MeasuredHeight;
         league.Text = leagueName ?? "";
         if (!ReferenceEquals(listings.Listings, view.Listings)) listings.Listings = view.Listings;

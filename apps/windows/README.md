@@ -1,7 +1,9 @@
 # ExileWorth for Windows (preview)
 
 This portable x64 build is for Windows 11 and the English **Path of Exile 1**
-client. It includes its runtimes. Extract the entire ZIP into a folder and run
+client, with a **Path of Exile 2** preview: choose the game under **Settings →
+Game**. Each game keeps its own trade league, and PoE 2 prices are shown in
+Exalted Orbs. It includes its runtimes. Extract the entire ZIP into a folder and run
 `ExileWorth.exe` from that folder. This preview is unsigned.
 
 1. Use Windowed or Windowed Fullscreen in Path of Exile.
@@ -30,7 +32,8 @@ to the notification area; use the tray menu to reopen it or quit.
 
 **Trades** shows recent whispers and copies chat commands to the clipboard.
 **Currency** loads median bulk asking prices, with icons, in Chaos, Divine or
-Exalted Orbs. **Settings** changes the shortcut, trade league, overlay
+Exalted Orbs. **Currency** shows Path of Exile 1 market data.
+**Settings** changes the game, shortcut, trade league, overlay
 placement, accent colour, the Thanks message and prepared replies, and whether
 ExileWorth starts with Windows.
 Changes apply immediately. Use **Ctrl + 1** through **Ctrl + 5** to switch pages.

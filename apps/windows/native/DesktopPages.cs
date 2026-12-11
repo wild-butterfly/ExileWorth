@@ -11,6 +11,7 @@ internal sealed class DesktopPages : IDisposable
     private readonly Func<string?> preferred;
     private readonly Func<DesktopPreferences> settings;
     private readonly Func<League, Task> selectLeague;
+    private readonly Func<string, Task> selectGame;
     private readonly Action<DesktopPreferences> save;
     private DesktopPreferences current;
 
@@ -24,8 +25,11 @@ internal sealed class DesktopPages : IDisposable
 
     // Settings.
     private readonly FlowLayoutPanel leagueChips = Ui.Row();
+    private readonly FlowLayoutPanel gameChips = Ui.Row();
     private readonly Label feedback = Ui.Label("", WindowTheme.Sans(9f), WindowTheme.UpText);
     private string? selectedLeague;
+    /// <summary>The PoE 1 league the Currency page shows; its trade history is PoE 1 data.</summary>
+    private string? poe1League;
 
     private readonly Toggle startup = new() { AccessibleName = "Start with Windows" };
     private bool syncingStartup;
@@ -46,14 +50,18 @@ internal sealed class DesktopPages : IDisposable
     public League[] Available { get; private set; } = [];
 
     public DesktopPages(DesktopPreferences preferences, Action<DesktopPreferences> save,
-        Func<string?> preferred, Func<League, Task> selectLeague, Func<DesktopPreferences> settings)
+        Func<string?> preferred, Func<League, Task> selectLeague, Func<DesktopPreferences> settings,
+        Func<string, Task> selectGame)
     {
         current = preferences;
         this.save = save;
         this.preferred = preferred;
         this.selectLeague = selectLeague;
+        this.selectGame = selectGame;
         this.settings = settings;
-        Currency = market = new MarketPage(() => selectedLeague ?? preferred());
+        // The completed-trade history behind the Currency page is published for
+        // PoE 1 only, so it follows the PoE 1 league whichever game is checked.
+        Currency = market = new MarketPage(() => poe1League ?? preferred());
         Trades = BuildTrades();
         Settings = BuildSettings();
     }
@@ -296,9 +304,28 @@ internal sealed class DesktopPages : IDisposable
             "Tints buttons, tabs and highlights in this window and the in-game overlay. The ExileWorth mark stays red.",
             swatches));
 
+        // Game.
+        foreach (string game in new[] { "poe1", "poe2" })
+        {
+            var chip = new FlatButton(ButtonKind.Chip, DesktopPreferences.GameName(game))
+            {
+                Tag = game, Selected = game == current.GameId, Margin = new Padding(0, 0, 6, 6),
+                AccessibleName = DesktopPreferences.GameName(game),
+            };
+            chip.Click += async (_, _) =>
+            {
+                await selectGame(game);
+                foreach (var other in gameChips.Controls.OfType<FlatButton>()) other.Selected = Equals(other.Tag, settings().GameId);
+            };
+            gameChips.Controls.Add(chip);
+        }
+        stack.Add(Ui.Section("Game",
+            "Price checks use this game's trade site and leagues. Each game remembers its own league. The Currency page shows Path of Exile 1 market history.",
+            gameChips));
+
         // League.
         stack.Add(Ui.Section("Trade league",
-            "Prices come from this league's public trade listings. Private leagues need a sign-in, which ExileWorth deliberately does not ask for.",
+            "Prices come from this league's public trade listings. Leagues load from the trade site, so a new league appears here as soon as it opens, with no update needed. Private leagues need a sign-in, which ExileWorth deliberately does not ask for.",
             leagueChips));
         leagueChips.WrapContents = true;
         leagueChips.MaximumSize = new Size(700, 0);
@@ -428,6 +455,9 @@ internal sealed class DesktopPages : IDisposable
 
         if (selectedLeague == selected) return;
         selectedLeague = selected;
+        // PoE 2 leagues never reach the PoE 1 Currency page.
+        if (settings().GameId != "poe1") return;
+        poe1League = selected;
         market.LeagueChanged();
     }
 

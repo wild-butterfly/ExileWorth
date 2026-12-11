@@ -15,8 +15,8 @@ import type { CurrencyRate, ExchangeOffer } from './exchange';
 import { parseExchangeResponse, summarizeBatch, summarizeRates } from './exchange';
 import { parseStaticIcons } from './icons';
 import { ExchangeItemIndex, exchangeQuantity, type ExchangeQuote } from './exchangeItems';
-
-const BASE = 'https://www.pathofexile.com/api/trade';
+import type { Game } from '@vaaluation/shared-types';
+import { gameProfile, tradeApiUrls, tradeExchangeUrl, type GameProfile } from './game';
 
 /** Longest a batch caller will block waiting for rate-limit capacity. */
 const MAX_WAIT_MS = 30_000;
@@ -53,6 +53,11 @@ export interface TradeClientOptions {
   readonly now?: () => number;
   /** How long identical searches are reused. Defaults to 60s. */
   readonly cacheTtlMs?: number;
+  /**
+   * Which game's trade site to use. Defaults to Path of Exile 1. A client is
+   * bound to one game for its lifetime: catalogues and caches differ.
+   */
+  readonly game?: Game;
 }
 
 interface CacheEntry {
@@ -77,8 +82,12 @@ export class TradeClient {
   private readonly exchangeUrls = new Map<string, string>();
   private readonly now: () => number;
   private readonly cacheTtlMs: number;
+  readonly profile: GameProfile;
+  private readonly urls: ReturnType<typeof tradeApiUrls>;
 
   constructor(private readonly options: TradeClientOptions) {
+    this.profile = gameProfile(options.game);
+    this.urls = tradeApiUrls(this.profile.game);
     this.now = options.now ?? Date.now;
     this.cacheTtlMs = options.cacheTtlMs ?? 60_000;
     this.searchPolicy = new RateLimitPolicy(this.now);
@@ -185,13 +194,22 @@ export class TradeClient {
     }
   }
 
+  get game(): Game {
+    return this.profile.game;
+  }
+
+  /** The unit prices are compared in for this game: chaos or exalted. */
+  get baseCurrency(): string {
+    return this.profile.baseCurrency;
+  }
+
   async getLeagues(): Promise<League[]> {
     const key = 'leagues';
     const hit = this.cached<League[]>(key, 15 * 60_000);
     if (hit !== null) return hit;
 
-    const body = await this.request(`${BASE}/data/leagues`, undefined, this.dataPolicy);
-    const leagues = parseLeagues(body);
+    const body = await this.request(this.urls.leagues, undefined, this.dataPolicy);
+    const leagues = parseLeagues(body, this.profile.realm);
     this.store(key, leagues);
     return leagues;
   }
@@ -199,15 +217,15 @@ export class TradeClient {
   /** Loads and caches the stat catalog needed to map modifiers to stat ids. */
   async getStatIndex(): Promise<StatIndex> {
     if (this.statIndex !== null) return this.statIndex;
-    const body = await this.request(`${BASE}/data/stats`, undefined, this.dataPolicy);
-    this.statIndex = new StatIndex(parseStatGroups(body));
+    const body = await this.request(this.urls.stats, undefined, this.dataPolicy);
+    this.statIndex = new StatIndex(parseStatGroups(body), { game: this.profile.game });
     return this.statIndex;
   }
 
   /** Loads and caches the catalog of searchable item base types. */
   async getBaseTypeIndex(): Promise<BaseTypeIndex> {
     if (this.baseTypeIndex !== null) return this.baseTypeIndex;
-    const body = await this.request(`${BASE}/data/items`, undefined, this.dataPolicy);
+    const body = await this.request(this.urls.items, undefined, this.dataPolicy);
     this.baseTypeIndex = new BaseTypeIndex(parseItemCatalog(body));
     return this.baseTypeIndex;
   }
@@ -225,14 +243,12 @@ export class TradeClient {
 
   /** GGG's static exchange catalogue: categories, names and icon URLs. */
   getStaticData(): Promise<unknown> {
-    this.staticData ??= this.request(
-      `${BASE}/data/static`,
-      undefined,
-      this.dataPolicy,
-    ).catch((error) => {
-      this.staticData = null;
-      throw error;
-    });
+    this.staticData ??= this.request(this.urls.static, undefined, this.dataPolicy).catch(
+      (error) => {
+        this.staticData = null;
+        throw error;
+      },
+    );
     return this.staticData;
   }
 
@@ -247,15 +263,16 @@ export class TradeClient {
     const entry = this.exchangeItems.resolve(item);
     if (!entry) return null;
     const quantity = exchangeQuantity(item);
-    const key = `exchange:${league}:${entry.id}:chaos`;
+    const unit = this.profile.baseCurrency;
+    const key = `exchange:${league}:${entry.id}:${unit}`;
     const offers =
-      entry.id === 'chaos'
+      entry.id === unit
         ? []
-        : (await this.exchange(league, entry.id, 'chaos'))
+        : (await this.exchange(league, entry.id, unit))
             .filter(
               (offer) =>
                 offer.giveCurrency === entry.id &&
-                offer.wantCurrency === 'chaos' &&
+                offer.wantCurrency === unit &&
                 offer.online &&
                 Number.isFinite(offer.giveAmount) &&
                 offer.giveAmount > 0 &&
@@ -268,11 +285,12 @@ export class TradeClient {
             // Compare the best normalized offers, not a tail of overpriced
             // listings or nominal lot prices sorted without unit conversion.
             .slice(0, 10);
-    const rate = summarizeRates(offers, entry.id, 'chaos');
-    const perItemChaos = entry.id === 'chaos' ? 1 : (rate?.median ?? null);
+    const rate = summarizeRates(offers, entry.id, unit);
+    const perItemChaos = entry.id === unit ? 1 : (rate?.median ?? null);
     return {
       item: entry,
       source: 'bulk-exchange',
+      unit,
       quantity,
       perItemChaos,
       stackChaos:
@@ -282,9 +300,7 @@ export class TradeClient {
       offers,
       rate,
       updatedAt: this.cache.get(key)?.at ?? this.now(),
-      url:
-        this.exchangeUrls.get(key) ??
-        `https://www.pathofexile.com/trade/exchange/${encodeURIComponent(league)}`,
+      url: this.exchangeUrls.get(key) ?? tradeExchangeUrl(league, undefined, this.game),
     };
   }
 
@@ -298,7 +314,7 @@ export class TradeClient {
     }
 
     const response = await this.request(
-      `${BASE}/search/${encodeURIComponent(league)}`,
+      this.urls.search(league),
       { method: 'POST', body },
       this.searchPolicy,
     );
@@ -341,7 +357,7 @@ export class TradeClient {
       engine: 'new',
     });
     const response = await this.request(
-      `${BASE}/exchange/${encodeURIComponent(league)}`,
+      this.urls.exchange(league),
       { method: 'POST', body },
       this.exchangePolicy,
       options,
@@ -349,10 +365,7 @@ export class TradeClient {
     const offers = parseExchangeResponse(response);
     const id = (response as { id?: unknown } | null)?.id;
     if (typeof id === 'string' && id)
-      this.exchangeUrls.set(
-        key,
-        `https://www.pathofexile.com/trade/exchange/${encodeURIComponent(league)}/${encodeURIComponent(id)}`,
-      );
+      this.exchangeUrls.set(key, tradeExchangeUrl(league, id, this.game));
     this.store(key, offers);
     return offers;
   }
@@ -384,7 +397,7 @@ export class TradeClient {
       engine: 'new',
     });
     const response = await this.request(
-      `${BASE}/exchange/${encodeURIComponent(league)}`,
+      this.urls.exchange(league),
       { method: 'POST', body },
       this.exchangePolicy,
       options,
@@ -420,7 +433,7 @@ export class TradeClient {
     if (hit !== null) return hit;
 
     const body = await this.request(
-      `${BASE}/fetch/${page.join(',')}?query=${encodeURIComponent(queryId)}`,
+      this.urls.fetch(page, queryId),
       undefined,
       this.fetchPolicy,
     );

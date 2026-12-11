@@ -8,7 +8,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { resolveLeagueId } from '@vaaluation/shared-types';
+import {
+  GAMES,
+  gameLabel,
+  leagueChange,
+  resolveLeagueId,
+  selectedLeagueId,
+} from '@vaaluation/shared-types';
 import type { CopyModifiers, HotkeyAction, KeyCombo } from '@vaaluation/shared-types';
 import { colors, radii, spacing, typography } from '@vaaluation/ui';
 import { Section } from '../components/Section';
@@ -71,7 +77,7 @@ const COPY_MODIFIER_OPTIONS: ReadonlyArray<{ value: CopyModifiers; label: string
 export function SettingsScreen() {
   const { settings, update } = useSettings();
   const { status } = usePermissions();
-  const leagues = useLeagues();
+  const leagues = useLeagues(settings.game);
   const loginItem = useLoginItem();
   const [recording, setRecording] = useState<HotkeyAction | null>(null);
   const [errors, setErrors] = useState<HotkeyErrors>({});
@@ -272,6 +278,27 @@ export function SettingsScreen() {
         </View>
       </Section>
 
+      <Section title="Game">
+        <View style={styles.leagueList}>
+          {GAMES.map((game) => (
+            <Pressable
+              key={game}
+              style={[
+                styles.smallButton,
+                settings.game === game && styles.smallButtonActive,
+              ]}
+              onPress={() => update({ game })}
+            >
+              <Text style={styles.smallButtonText}>{gameLabel(game)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.hint}>
+          Price checks use this game&apos;s trade site and leagues. Each game remembers
+          its own league.
+        </Text>
+      </Section>
+
       <Section title="League">
         {leagues.loading && leagues.leagues.length === 0 ? (
           <Text style={styles.hint}>Loading leagues…</Text>
@@ -286,12 +313,12 @@ export function SettingsScreen() {
           <View style={styles.leagueList}>
             {leagues.leagues.map((entry) => {
               const active =
-                resolveLeagueId(leagues.leagues, settings.leagueId) === entry.id;
+                resolveLeagueId(leagues.leagues, selectedLeagueId(settings)) === entry.id;
               return (
                 <Pressable
                   key={entry.id}
                   style={[styles.smallButton, active && styles.smallButtonActive]}
-                  onPress={() => update({ leagueId: entry.id })}
+                  onPress={() => update(leagueChange(settings.game, entry.id))}
                 >
                   <Text style={styles.smallButtonText}>{entry.text}</Text>
                 </Pressable>
@@ -299,6 +326,11 @@ export function SettingsScreen() {
             })}
           </View>
         )}
+        <Text style={styles.hint}>
+          Leagues load from the trade site, so a new league appears here as soon as GGG
+          opens it, with no update needed. Until you pick one, the newest trade league is
+          used.
+        </Text>
         <Text style={styles.hint}>
           Private leagues are not listed: the trade search only exposes public leagues
           without an account sign-in, which ExileWorth deliberately does not require.

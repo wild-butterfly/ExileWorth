@@ -1,0 +1,240 @@
+{
+  "result": [
+    {
+      "id": "Currency",
+      "label": "Currency",
+      "entries": [
+        {
+          "id": "wisdom",
+          "text": "Scroll of Wisdom"
+        },
+        {
+          "id": "transmute",
+          "text": "Orb of Transmutation"
+        },
+        {
+          "id": "greater-orb-of-transmutation",
+          "text": "Greater Orb of Transmutation"
+        },
+        {
+          "id": "perfect-orb-of-transmutation",
+          "text": "Perfect Orb of Transmutation"
+        },
+        {
+          "id": "aug",
+          "text": "Orb of Augmentation"
+        },
+        {
+          "id": "greater-orb-of-augmentation",
+          "text": "Greater Orb of Augmentation"
+        },
+        {
+          "id": "perfect-orb-of-augmentation",
+          "text": "Perfect Orb of Augmentation"
+        },
+        {
+          "id": "chance",
+          "text": "Orb of Chance"
+        },
+        {
+          "id": "alch",
+          "text": "Orb of Alchemy"
+        },
+        {
+          "id": "chaos",
+          "text": "Chaos Orb"
+        },
+        {
+          "id": "greater-chaos-orb",
+          "text": "Greater Chaos Orb"
+        },
+        {
+          "id": "perfect-chaos-orb",
+          "text": "Perfect Chaos Orb"
+        },
+        {
+          "id": "vaal",
+          "text": "Vaal Orb"
+        },
+        {
+          "id": "regal",
+          "text": "Regal Orb"
+        },
+        {
+          "id": "greater-regal-orb",
+          "text": "Greater Regal Orb"
+        },
+        {
+          "id": "perfect-regal-orb",
+          "text": "Perfect Regal Orb"
+        },
+        {
+          "id": "exalted",
+          "text": "Exalted Orb"
+        },
+        {
+          "id": "greater-exalted-orb",
+          "text": "Greater Exalted Orb"
+        },
+        {
+          "id": "perfect-exalted-orb",
+          "text": "Perfect Exalted Orb"
+        },
+        {
+          "id": "divine",
+          "text": "Divine Orb"
+        },
+        {
+          "id": "annul",
+          "text": "Orb of Annulment"
+        },
+        {
+          "id": "artificers",
+          "text": "Artificer's Orb"
+        },
+        {
+          "id": "fracturing-orb",
+          "text": "Fracturing Orb"
+        },
+        {
+          "id": "mirror",
+          "text": "Mirror of Kalandra"
+        },
+        {
+          "id": "hinekoras-lock",
+          "text": "Hinekora's Lock"
+        },
+        {
+          "id": "cryptic-key",
+          "text": "Cryptic Key"
+        },
+        {
+          "id": "sep",
+          "text": ""
+        },
+        {
+          "id": "lesser-jewellers-orb",
+          "text": "Lesser Jeweller's Orb"
+        },
+        {
+          "id": "greater-jewellers-orb",
+          "text": "Greater Jeweller's Orb"
+        },
+        {
+          "id": "perfect-jewellers-orb",
+          "text": "Perfect Jeweller's Orb"
+        },
+        {
+          "id": "scrap",
+          "text": "Armourer's Scrap"
+        },
+        {
+          "id": "whetstone",
+          "text": "Blacksmith's Whetstone"
+        },
+        {
+          "id": "etcher",
+          "text": "Arcanist's Etcher"
+        },
+        {
+          "id": "bauble",
+          "text": "Glassblower's Bauble"
+        },
+        {
+          "id": "gcp",
+          "text": "Gemcutter's Prism"
+        },
+        {
+          "id": "sep",
+          "text": ""
+        },
+        {
+          "id": "transmutation-shard",
+          "text": "Transmutation Shard"
+        },
+        {
+          "id": "chance-shard",
+          "text": "Chance Shard"
+        },
+        {
+          "id": "regal-shard",
+          "text": "Regal Shard"
+        },
+        {
+          "id": "artificers-shard",
+          "text": "Artificer's Shard"
+        }
+      ]
+    },
+    {
+      "id": "Waystones",
+      "label": "Waystones",
+      "entries": [
+        {
+          "id": "waystone-1",
+          "text": "Waystone (Tier 1)"
+        },
+        {
+          "id": "waystone-2",
+          "text": "Waystone (Tier 2)"
+        },
+        {
+          "id": "waystone-3",
+          "text": "Waystone (Tier 3)"
+        },
+        {
+          "id": "waystone-4",
+          "text": "Waystone (Tier 4)"
+        },
+        {
+          "id": "waystone-5",
+          "text": "Waystone (Tier 5)"
+        },
+        {
+          "id": "waystone-6",
+          "text": "Waystone (Tier 6)"
+        },
+        {
+          "id": "waystone-7",
+          "text": "Waystone (Tier 7)"
+        },
+        {
+          "id": "waystone-8",
+          "text": "Waystone (Tier 8)"
+        },
+        {
+          "id": "waystone-9",
+          "text": "Waystone (Tier 9)"
+        },
+        {
+          "id": "waystone-10",
+          "text": "Waystone (Tier 10)"
+        },
+        {
+          "id": "waystone-11",
+          "text": "Waystone (Tier 11)"
+        },
+        {
+          "id": "waystone-12",
+          "text": "Waystone (Tier 12)"
+        },
+        {
+          "id": "waystone-13",
+          "text": "Waystone (Tier 13)"
+        },
+        {
+          "id": "waystone-14",
+          "text": "Waystone (Tier 14)"
+        },
+        {
+          "id": "waystone-15",
+          "text": "Waystone (Tier 15)"
+        },
+        {
+          "id": "waystone-16",
+          "text": "Waystone (Tier 16)"
+        }
+      ]
+    }
+  ]
+}

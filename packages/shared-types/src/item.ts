@@ -13,6 +13,8 @@ export type ModifierType =
   | 'fractured'
   | 'rune'
   | 'scourge'
+  /** Path of Exile 2 desecrated modifiers, copied with "(desecrated)". */
+  | 'desecrated'
   | 'unknown';
 
 /**

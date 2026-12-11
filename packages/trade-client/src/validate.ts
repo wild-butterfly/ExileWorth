@@ -26,16 +26,21 @@ function fail(what: string): never {
   );
 }
 
-export function parseLeagues(body: unknown): League[] {
+/**
+ * PC leagues for one game. PoE 1 lists PC leagues with realm "pc" (plus
+ * console realms, which are skipped); PoE 2 lists its leagues with realm
+ * "poe2".
+ */
+export function parseLeagues(body: unknown, realm: 'pc' | 'poe2' = 'pc'): League[] {
   if (!isRecord(body) || !Array.isArray(body.result)) fail('league list');
   const leagues: League[] = [];
   for (const entry of body.result) {
     if (!isRecord(entry)) continue;
-    const { id, text, realm } = entry;
+    const { id, text } = entry;
     if (typeof id !== 'string') continue;
     // Console realms are not supported; PC only.
-    if (realm !== undefined && realm !== 'pc') continue;
-    leagues.push({ id, text: typeof text === 'string' ? text : id, realm: 'pc' });
+    if (entry.realm !== undefined && entry.realm !== realm) continue;
+    leagues.push({ id, text: typeof text === 'string' ? text : id, realm });
   }
   if (leagues.length === 0) fail('league list');
   return leagues;

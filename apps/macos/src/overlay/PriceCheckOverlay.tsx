@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { parseItemText } from '@vaaluation/item-parser';
-import type { ParsedItem } from '@vaaluation/shared-types';
+import type { Game, ParsedItem } from '@vaaluation/shared-types';
 import type {
   PriceDistribution,
   PriceWarning,
@@ -25,6 +25,7 @@ import {
   formatAmount,
   listingAge,
   relaxWeakest,
+  gameProfile,
   toPricedListings,
   tradeSearchUrl,
 } from '@vaaluation/trade-client';
@@ -71,7 +72,6 @@ const round = formatAmount;
  * hundreds of chaos, so it is the one currency that genuinely shortens a
  * large price.
  */
-const QUOTE_CURRENCIES = ['divine'] as const;
 
 /**
  * How many steps a fruitless search may loosen itself by. Each step gives up
@@ -124,8 +124,11 @@ export function PriceCheckOverlay({
   onContentHeight,
   league,
   leagueError,
+  game,
 }: {
   league: string | null;
+  /** Which game's trade site the league belongs to. */
+  game: Game;
   leagueError: string | null;
   onContentHeight: (height: number) => void;
 }) {
@@ -193,7 +196,7 @@ export function PriceCheckOverlay({
     return () => {
       searchRevision.current++;
     };
-  }, [item, league, cooldown.start]);
+  }, [item, league, game, cooldown.start]);
 
   const runSearch = useCallback(
     async (withFilters: SelectableFilter[] = filters, automatic = false) => {
@@ -201,7 +204,7 @@ export function PriceCheckOverlay({
       const revision = ++searchRevision.current;
       setState({ status: 'searching' });
       try {
-        const client = getTradeClient();
+        const client = getTradeClient(game);
         const quote = await client.quoteExchangeItem(item, league);
         if (revision !== searchRevision.current) return;
         if (quote) {
@@ -228,7 +231,7 @@ export function PriceCheckOverlay({
         // asks again. Bounded, because each attempt spends a request.
         let search = await client.search(
           league,
-          buildQuery(item, applied, { baseTypes }),
+          buildQuery(item, applied, { baseTypes, game }),
         );
         for (
           let relaxations = 0;
@@ -238,7 +241,10 @@ export function PriceCheckOverlay({
           if (loosened === null) break;
           applied = loosened;
           relaxations += 1;
-          search = await client.search(league, buildQuery(item, applied, { baseTypes }));
+          search = await client.search(
+            league,
+            buildQuery(item, applied, { baseTypes, game }),
+          );
         }
         if (revision !== searchRevision.current) return;
         // The checkboxes must show what was actually searched, or the panel
@@ -271,7 +277,7 @@ export function PriceCheckOverlay({
         });
       }
     },
-    [item, league, filters, cooldown.seconds, cooldown.start],
+    [item, league, game, filters, cooldown.seconds, cooldown.start],
   );
 
   runSearchRef.current = (withFilters) => {
@@ -284,6 +290,8 @@ export function PriceCheckOverlay({
   };
 
   const spread = state.status === 'done' ? state.spread : null;
+  /** Chaos in PoE 1, exalted in PoE 2: the unit big prices are restated from. */
+  const base = gameProfile(game).baseCurrency;
   /**
    * Chaos value of the larger currencies, so a big price can be restated in
    * them. The client caches exchange results for five minutes, so repeated
@@ -291,11 +299,13 @@ export function PriceCheckOverlay({
    * simply absent, since it is a convenience rather than the answer.
    */
   const [chaosRates, setChaosRates] = useState<Map<string, number>>(new Map());
+  // Rates belong to one game's economy; never carry them across a switch.
+  useEffect(() => setChaosRates(new Map()), [game]);
   useEffect(() => {
-    if (league === null || spread === null || spread.currency !== 'chaos') return;
+    if (league === null || spread === null || spread.currency !== base) return;
     let cancelled = false;
-    getTradeClient()
-      .currencyRates(league, QUOTE_CURRENCIES, 'chaos')
+    getTradeClient(game)
+      .currencyRates(league, gameProfile(game).quoteCurrencies, base)
       .then((rates) => {
         if (cancelled) return;
         setChaosRates(
@@ -306,7 +316,7 @@ export function PriceCheckOverlay({
     return () => {
       cancelled = true;
     };
-  }, [league, spread]);
+  }, [league, spread, game, base]);
 
   /**
    * The listings, in the order the trade site itself would show them.
@@ -326,15 +336,15 @@ export function PriceCheckOverlay({
    * "600c" makes them do the division themselves.
    */
   const display = useMemo(() => {
-    if (spread === null || spread.currency !== 'chaos') {
-      return { currency: spread?.currency ?? 'chaos', rate: 1 };
+    if (spread === null || spread.currency !== base) {
+      return { currency: spread?.currency ?? base, rate: 1 };
     }
-    let best = { currency: 'chaos', rate: 1 };
+    let best: { currency: string; rate: number } = { currency: base, rate: 1 };
     for (const [currency, rate] of chaosRates) {
       if (rate > best.rate && spread.median / rate >= 1) best = { currency, rate };
     }
     return best;
-  }, [spread, chaosRates]);
+  }, [spread, chaosRates, base]);
 
   /** The price the panel leads with, and its plain-language qualifier. */
   const listingCount = state.status === 'done' ? state.total : 0;
@@ -347,10 +357,10 @@ export function PriceCheckOverlay({
    */
   const alternatives = useMemo(
     () =>
-      spread !== null && spread.currency === 'chaos' && display.currency !== 'chaos'
-        ? [{ amount: spread.median, currency: 'chaos' }]
+      spread !== null && spread.currency === base && display.currency !== base
+        ? [{ amount: spread.median, currency: base }]
         : [],
-    [spread, display],
+    [spread, display, base],
   );
 
   return (
@@ -564,7 +574,7 @@ export function PriceCheckOverlay({
           ]}
           onPress={() => {
             if (state.status === 'done' && league !== null) {
-              void Linking.openURL(tradeSearchUrl(league, state.queryId));
+              void Linking.openURL(tradeSearchUrl(league, state.queryId, game));
             } else if (state.status === 'exchange') void Linking.openURL(state.quote.url);
           }}
           disabled={(state.status !== 'done' && state.status !== 'exchange') || dirty}

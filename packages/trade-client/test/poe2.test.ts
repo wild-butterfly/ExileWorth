@@ -1,0 +1,294 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parseItemText } from '@vaaluation/item-parser';
+import { resolveLeagueId } from '@vaaluation/shared-types';
+import {
+  BaseTypeIndex,
+  StatIndex,
+  TradeClient,
+  buildFilters,
+  buildPriceFilters,
+  buildQuery,
+  parseItemCatalog,
+  tradeApiUrls,
+  tradeExchangeUrl,
+  tradeSearchUrl,
+} from '../src';
+import type { FetchLike, TradeStatGroup } from '../src';
+import { parseStatGroups } from '../src/validate';
+
+/** Fixtures trimmed from the live PoE 2 API (www.pathofexile.com/api/trade2), 2026-12-11. */
+function poe2Fixture(name: string): unknown {
+  return JSON.parse(readFileSync(join(__dirname, 'fixtures', 'poe2', name), 'utf8'));
+}
+function item(name: string) {
+  const result = parseItemText(
+    readFileSync(join(__dirname, '../../item-parser/test/fixtures', name), 'utf8'),
+  );
+  if (!result.ok) throw new Error(result.message);
+  return result.item;
+}
+
+const UA = 'ExileWorth/test (+https://github.com/wild-butterfly/ExileWorth)';
+const stats = (): StatIndex =>
+  new StatIndex(parseStatGroups(poe2Fixture('stats-response.json')) as TradeStatGroup[], {
+    game: 'poe2',
+  });
+
+/** Routes every request by path to a recorded live response. */
+function poe2Fetch(): { fetch: FetchLike; calls: { url: string; body?: string }[] } {
+  const calls: { url: string; body?: string }[] = [];
+  const fetch: FetchLike = async (url, init) => {
+    calls.push({ url, ...(init?.body !== undefined ? { body: init.body } : {}) });
+    const path = new URL(url).pathname;
+    const body = path.endsWith('/data/leagues')
+      ? poe2Fixture('leagues-response.json')
+      : path.endsWith('/data/stats')
+        ? poe2Fixture('stats-response.json')
+        : path.endsWith('/data/items')
+          ? poe2Fixture('items-response.json')
+          : path.endsWith('/data/static')
+            ? poe2Fixture('static-response.json')
+            : path.includes('/exchange/')
+              ? poe2Fixture('exchange-response.json')
+              : path.includes('/fetch/')
+                ? poe2Fixture('fetch-response.json')
+                : { id: 'poe2-query', result: ['a', 'b'], total: 2, complexity: 3 };
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      text: async () => JSON.stringify(body),
+    };
+  };
+  return { fetch, calls };
+}
+
+describe('PoE 2 trade URLs', () => {
+  it('builds the trade2 site and API paths with the poe2 realm', () => {
+    const urls = tradeApiUrls('poe2');
+    expect(urls.leagues).toBe('https://www.pathofexile.com/api/trade2/data/leagues');
+    expect(urls.stats).toBe('https://www.pathofexile.com/api/trade2/data/stats');
+    expect(urls.items).toBe('https://www.pathofexile.com/api/trade2/data/items');
+    expect(urls.static).toBe('https://www.pathofexile.com/api/trade2/data/static');
+    expect(urls.search('Fate of the Vaal')).toBe(
+      'https://www.pathofexile.com/api/trade2/search/poe2/Fate%20of%20the%20Vaal',
+    );
+    expect(urls.exchange('Standard')).toBe(
+      'https://www.pathofexile.com/api/trade2/exchange/poe2/Standard',
+    );
+    expect(urls.fetch(['a', 'b'], 'q 1')).toBe(
+      'https://www.pathofexile.com/api/trade2/fetch/a,b?query=q%201&realm=poe2',
+    );
+    expect(tradeSearchUrl('Hardcore', 'abc', 'poe2')).toBe(
+      'https://www.pathofexile.com/trade2/search/poe2/Hardcore/abc',
+    );
+    expect(tradeExchangeUrl('Standard', 'xyz', 'poe2')).toBe(
+      'https://www.pathofexile.com/trade2/exchange/poe2/Standard/xyz',
+    );
+  });
+
+  it('leaves the PoE 1 paths unchanged', () => {
+    const urls = tradeApiUrls('poe1');
+    expect(urls.search('Covens')).toBe(
+      'https://www.pathofexile.com/api/trade/search/Covens',
+    );
+    expect(urls.fetch(['a'], 'q')).toBe(
+      'https://www.pathofexile.com/api/trade/fetch/a?query=q',
+    );
+    expect(tradeSearchUrl('Covens', 'abc')).toBe(
+      'https://www.pathofexile.com/trade/search/Covens/abc',
+    );
+    expect(tradeExchangeUrl('Covens')).toBe(
+      'https://www.pathofexile.com/trade/exchange/Covens',
+    );
+  });
+});
+
+describe('PoE 2 leagues', () => {
+  it('loads poe2-realm leagues from the trade2 endpoint', async () => {
+    const { fetch, calls } = poe2Fetch();
+    const client = new TradeClient({ fetch, userAgent: UA, game: 'poe2' });
+    const leagues = await client.getLeagues();
+    expect(calls[0]?.url).toBe('https://www.pathofexile.com/api/trade2/data/leagues');
+    expect(leagues).toEqual([
+      { id: 'Standard', text: 'Standard', realm: 'poe2' },
+      { id: 'Hardcore', text: 'Hardcore', realm: 'poe2' },
+    ]);
+    // Before a challenge league opens, Standard is the default.
+    expect(resolveLeagueId(leagues, null)).toBe('Standard');
+  });
+
+  it('defaults to a new league as soon as the endpoint lists it', () => {
+    const leagues = ['Vaal Ascent', 'HC Vaal Ascent', 'Standard', 'Hardcore'].map(
+      (id) => ({ id, text: id, realm: 'poe2' as const }),
+    );
+    expect(resolveLeagueId(leagues, null)).toBe('Vaal Ascent');
+    // An explicit choice, including Standard, is honoured.
+    expect(resolveLeagueId(leagues, 'Standard')).toBe('Standard');
+    expect(resolveLeagueId(leagues, 'HC Vaal Ascent')).toBe('HC Vaal Ascent');
+  });
+});
+
+describe('PoE 2 stat mapping', () => {
+  it('matches signed item text to the unsigned PoE 2 catalogue', () => {
+    const index = stats();
+    expect(index.match({ text: '+34 to maximum Life', type: 'explicit' })).toMatchObject({
+      id: 'explicit.stat_3299347043',
+      values: [34],
+    });
+    expect(
+      index.match({ text: '-5% to Lightning Resistance', type: 'explicit' }),
+    ).toMatchObject({ id: 'explicit.stat_1671376347', values: [-5] });
+    expect(
+      index.match({ text: '+25% to Cold Resistance', type: 'implicit' })?.id,
+    ).toMatch(/^implicit\./);
+  });
+
+  it('maps rune and desecrated modifiers to their own groups', () => {
+    const index = stats();
+    expect(index.match({ text: '+12% to Fire Resistance', type: 'rune' })?.id).toMatch(
+      /^rune\./,
+    );
+    expect(
+      index.match({ text: '+18% to Chaos Resistance', type: 'desecrated' })?.id,
+    ).toMatch(/^desecrated\./);
+  });
+
+  it('prefers local forms on gear and global forms on jewellery', () => {
+    const index = stats();
+    expect(
+      index.match(
+        { text: '54% increased Evasion Rating', type: 'explicit' },
+        { local: true },
+      ),
+    ).toMatchObject({ id: 'explicit.stat_124859000' });
+    expect(
+      index.match({ text: '+148 to Accuracy Rating', type: 'explicit' }, { local: false })
+        ?.id,
+    ).toBe('explicit.stat_803737631');
+  });
+
+  it('does not apply PoE 2 unsigned matching to a PoE 1 catalogue', () => {
+    const poe1 = new StatIndex([
+      {
+        label: 'Explicit',
+        entries: [{ id: 'explicit.x', text: '# to maximum Life', type: 'explicit' }],
+      },
+    ]);
+    expect(poe1.match({ text: '+34 to maximum Life', type: 'explicit' })).toBeNull();
+  });
+});
+
+describe('PoE 2 queries', () => {
+  it('preselects the strongest PoE 2 modifiers and keeps every row searchable', () => {
+    const filters = buildFilters(item('poe2-rare-spear.txt'), stats());
+    const selected = filters.filter((filter) => filter.selected).map((f) => f.label);
+    expect(selected).toEqual([
+      '+3 to Level of all Melee Skills',
+      '120% increased Physical Damage',
+      '+25% to Critical Damage Bonus',
+    ]);
+    const crit = filters.find((filter) => filter.property === 'crit');
+    expect(crit?.label).toBe('Critical Hit Chance');
+  });
+
+  it('puts item totals under equipment_filters', () => {
+    const spear = item('poe2-rare-spear.txt');
+    const filters = buildPriceFilters(spear, stats()).map((filter) =>
+      filter.property === 'pdps' || filter.property === 'crit'
+        ? { ...filter, selected: true }
+        : filter,
+    );
+    const baseTypes = new BaseTypeIndex(
+      parseItemCatalog(poe2Fixture('items-response.json')),
+    );
+    const query = buildQuery(spear, filters, { baseTypes, game: 'poe2' });
+    expect(query.query.type).toBe('Hunting Spear');
+    expect(query.query.filters).toEqual({
+      equipment_filters: { filters: { pdps: { min: 103.2 }, crit: { min: 6.5 } } },
+    });
+    // PoE 1 keeps its separate groups.
+    expect(buildQuery(spear, filters, { baseTypes }).query.filters).toEqual({
+      weapon_filters: { filters: { pdps: { min: 103.2 }, crit: { min: 6.5 } } },
+    });
+  });
+
+  it('searches rare waystones by their tiered base type', () => {
+    const baseTypes = new BaseTypeIndex(
+      parseItemCatalog(poe2Fixture('items-response.json')),
+    );
+    const query = buildQuery(item('poe2-waystone-rare.txt'), [], {
+      baseTypes,
+      game: 'poe2',
+    });
+    expect(query.query.type).toBe('Waystone (Tier 15)');
+  });
+});
+
+describe('PoE 2 trade client', () => {
+  it('searches and fetches on trade2 with the poe2 realm', async () => {
+    const { fetch, calls } = poe2Fetch();
+    const client = new TradeClient({ fetch, userAgent: UA, game: 'poe2' });
+    const ring = item('poe2-rare-ring.txt');
+    const filters = buildPriceFilters(ring, await client.getStatIndex());
+    const baseTypes = await client.getBaseTypeIndex();
+    const search = await client.search(
+      'Standard',
+      buildQuery(ring, filters, { baseTypes, game: 'poe2' }),
+    );
+    const listings = await client.fetchListings(search.result, search.id);
+    const urls = calls.map((call) => call.url);
+    expect(urls).toContain('https://www.pathofexile.com/api/trade2/search/poe2/Standard');
+    expect(urls).toContain(
+      'https://www.pathofexile.com/api/trade2/fetch/a,b?query=poe2-query&realm=poe2',
+    );
+    const sent = JSON.parse(
+      calls.find((call) => call.url.includes('/search/'))?.body ?? '{}',
+    );
+    expect(sent.query.type).toBe('Sapphire Ring');
+    expect(sent.query.stats[0].filters.map((f: { id: string }) => f.id)).toContain(
+      'explicit.stat_3299347043',
+    );
+    expect(listings[0]?.listing.price).toEqual({
+      type: '~price',
+      amount: 1,
+      currency: 'exalted',
+    });
+  });
+
+  it('quotes exchange items in exalted orbs on the PoE 2 exchange', async () => {
+    const { fetch, calls } = poe2Fetch();
+    const client = new TradeClient({ fetch, userAgent: UA, game: 'poe2' });
+    const quote = await client.quoteExchangeItem(
+      item('poe2-currency-divine.txt'),
+      'Standard',
+    );
+    expect(quote?.item).toEqual({ id: 'divine', name: 'Divine Orb' });
+    expect(quote?.unit).toBe('exalted');
+    expect(quote?.url).toMatch(
+      /^https:\/\/www\.pathofexile\.com\/trade2\/exchange\/poe2\/Standard/,
+    );
+    const exchange = calls.find((call) => call.url.includes('/exchange/'));
+    expect(exchange?.url).toBe(
+      'https://www.pathofexile.com/api/trade2/exchange/poe2/Standard',
+    );
+    expect(JSON.parse(exchange?.body ?? '{}').query).toMatchObject({
+      have: ['exalted'],
+      want: ['divine'],
+    });
+  });
+
+  it('treats the exalted orb as the PoE 2 reference currency', async () => {
+    const { fetch, calls } = poe2Fetch();
+    const client = new TradeClient({ fetch, userAgent: UA, game: 'poe2' });
+    const exalted = parseItemText(
+      'Item Class: Stackable Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 5/20',
+    );
+    if (!exalted.ok) throw new Error(exalted.message);
+    const quote = await client.quoteExchangeItem(exalted.item, 'Standard');
+    expect(quote).toMatchObject({ unit: 'exalted', perItemChaos: 1, stackChaos: 5 });
+    expect(calls.some((call) => call.url.includes('/exchange/'))).toBe(false);
+  });
+});

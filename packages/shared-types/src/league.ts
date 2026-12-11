@@ -3,7 +3,8 @@ export interface League {
   readonly id: string;
   /** Display name shown to the user. */
   readonly text: string;
-  readonly realm: 'pc';
+  /** Trade realm: "pc" for Path of Exile 1, "poe2" for Path of Exile 2. */
+  readonly realm: 'pc' | 'poe2';
 }
 
 const permanentLeagues = new Set([
@@ -13,7 +14,12 @@ const permanentLeagues = new Set([
   'Hardcore Ruthless',
 ]);
 
-/** Keep an available choice; replace an expired choice using the current PC catalog. */
+/**
+ * Keep an available choice; replace an expired choice using the current
+ * catalog. Works for either game: the newest softcore trade league wins, then
+ * any challenge league, then Standard (the first entry GGG lists when no
+ * challenge league is running).
+ */
 export function resolveLeagueId(
   leagues: readonly League[],
   preferred: string | null,

@@ -23,17 +23,31 @@ import {
   tradeCommand,
   whisperCommand,
 } from '@vaaluation/trade-whispers';
+import { isGame, type Game } from '@vaaluation/shared-types';
 import { PriceCheckEngine } from './engine';
 
 // Keep requests bounded so a stalled connection does not freeze the UI.
-const client = new TradeClient({
-  fetch: (url, options) =>
-    fetch(url, { ...options, signal: AbortSignal.timeout(15_000) }),
-  userAgent: 'ExileWorth/0.1.26 (+https://github.com/wild-butterfly/ExileWorth)',
-});
-const engine = new PriceCheckEngine(client);
+function tradeClient(game: Game) {
+  return new TradeClient({
+    fetch: (url, options) =>
+      fetch(url, { ...options, signal: AbortSignal.timeout(15_000) }),
+    userAgent: 'ExileWorth/0.1.27 (+https://github.com/wild-butterfly/ExileWorth)',
+    game,
+  });
+}
+// One client and engine per game: catalogues, caches and the copied item are
+// separate. The Currency page's completed-trade history is PoE 1 data, so it
+// always uses the PoE 1 client.
+const client = tradeClient('poe1');
+const engines: Record<Game, PriceCheckEngine> = {
+  poe1: new PriceCheckEngine(client),
+  poe2: new PriceCheckEngine(tradeClient('poe2')),
+};
+const engine = engines.poe1;
+/** Requests from older app builds carry no game; they are PoE 1. */
+const engineFor = (game: unknown) => engines[isGame(game) ? game : 'poe1'];
 const historyClient = new CurrencyHistoryClient({
-  userAgent: 'ExileWorth/0.1.26 (+https://github.com/wild-butterfly/ExileWorth)',
+  userAgent: 'ExileWorth/0.1.27 (+https://github.com/wild-butterfly/ExileWorth)',
   fetch: (url, options) =>
     fetch(url, { ...options, signal: AbortSignal.timeout(15_000) }),
 });
@@ -43,7 +57,7 @@ let catalog: Promise<MarketCatalog> | null = null;
 function marketCatalog(): Promise<MarketCatalog> {
   catalog ??= loadMarketCatalog(
     (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(20_000) }),
-    'ExileWorth/0.1.26 (+https://github.com/wild-butterfly/ExileWorth)',
+    'ExileWorth/0.1.27 (+https://github.com/wild-butterfly/ExileWorth)',
     client.getStaticData(),
   ).catch((error: unknown) => {
     catalog = null;
@@ -106,6 +120,7 @@ async function run() {
         replies?: string[];
         item?: unknown;
         unit?: unknown;
+        game?: unknown;
       };
       if (request.action === 'market') {
         const { selected } = await engine.leagues(request.preferred);
@@ -227,10 +242,11 @@ async function run() {
         );
         continue;
       }
+      const target = engineFor(request.game);
       const result =
         request.action === 'leagues'
-          ? await engine.leagues(request.preferred)
-          : await engine.check(
+          ? await target.leagues(request.preferred)
+          : await target.check(
               request.text ?? null,
               request.preferred,
               request.enabled ?? null,
