@@ -81,7 +81,13 @@ internal static class Program
                 InvokeButton(desktop, "Price Check");
                 }
 
-                PostMessageW(desktop, 0x0112, 0xF060, 0); // Close-to-tray must keep the shortcut registered.
+                // Close-to-tray must keep the shortcut registered. Right after startup the
+                // window can still be busy, so a close that was not handled is sent again.
+                for (int attempt = 0; attempt < 4 && IsWindowVisible(desktop); attempt++)
+                {
+                    PostMessageW(desktop, 0x0112, 0xF060, 0);
+                    for (int wait = 0; wait < 20 && IsWindowVisible(desktop); wait++) await Task.Delay(100);
+                }
                 await Until(() => !IsWindowVisible(desktop), "hide to tray");
                 Foreground(game.Handle);
                 await Until(() => GetForegroundWindow() == game.Handle, "game focus");
