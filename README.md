@@ -32,12 +32,6 @@ ExileWorth was formerly called Vaaluation.
 
 _The Trades screenshot shows a simulated whisper._
 
-## Windows desktop preview
-
-![ExileWorth for Windows showing the Price Check screen and the Trades, Currency, and Settings tabs](docs/screenshots/windows-desktop.png)
-
-_The Windows app with sample Divine Orb listings, captured in a [Windows CI run](https://github.com/wild-butterfly/ExileWorth/actions/runs/43709975867)._
-
 ## Features
 
 | Feature                   | What you can do                                                                                                                                                 |
