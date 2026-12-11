@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import React
 
@@ -12,6 +13,14 @@ final class VLClipboardModule: NSObject {
   ) {
     DispatchQueue.main.async {
       resolve(ClipboardService.shared.readText())
+    }
+  }
+
+  @objc(writeText:)
+  func writeText(_ text: String) {
+    DispatchQueue.main.async {
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text, forType: .string)
     }
   }
 

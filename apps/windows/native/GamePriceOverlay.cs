@@ -372,6 +372,14 @@ internal sealed class GamePriceOverlay : Form
         refresh.Click += async (_, _) => await LoadTradesAsync();
         hideout.Click += async (_, _) => await SendAsync("/hideout", "Go to hideout");
         trades.CommandChosen += async (_, command, description) => await SendAsync(command, description);
+        trades.ContentChanged += FitToTrades;
+        // Done on the last open buy request puts the popup away until the next whisper.
+        trades.AllDone += () =>
+        {
+            if (!pinned) return;
+            pinned = false;
+            Hide();
+        };
         var tradeBar = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(S(10), S(3), S(8), 0), Margin = Padding.Empty,
@@ -407,7 +415,7 @@ internal sealed class GamePriceOverlay : Form
         // Any click outside the dropdown closes it.
         foreach (var control in new Control[] { strip, header, toolbar, modifiers, listings, trades, status, search, tradeSite, combinedResistance, sellers })
             control.MouseDown += (_, _) => { picker.Visible = false; presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false; };
-        ClientSize = new Size(S(430), S(430));
+        ClientSize = FullSize;
         ShowTrades(false);
         CurrencyIcons.Changed += ShowCurrency;
         WindowTheme.ThemeChanged += OnThemeChanged;
@@ -612,8 +620,25 @@ internal sealed class GamePriceOverlay : Form
         base.WndProc(ref message);
     }
 
+    /// <summary>The Price tab's size; the Trades tab is only as tall as its whispers.</summary>
+    private Size FullSize => new(this.Px(430), this.Px(430));
+
+    /// <summary>
+    /// Sizes the Trades tab to its rows, so one buy request is a short strip of buttons instead of half
+    /// the game screen. The top edge stays put, so a pinned panel shrinks and grows from the bottom.
+    /// </summary>
+    private void FitToTrades()
+    {
+        if (!tradePage.Visible) return;
+        int chrome = this.Px(38) + this.Px(30) + this.Px(24) + this.Px(8);
+        int height = Math.Clamp(chrome + Math.Max(trades.ContentHeight, this.Px(40)), this.Px(160), FullSize.Height);
+        if (ClientSize.Height != height) ClientSize = new Size(FullSize.Width, height);
+    }
+
     private void ShowTrades(bool show)
     {
+        if (show) { tradePage.Visible = true; FitToTrades(); }
+        else if (ClientSize != FullSize) ClientSize = FullSize;
         priceTab.Selected = !show;
         tradeTab.Selected = show;
         pricePage.Visible = !show;

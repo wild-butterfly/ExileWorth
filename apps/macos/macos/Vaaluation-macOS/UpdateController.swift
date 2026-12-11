@@ -232,3 +232,54 @@ extension UpdateController: SPUStandardUserDriverDelegate {
     notify()
   }
 }
+
+/// The anonymous usage count: while ExileWorth is open it tells the counter
+/// (services/usage-counter) "a copy is open" every ten minutes, so the
+/// maintainer can see how many people use the app on Mac and Windows.
+///
+/// Each ping holds a random id made on first launch (no link to the person or
+/// the Mac), "mac", the selected game and the app version. Nothing else is
+/// sent, the counter keeps no IP address, and Settings → Privacy turns it off.
+final class UsageCounter {
+  static let shared = UsageCounter()
+  /// Where pings go (services/usage-counter).
+  static let endpoint = "https://exileworth-usage.flowody.workers.dev/ping"
+
+  private var timer: Timer?
+
+  func start() {
+    guard timer == nil else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.ping() }
+    timer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
+      self?.ping()
+    }
+  }
+
+  private var installID: String {
+    let key = "VLUsageID"
+    if let id = UserDefaults.standard.string(forKey: key), UUID(uuidString: id) != nil {
+      return id
+    }
+    let id = UUID().uuidString.lowercased()
+    UserDefaults.standard.set(id, forKey: key)
+    return id
+  }
+
+  private func ping() {
+    guard SettingsStore.shared.sharesUsageCount,
+      !UsageCounter.endpoint.contains("REPLACE_WITH"),
+      let url = URL(string: UsageCounter.endpoint), url.scheme == "https"
+    else { return }
+    let body: [String: String] = [
+      "id": installID,
+      "platform": "mac",
+      "game": SettingsStore.shared.game,
+      "version": UpdateController.currentVersion,
+    ]
+    var request = URLRequest(url: url, timeoutInterval: 15)
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+    URLSession.shared.dataTask(with: request).resume()
+  }
+}

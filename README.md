@@ -70,7 +70,7 @@ Windows and Mac have separate version numbers (`v0.1.31` is Windows, `v0.1.19-ma
 
 ## Privacy
 
-No account or telemetry. Item text is parsed locally, and price searches use the official trade API. Update checks ask GitHub (Windows) or this project's website (Mac) for the newest release and send nothing about you; you can turn them off in Settings. Trade watching is optional and starts off by default. When enabled, the chat log is read locally and trade buttons send one command per press.
+No account and no tracking. An anonymous user count (a random id, Mac or Windows, the game and the app version, every ten minutes while open) shows how many people use the app; turn it off in Settings. Item text is parsed locally, and price searches use the official trade API. Update checks ask GitHub (Windows) or this project's website (Mac) for the newest release and send nothing about you; you can turn them off in Settings. Trade watching is optional and starts off by default. When enabled, the chat log is read locally and trade buttons send one command per press.
 
 Read the [privacy statement](docs/PRIVACY.md) for details.
 

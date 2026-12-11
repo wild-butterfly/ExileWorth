@@ -85,6 +85,20 @@ final class SettingsStore {
     return object[key] as? Bool ?? false
   }
 
+  /// Whether the anonymous usage count may be sent. On unless turned off in
+  /// Settings (absent in settings saved before the count existed).
+  var sharesUsageCount: Bool {
+    guard
+      let json = settingsJSON,
+      let data = json.data(using: .utf8),
+      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+      let value = object["shareUsageCount"] as? Bool
+    else {
+      return true
+    }
+    return value
+  }
+
   /// Whether an incoming buy request should raise the overlay. Defaults to
   /// true when unset, since a trade panel nobody sees has no purpose.
   var showOverlayOnTradeWhisper: Bool {

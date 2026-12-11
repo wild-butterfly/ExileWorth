@@ -1,0 +1,15 @@
+# ExileWorth's anonymous usage counter. See README.md.
+name = "exileworth-usage"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "exileworth-usage"
+# Filled in by `npx wrangler d1 create exileworth-usage` (see README.md).
+database_id = "3466b0f8-deaa-4816-9172-289096d91bf6"
+
+# Nightly clean-up: open-app records older than two days and daily records
+# older than 90 days are deleted.
+[triggers]
+crons = ["17 3 * * *"]

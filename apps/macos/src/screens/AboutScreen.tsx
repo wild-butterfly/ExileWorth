@@ -14,7 +14,7 @@ export function AboutScreen() {
       <Section title="Project">
         <Text style={styles.body}>
           ExileWorth is free and open source under the MIT license. No accounts, no
-          telemetry, no paid features.
+          tracking, no paid features.
         </Text>
         <Pressable onPress={() => Linking.openURL(REPO_URL)}>
           <Text style={styles.link}>{REPO_URL}</Text>

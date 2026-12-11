@@ -5,11 +5,23 @@ export type ClipboardErrorCode =
 
 interface VLClipboardNative {
   readText(): Promise<string | null>;
+  writeText(text: string): void;
   isGameRunning(): Promise<boolean>;
   triggerGameCopyAndRead(timeoutMs: number): Promise<string>;
 }
 
 const native = NativeModules.VLClipboard as VLClipboardNative;
+
+export function writeClipboardText(text: string): void {
+  native.writeText(text);
+}
+
+/**
+ * The Steam launch option that opens ExileWorth with the game. `-g` keeps
+ * ExileWorth in the background; `-b` finds it by bundle id wherever it is
+ * installed. Steam then runs the game itself (`%command%`).
+ */
+export const STEAM_LAUNCH_OPTION = 'open -g -b com.vaaluation.app; %command%';
 
 export function readClipboardText(): Promise<string | null> {
   return native.readText();

@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       self?.statusItemController?.showUpdate(version: UpdateController.shared.availableVersion)
     }
     UpdateController.shared.start()
+    UsageCounter.shared.start()
 
     let route = SettingsStore.shared.onboardingCompleted ? "price-check" : "onboarding"
     showSettingsWindow(route: route)

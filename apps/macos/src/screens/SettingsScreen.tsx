@@ -35,6 +35,7 @@ import {
   captureNextKeyCombo,
 } from '../native/VLHotkeys';
 import { AccessibilityHelp } from '../components/AccessibilityHelp';
+import { STEAM_LAUNCH_OPTION, writeClipboardText } from '../native/VLClipboard';
 
 /** Where to get ExileWorth by hand when the in-app update can't reach the server. */
 const WEBSITE_DOWNLOAD = 'https://wild-butterfly.github.io/ExileWorth/';
@@ -88,6 +89,7 @@ export function SettingsScreen() {
   const { status } = usePermissions();
   const leagues = useLeagues(settings.game);
   const loginItem = useLoginItem();
+  const [steamCopied, setSteamCopied] = useState(false);
   const updates = useUpdates();
   const [recording, setRecording] = useState<HotkeyAction | null>(null);
   const [errors, setErrors] = useState<HotkeyErrors>({});
@@ -403,6 +405,26 @@ export function SettingsScreen() {
         {loginItem.error !== null ? (
           <Text style={styles.error}>{loginItem.error}</Text>
         ) : null}
+        <View style={styles.row}>
+          <View style={styles.labelBlock}>
+            <Text style={styles.label}>Start with the game (Steam)</Text>
+            <Text style={styles.hint}>
+              {steamCopied
+                ? 'Copied. In Steam: right-click Path of Exile → Properties → Launch Options, and paste. Then you can turn Open at login off.'
+                : 'Paste this in Steam under Path of Exile (or Path of Exile 2) → Properties → Launch Options. Pressing Play then opens ExileWorth too.'}
+            </Text>
+          </View>
+          <Pressable
+            style={styles.smallButton}
+            accessibilityLabel="Copy Steam launch option"
+            onPress={() => {
+              writeClipboardText(STEAM_LAUNCH_OPTION);
+              setSteamCopied(true);
+            }}
+          >
+            <Text style={styles.smallButtonText}>Copy launch option</Text>
+          </Pressable>
+        </View>
       </Section>
 
       <Section title="Updates">
@@ -476,6 +498,23 @@ export function SettingsScreen() {
             />
           </View>
         ) : null}
+      </Section>
+
+      <Section title="Privacy">
+        <View style={styles.row}>
+          <View style={styles.labelBlock}>
+            <Text style={styles.label}>Count me as an ExileWorth user</Text>
+            <Text style={styles.hint}>
+              While ExileWorth is open, it sends an anonymous count every ten minutes: a
+              random id, Mac, which game and the app version. Nothing else, no IP address
+              is kept, and it helps show how many people use the app.
+            </Text>
+          </View>
+          <Switch
+            value={settings.shareUsageCount}
+            onValueChange={(value) => update({ shareUsageCount: value })}
+          />
+        </View>
       </Section>
 
       <Section title="Logging">
