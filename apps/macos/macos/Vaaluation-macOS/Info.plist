@@ -52,7 +52,7 @@
 	<key>SUFeedURL</key>
 	<string>https://wild-butterfly.github.io/ExileWorth/appcast.xml</string>
 	<key>SUPublicEDKey</key>
-	<string></string>
+	<string>21sjtd7DzCMmwY6MnScC0wUjY6L6IZs72eU+anV5MRg=</string>
 	<key>SUScheduledCheckInterval</key>
 	<integer>21600</integer>
 </dict>
