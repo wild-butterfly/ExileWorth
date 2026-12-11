@@ -35,6 +35,12 @@ internal sealed class DesktopPages : IDisposable
     private bool syncingStartup;
 
     /// <summary>Reflects a change made elsewhere (the first-run banner) without re-saving.</summary>
+    /// <summary>Marks the chosen game after a switch from the Price Check page or the overlay.</summary>
+    public void SyncGame(string gameId)
+    {
+        foreach (var chip in gameChips.Controls.OfType<FlatButton>()) chip.Selected = Equals(chip.Tag, gameId);
+    }
+
     public void SyncStartup(DesktopPreferences updated)
     {
         current = updated;

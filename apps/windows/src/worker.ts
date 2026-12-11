@@ -31,7 +31,7 @@ function tradeClient(game: Game) {
   return new TradeClient({
     fetch: (url, options) =>
       fetch(url, { ...options, signal: AbortSignal.timeout(15_000) }),
-    userAgent: 'ExileWorth/0.1.27 (+https://github.com/wild-butterfly/ExileWorth)',
+    userAgent: 'ExileWorth/0.1.28 (+https://github.com/wild-butterfly/ExileWorth)',
     game,
   });
 }
@@ -47,7 +47,7 @@ const engine = engines.poe1;
 /** Requests from older app builds carry no game; they are PoE 1. */
 const engineFor = (game: unknown) => engines[isGame(game) ? game : 'poe1'];
 const historyClient = new CurrencyHistoryClient({
-  userAgent: 'ExileWorth/0.1.27 (+https://github.com/wild-butterfly/ExileWorth)',
+  userAgent: 'ExileWorth/0.1.28 (+https://github.com/wild-butterfly/ExileWorth)',
   fetch: (url, options) =>
     fetch(url, { ...options, signal: AbortSignal.timeout(15_000) }),
 });
@@ -57,7 +57,7 @@ let catalog: Promise<MarketCatalog> | null = null;
 function marketCatalog(): Promise<MarketCatalog> {
   catalog ??= loadMarketCatalog(
     (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(20_000) }),
-    'ExileWorth/0.1.27 (+https://github.com/wild-butterfly/ExileWorth)',
+    'ExileWorth/0.1.28 (+https://github.com/wild-butterfly/ExileWorth)',
     client.getStaticData(),
   ).catch((error: unknown) => {
     catalog = null;
@@ -121,6 +121,7 @@ async function run() {
         item?: unknown;
         unit?: unknown;
         game?: unknown;
+        status?: unknown;
       };
       if (request.action === 'market') {
         const { selected } = await engine.leagues(request.preferred);
@@ -252,6 +253,7 @@ async function run() {
               request.enabled ?? null,
               request.currency,
               request.minimums,
+              request.status,
             );
       process.stdout.write(JSON.stringify({ result }) + '\n');
     } catch (error) {

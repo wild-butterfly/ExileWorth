@@ -215,6 +215,22 @@ describe('PoE 2 queries', () => {
     });
   });
 
+  it('counts Instant Buyout sellers by default on PoE 2, both kinds on PoE 1', () => {
+    const spear = item('poe2-rare-spear.txt');
+    const baseTypes = new BaseTypeIndex(
+      parseItemCatalog(poe2Fixture('items-response.json')),
+    );
+    const status = (options: Parameters<typeof buildQuery>[2]) =>
+      buildQuery(spear, [], { baseTypes, ...options }).query.status.option;
+    expect(status({ game: 'poe2' })).toBe('securable');
+    expect(status({})).toBe('available');
+    expect(status({ game: 'poe2', status: 'online' })).toBe('online');
+    expect(status({ game: 'poe1', status: 'securable' })).toBe('securable');
+    expect(status({ game: 'poe2', status: 'available' })).toBe('available');
+    // Searches that ask for every seller still ignore the setting.
+    expect(status({ game: 'poe2', status: 'online', onlineOnly: false })).toBe('any');
+  });
+
   it('searches rare waystones by their tiered base type', () => {
     const baseTypes = new BaseTypeIndex(
       parseItemCatalog(poe2Fixture('items-response.json')),

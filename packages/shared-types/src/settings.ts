@@ -1,5 +1,5 @@
-import type { Game } from './game';
-import { isGame } from './game';
+import type { Game, ListingStatus } from './game';
+import { defaultListingStatus, isGame, isListingStatus } from './game';
 
 /**
  * A keyboard shortcut, stored in a layout-independent form.
@@ -47,6 +47,11 @@ export interface AppSettings {
    * games never carries a league name into the wrong trade site.
    */
   readonly poe2LeagueId: string | null;
+  /**
+   * Which sellers price checks count: Instant Buyout, In Person or both.
+   * Null uses the game's default (Instant Buyout on PoE 2, both on PoE 1).
+   */
+  readonly listingStatus: ListingStatus | null;
   readonly copyModifiers: CopyModifiers;
   /**
    * Watch the client log for trade whispers. Off by default: the log also
@@ -81,6 +86,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   game: 'poe1',
   leagueId: null,
   poe2LeagueId: null,
+  listingStatus: null,
   copyModifiers: 'control-option',
   tradeWhispersEnabled: false,
   showOverlayOnTradeWhisper: true,
@@ -136,6 +142,15 @@ export function leagueChange(
   leagueId: string | null,
 ): Pick<AppSettings, 'leagueId'> | Pick<AppSettings, 'poe2LeagueId'> {
   return game === 'poe2' ? { poe2LeagueId: leagueId } : { leagueId };
+}
+
+/** The listing filter in effect for the current game. */
+export function effectiveListingStatus(
+  settings: Pick<AppSettings, 'game' | 'listingStatus'>,
+): ListingStatus {
+  return isListingStatus(settings.listingStatus)
+    ? settings.listingStatus
+    : defaultListingStatus(settings.game);
 }
 
 /** Settings written by older versions have no game; they were PoE 1. */

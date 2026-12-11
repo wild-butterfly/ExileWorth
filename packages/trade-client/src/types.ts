@@ -84,7 +84,9 @@ export interface StatFilter {
 
 export interface TradeQuery {
   readonly query: {
-    readonly status: { readonly option: 'online' | 'onlineleague' | 'any' };
+    readonly status: {
+      readonly option: 'online' | 'onlineleague' | 'any' | 'securable' | 'available';
+    };
     readonly name?: string;
     readonly type?: string;
     /**

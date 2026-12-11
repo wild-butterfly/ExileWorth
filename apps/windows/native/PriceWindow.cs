@@ -8,6 +8,13 @@ internal sealed class PriceWindow : Form
     private readonly ContextMenuStrip leagueMenu = WindowTheme.Menu();
     private readonly FlatButton currencyFilter = new(ButtonKind.Chip, "All  ▾") { AccessibleName = "Listing currency" };
     private readonly ContextMenuStrip currencyMenu = WindowTheme.Menu();
+    private readonly FlatButton[] gameButtons =
+    [
+        new(ButtonKind.Chip, "PoE 1") { Tag = "poe1", AccessibleName = "Path of Exile 1" },
+        new(ButtonKind.Chip, "PoE 2") { Tag = "poe2", AccessibleName = "Path of Exile 2" },
+    ];
+    private readonly FlatButton sellersFilter = new(ButtonKind.Chip, "Instant  ▾") { AccessibleName = "Sellers" };
+    private readonly ContextMenuStrip sellersMenu = WindowTheme.Menu();
     private Modifier[] currentFilters = [];
     private string? listingCurrency;
     private readonly PriceHeader hero = new(compact: false) { Dock = DockStyle.Fill, BackColor = WindowTheme.Card };
@@ -90,7 +97,9 @@ internal sealed class PriceWindow : Form
         pricePage = BuildPricePage();
         pages = new DesktopPages(preferences, SavePreferences, () => ReadLeague("poe1"), SelectLeague, () => preferences, SelectGame);
         overlay = new GamePriceOverlay((id, selected, minimums) => _ = SelectCurrencyAsync(id, selected, minimums),
-            (selected, minimums) => _ = RunAsync(() => CheckAsync(null, currentFilters.Length == 0 ? null : selected, minimums)), () => preferences);
+            (selected, minimums) => _ = RunAsync(() => CheckAsync(null, currentFilters.Length == 0 ? null : selected, minimums)), () => preferences,
+            (id, selected, minimums) => _ = SelectStatusAsync(id, selected, minimums),
+            id => _ = SelectGame(id));
 
         // Docking runs last-added first: the rail takes the left edge, the
         // banner the top of what remains, and the page fills the rest.
@@ -230,17 +239,31 @@ internal sealed class PriceWindow : Form
         page.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         // Title row: heading and the league picker.
-        var top = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 0, 0, S(14)) };
+        var top = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, 0, 0, S(14)) };
         top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var titles = Ui.Stack();
         titles.Add(Ui.Label("Price Check", WindowTheme.Display(18f), WindowTheme.Foreground)).Margin = Padding.Empty;
         titles.Add(Ui.Label($"Hover an item in Path of Exile and press {preferences.Shortcut}.", WindowTheme.Sans(9f), WindowTheme.Muted))
             .Name = "shortcutHint";
         top.Controls.Add(titles, 0, 0);
+        // Game switch beside the league, so PoE 1 / PoE 2 is always in view.
+        var games = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0, 0, S(10), 0) };
+        var gameTip = new ToolTip();
+        foreach (var button in gameButtons)
+        {
+            string id = (string)button.Tag!;
+            button.Margin = new Padding(0, 0, S(4), 0);
+            button.Click += async (_, _) => await SelectGame(id);
+            gameTip.SetToolTip(button, $"Price check {DesktopPreferences.GameName(id)} items");
+            games.Controls.Add(button);
+        }
+        RefreshGameButtons();
+        top.Controls.Add(games, 1, 0);
         league.Anchor = AnchorStyles.Right;
         league.Margin = Padding.Empty;
-        top.Controls.Add(league, 1, 0);
+        top.Controls.Add(league, 2, 0);
         page.Controls.Add(top, 0, 0);
         page.SetColumnSpan(top, 2);
 
@@ -273,7 +296,19 @@ internal sealed class PriceWindow : Form
         var listTop = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = Padding.Empty };
         listTop.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         listTop.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        listTop.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        listTop.ColumnCount = 3;
         listTop.Controls.Add(pricesHeading, 0, 0);
+        sellersFilter.Margin = new Padding(0, 0, S(6), S(6));
+        foreach (var (label, id, _) in DesktopPreferences.ListingStatuses)
+        {
+            var option = new ToolStripMenuItem(label) { Tag = id };
+            option.Click += async (_, _) => await SelectStatusAsync(id);
+            sellersMenu.Items.Add(option);
+        }
+        sellersFilter.Click += (_, _) => sellersMenu.Show(sellersFilter, new Point(0, sellersFilter.Height + 4));
+        new ToolTip().SetToolTip(sellersFilter, "Count Instant Buyout listings, In Person (whisper) listings, or both.\nIn Person prices can be bait from sellers who never answer.");
+        listTop.Controls.Add(sellersFilter, 1, 0);
         currencyFilter.Margin = new Padding(0, 0, 0, S(6));
         currencyMenu.ShowImageMargin = true;
         foreach (var (label, id, _) in GamePriceOverlay.CurrencyFilters)
@@ -284,7 +319,8 @@ internal sealed class PriceWindow : Form
         }
         currencyFilter.Click += (_, _) => currencyMenu.Show(currencyFilter, new Point(0, currencyFilter.Height + 4));
         new ToolTip().SetToolTip(currencyFilter, "Only show listings priced in one currency");
-        listTop.Controls.Add(currencyFilter, 1, 0);
+        listTop.Controls.Add(currencyFilter, 2, 0);
+        RefreshSellersFilter();
         list.Controls.Add(listTop, 0, 0);
         listings.Margin = new Padding(0, 0, 0, S(8));
         list.Controls.Add(listings, 0, 1);
@@ -302,6 +338,33 @@ internal sealed class PriceWindow : Form
     }
 
     /// <summary>The dropdown shows the chosen currency, and its menu lists each with its icon.</summary>
+    private void RefreshGameButtons()
+    {
+        foreach (var button in gameButtons) button.Selected = Equals(button.Tag, game);
+    }
+
+    /// <summary>Which sellers price checks count, from the saved preference or the game's default.</summary>
+    private string ListingStatus => preferences.StatusFor(game);
+
+    private void RefreshSellersFilter()
+    {
+        var entry = DesktopPreferences.ListingStatuses.First(option => option.Id == ListingStatus);
+        sellersFilter.Text = $"{entry.Short}  ▾";
+        sellersFilter.AccessibleName = $"Sellers: {entry.Label}";
+        foreach (ToolStripMenuItem item in sellersMenu.Items)
+            item.Checked = Equals(item.Tag, entry.Id);
+    }
+
+    private async Task SelectStatusAsync(string id, string[]? selected = null, Dictionary<string, double>? minimums = null)
+    {
+        if (busy || ListingStatus == id) return;
+        try { SavePreferences(preferences with { ListingStatus = id }); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { preferences = preferences with { ListingStatus = id }; }
+        RefreshSellersFilter();
+        if (hasItem && exchange is null) await RunAsync(() => CheckAsync(null, selected ?? filters.Selected, minimums ?? filters.Minimums));
+        else Render();
+    }
+
     private void RefreshCurrencyFilter()
     {
         var entry = GamePriceOverlay.CurrencyFilters.First(option => option.Id == listingCurrency);
@@ -522,7 +585,7 @@ internal sealed class PriceWindow : Form
     private void SetControlsEnabled()
     {
         league.Enabled = paste.Enabled = !busy && CooldownSeconds == 0;
-        currencyFilter.Enabled = !busy && CooldownSeconds == 0;
+        currencyFilter.Enabled = sellersFilter.Enabled = !busy && CooldownSeconds == 0;
         search.Enabled = hasItem && !busy && CooldownSeconds == 0 && filters.HasValidMinimums;
         search.Text = CooldownSeconds > 0 ? $"Wait {CooldownSeconds}s" : busy && hasItem ? "Searching…" : exchange is not null ? "Refresh" : "Search";
         open.Enabled = tradeUrl is not null && !busy;
@@ -537,7 +600,7 @@ internal sealed class PriceWindow : Form
         listings.ExchangeUnit = exchange?.Unit ?? "chaos";
         pricesHeading.Text = exchange is null ? "TRADE LISTINGS" : "EXCHANGE OFFERS";
         modifiersHeading.Text = exchange is null ? "MATCH MODIFIERS" : "EXCHANGE INFO";
-        currencyFilter.Visible = exchange is null;
+        currencyFilter.Visible = sellersFilter.Visible = exchange is null;
         open.Text = exchange is null ? "Open trade site ↗" : "Open exchange site ↗";
         open.AccessibleName = open.Text;
         listingHint.Text = currentListings.Any(listing => listing.Whisper is not null)
@@ -549,7 +612,7 @@ internal sealed class PriceWindow : Form
         {
             overlay.Present(new PriceView(itemName ?? "ExileWorth", meta.Length > 0 ? meta : statusText, currentListings,
                 currentFilters, typical, total, listingCurrency, busy, hasItem, tradeUrl, CooldownSeconds, exchange is not null,
-                exchange?.Unit ?? "chaos"), statusText, leagueName);
+                exchange?.Unit ?? "chaos", ListingStatus, game), statusText, leagueName);
         }
     }
 
@@ -590,7 +653,7 @@ internal sealed class PriceWindow : Form
         currentListings = [];
         statusText = "Checking item or exchange prices…";
         Render();
-        var result = await worker.SendAsync<PriceResult>(new { action = "check", preferred, text, enabled, minimums, currency = listingCurrency, game });
+        var result = await worker.SendAsync<PriceResult>(new { action = "check", preferred, text, enabled, minimums, currency = listingCurrency, game, status = ListingStatus });
         if (IsDisposed) return;
         SetLeagues(result.Leagues, result.Selected);
         hasItem = true;
@@ -619,7 +682,8 @@ internal sealed class PriceWindow : Form
         }
         filters.Placeholder = "Modifiers you can match appear here.";
         string currency = GamePriceOverlay.CurrencyFilters.First(entry => entry.Id == listingCurrency).Short;
-        string scope = listingCurrency is null ? result.Selected : $"{result.Selected} · {currency} only";
+        string sellers = DesktopPreferences.ListingStatuses.First(entry => entry.Id == ListingStatus).Short;
+        string scope = listingCurrency is null ? $"{result.Selected} · {sellers}" : $"{result.Selected} · {sellers} · {currency} only";
         meta = result.Total == 0 ? $"Trade · {scope} · no matches" : $"Trade · {scope} · {result.Total:N0} matches";
         statusText = result.Total == 0
             ? $"Trade · no matches in {scope}. Try All currencies or fewer modifiers."
@@ -645,8 +709,6 @@ internal sealed class PriceWindow : Form
         pages.SetLeagues(available, selected);
         var current = available.FirstOrDefault(entry => entry.Id == selected);
         leagueName = current?.Text ?? selected ?? "";
-        // The overlay names the game too, so a PoE 2 price is never mistaken for PoE 1.
-        if (game == "poe2" && leagueName.Length > 0) leagueName = "PoE 2 · " + leagueName;
         league.Text = current is null ? "League ▾" : $"{current.Text}  ▾";
         var items = leagueMenu.Items.OfType<ToolStripMenuItem>().ToArray();
         if (!items.Select(item => (item.Tag as League)?.Id).SequenceEqual(available.Select(entry => (string?)entry.Id)))
@@ -693,6 +755,9 @@ internal sealed class PriceWindow : Form
         // so a later change there does not switch the game back.
         pages.SyncStartup(preferences);
         game = next;
+        RefreshGameButtons();
+        pages.SyncGame(game);
+        RefreshSellersFilter();
         preferred = ReadLeague(game);
         exchange = null;
         typical = null;
@@ -744,6 +809,7 @@ internal sealed class PriceWindow : Form
             CurrencyIcons.Changed -= RefreshCurrencyFilter;
             WindowTheme.ThemeChanged -= OnThemeChanged;
             currencyMenu.Dispose();
+            sellersMenu.Dispose();
             gameWatch.Dispose();
             cooldownTimer.Dispose();
             tray?.Dispose();

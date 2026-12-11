@@ -7,7 +7,7 @@ namespace ExileWorth.Windows;
 internal sealed record PriceView(
     string Title, string Meta, IReadOnlyList<Listing> Listings, IReadOnlyList<Modifier> Filters,
     TypicalPrice? Typical, int Total, string? Currency, bool Busy, bool HasItem, Uri? TradeUrl, int CooldownSeconds = 0, bool Exchange = false,
-    string ExchangeUnit = "chaos");
+    string ExchangeUnit = "chaos", string Status = "securable", string Game = "poe1");
 
 /// <summary>
 /// The compact in-game panel. It opens without focus; clicking a minimum input
@@ -28,6 +28,11 @@ internal sealed class GamePriceOverlay : Form
     private readonly Worker tradeWorker = new();
     private readonly FlatButton priceTab = new(ButtonKind.Tab, "Price") { TabStop = false };
     private readonly FlatButton tradeTab = new(ButtonKind.Tab, "Trades") { TabStop = false };
+    private readonly FlatButton[] gameButtons =
+    [
+        new(ButtonKind.Chip, "PoE 1") { TabStop = false, Tag = "poe1", AccessibleName = "Path of Exile 1" },
+        new(ButtonKind.Chip, "PoE 2") { TabStop = false, Tag = "poe2", AccessibleName = "Path of Exile 2" },
+    ];
     private readonly Label league = new()
     {
         AutoSize = true, Font = WindowTheme.Mono(7.5f), ForeColor = WindowTheme.Dim,
@@ -44,6 +49,9 @@ internal sealed class GamePriceOverlay : Form
     private readonly CurrencyPicker picker = new();
     private readonly FlatButton preset = new(ButtonKind.Chip, "Exact  ▾") { TabStop = false };
     private readonly PresetPicker presetPicker = new();
+    private readonly StatusPicker statusPicker = new();
+    private readonly FlatButton sellers = new(ButtonKind.Chip, "Instant  ▾") { TabStop = false, AccessibleName = "Sellers" };
+    private string selectedStatus = "securable";
     private readonly FlatButton combinedResistance = new(ButtonKind.Chip, "Total res") { TabStop = false, Visible = false };
     private int? selectedPreset;
     private readonly FlatButton search = new(ButtonKind.Accent, "Search") { TabStop = false, Enabled = false };
@@ -160,7 +168,8 @@ internal sealed class GamePriceOverlay : Form
         }
     }
 
-    public GamePriceOverlay(Action<string?, string[], Dictionary<string, double>> selectCurrency, Action<string[], Dictionary<string, double>> runSearch, Func<DesktopPreferences> preferences)
+    public GamePriceOverlay(Action<string?, string[], Dictionary<string, double>> selectCurrency, Action<string[], Dictionary<string, double>> runSearch, Func<DesktopPreferences> preferences,
+        Action<string, string[], Dictionary<string, double>> selectStatus, Action<string> selectGame)
     {
         this.preferences = preferences;
         Text = "ExileWorth Price Overlay";
@@ -177,7 +186,7 @@ internal sealed class GamePriceOverlay : Form
         // Tab strip: mark, tabs, league, close. Empty chrome drags the panel.
         var strip = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1, BackColor = WindowTheme.Raised,
+            Dock = DockStyle.Fill, ColumnCount = 7, RowCount = 1, BackColor = WindowTheme.Raised,
             Padding = new Padding(S(10), S(5), S(6), S(5)), Margin = Padding.Empty,
         };
         strip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -186,14 +195,29 @@ internal sealed class GamePriceOverlay : Form
         strip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         strip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         strip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        strip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var mark = new BrandMark(S(18)) { Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, S(8), 0) };
         var close = new FlatButton(ButtonKind.Icon, "✕") { TabStop = false, AccessibleName = "Hide overlay", Anchor = AnchorStyles.Right, Margin = Padding.Empty };
         priceTab.Anchor = tradeTab.Anchor = AnchorStyles.Left;
         strip.Controls.Add(mark, 0, 0);
         strip.Controls.Add(priceTab, 1, 0);
         strip.Controls.Add(tradeTab, 2, 0);
-        strip.Controls.Add(league, 4, 0);
-        strip.Controls.Add(close, 5, 0);
+        // PoE 1 / PoE 2 switch, always in view.
+        var games = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0, 0, S(6), 0), BackColor = WindowTheme.Raised };
+        foreach (var button in gameButtons)
+        {
+            string id = (string)button.Tag!;
+            button.Margin = new Padding(0, 0, S(3), 0);
+            button.Click += (_, _) =>
+            {
+                if (game != 0) SetForegroundWindow(game);
+                selectGame(id);
+            };
+            games.Controls.Add(button);
+        }
+        strip.Controls.Add(games, 4, 0);
+        strip.Controls.Add(league, 5, 0);
+        strip.Controls.Add(close, 6, 0);
         strip.Paint += (_, e) =>
         {
             using var line = new Pen(WindowTheme.Hairline);
@@ -211,30 +235,43 @@ internal sealed class GamePriceOverlay : Form
         // Toolbar: currency dropdown and Search on the left, trade site on the right.
         var toolbar = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1, Padding = new Padding(S(10), S(3), S(10), 0),
+            Dock = DockStyle.Fill, ColumnCount = 7, RowCount = 1, Padding = new Padding(S(10), S(3), S(10), 0),
             Margin = Padding.Empty,
         };
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        currency.Anchor = search.Anchor = AnchorStyles.Left;
+        currency.Anchor = sellers.Anchor = search.Anchor = AnchorStyles.Left;
         preset.Anchor = tradeSite.Anchor = AnchorStyles.Right;
         combinedResistance.Anchor = AnchorStyles.Left;
         toolbar.Controls.Add(currency, 0, 0);
-        toolbar.Controls.Add(search, 1, 0);
-        toolbar.Controls.Add(combinedResistance, 2, 0);
-        toolbar.Controls.Add(preset, 4, 0);
-        toolbar.Controls.Add(tradeSite, 5, 0);
+        toolbar.Controls.Add(sellers, 1, 0);
+        toolbar.Controls.Add(search, 2, 0);
+        toolbar.Controls.Add(combinedResistance, 3, 0);
+        toolbar.Controls.Add(preset, 5, 0);
+        toolbar.Controls.Add(tradeSite, 6, 0);
         var tip = new ToolTip { InitialDelay = 250, ShowAlways = true };
         tip.SetToolTip(currency, "Only show listings priced in one currency");
         tip.SetToolTip(search, "Search again with the ticked modifiers");
+        foreach (var button in gameButtons)
+            tip.SetToolTip(button, $"Price check {DesktopPreferences.GameName((string)button.Tag!)} items");
+        tip.SetToolTip(sellers, "Count Instant Buyout listings, In Person (whisper) listings, or both.\nIn Person prices can be bait from sellers who never answer.");
+        sellers.Click += (_, _) =>
+        {
+            picker.Visible = presetPicker.Visible = false;
+            var below = PointToClient(sellers.Parent!.PointToScreen(new Point(sellers.Left, sellers.Bottom + S(4))));
+            below.X = Math.Clamp(below.X, 0, Math.Max(0, ClientSize.Width - S(212)));
+            statusPicker.Toggle(below, selectedStatus);
+        };
+        statusPicker.Chosen += id => selectStatus(id, modifiers.Selected, modifiers.Minimums);
         tip.SetToolTip(tradeSite, "Open this search on pathofexile.com");
         currency.Click += (_, _) =>
         {
-            presetPicker.Visible = false;
+            presetPicker.Visible = statusPicker.Visible = false;
             var below = PointToClient(currency.Parent!.PointToScreen(new Point(currency.Left, currency.Bottom + S(4))));
             picker.Toggle(below, selectedCurrency);
         };
@@ -265,7 +302,7 @@ internal sealed class GamePriceOverlay : Form
         tip.SetToolTip(preset, "Lower checked search minimums from the original item values");
         preset.Click += (_, _) =>
         {
-            picker.Visible = false;
+            picker.Visible = statusPicker.Visible = false;
             var below = PointToClient(preset.Parent!.PointToScreen(new Point(preset.Left, preset.Bottom + S(4))));
             below.X = Math.Clamp(below.X, 0, Math.Max(0, ClientSize.Width - S(112)));
             presetPicker.Toggle(below, selectedPreset);
@@ -325,13 +362,15 @@ internal sealed class GamePriceOverlay : Form
         root.Controls.Add(strip, 0, 0);
         root.Controls.Add(body, 0, 1);
         Controls.Add(presetPicker);
+        Controls.Add(statusPicker);
         Controls.Add(picker);
         Controls.Add(root);
         picker.BringToFront();
         presetPicker.BringToFront();
+        statusPicker.BringToFront();
         // Any click outside the dropdown closes it.
-        foreach (var control in new Control[] { strip, header, toolbar, modifiers, listings, trades, status, search, tradeSite, combinedResistance })
-            control.MouseDown += (_, _) => { picker.Visible = false; presetPicker.Visible = false; };
+        foreach (var control in new Control[] { strip, header, toolbar, modifiers, listings, trades, status, search, tradeSite, combinedResistance, sellers })
+            control.MouseDown += (_, _) => { picker.Visible = false; presetPicker.Visible = statusPicker.Visible = false; };
         ClientSize = new Size(S(430), S(430));
         ShowTrades(false);
         CurrencyIcons.Changed += ShowCurrency;
@@ -401,7 +440,7 @@ internal sealed class GamePriceOverlay : Form
         game = target;
         ShowTrades(false);
         picker.Visible = false;
-        presetPicker.Visible = false;
+        presetPicker.Visible = statusPicker.Visible = false;
         if (Visible) return;
         Point cursor = Cursor.Position;
         Rectangle area = Screen.FromHandle(target).WorkingArea;
@@ -444,11 +483,20 @@ internal sealed class GamePriceOverlay : Form
         UpdateSearch();
         modifiers.Enabled = !view.Busy;
         preset.Enabled = combinedResistance.Enabled = !view.Busy;
-        if (view.Busy) presetPicker.Visible = false;
-        currency.Visible = !view.Exchange;
-        currency.Enabled = !view.Busy && cooldownSeconds == 0;
+        if (view.Busy) presetPicker.Visible = statusPicker.Visible = false;
+        currency.Visible = sellers.Visible = !view.Exchange;
+        currency.Enabled = sellers.Enabled = !view.Busy && cooldownSeconds == 0;
         selectedCurrency = view.Currency;
         ShowCurrency();
+        selectedStatus = view.Status;
+        foreach (var button in gameButtons)
+        {
+            button.Selected = Equals(button.Tag, view.Game);
+            button.Enabled = !view.Busy;
+        }
+        var sellerOption = DesktopPreferences.ListingStatuses.First(entry => entry.Id == selectedStatus);
+        sellers.Text = $"{sellerOption.Short}  ▾";
+        sellers.AccessibleName = $"Sellers: {sellerOption.Label}";
     }
 
     private void CopyWhisper(Listing listing)
@@ -483,7 +531,7 @@ internal sealed class GamePriceOverlay : Form
         pricePage.Visible = !show;
         tradePage.Visible = show;
         picker.Visible = false;
-        presetPicker.Visible = false;
+        presetPicker.Visible = statusPicker.Visible = false;
     }
 
     private async Task SendAsync(string command, string description)

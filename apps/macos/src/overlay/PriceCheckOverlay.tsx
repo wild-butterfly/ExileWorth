@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { parseItemText } from '@vaaluation/item-parser';
-import type { Game, ParsedItem } from '@vaaluation/shared-types';
+import type { Game, ListingStatus, ParsedItem } from '@vaaluation/shared-types';
 import type {
   PriceDistribution,
   PriceWarning,
@@ -125,10 +125,13 @@ export function PriceCheckOverlay({
   league,
   leagueError,
   game,
+  listingStatus,
 }: {
   league: string | null;
   /** Which game's trade site the league belongs to. */
   game: Game;
+  /** Which sellers to count: Instant Buyout, In Person, or both. */
+  listingStatus: ListingStatus;
   leagueError: string | null;
   onContentHeight: (height: number) => void;
 }) {
@@ -231,7 +234,7 @@ export function PriceCheckOverlay({
         // asks again. Bounded, because each attempt spends a request.
         let search = await client.search(
           league,
-          buildQuery(item, applied, { baseTypes, game }),
+          buildQuery(item, applied, { baseTypes, game, status: listingStatus }),
         );
         for (
           let relaxations = 0;
@@ -243,7 +246,7 @@ export function PriceCheckOverlay({
           relaxations += 1;
           search = await client.search(
             league,
-            buildQuery(item, applied, { baseTypes, game }),
+            buildQuery(item, applied, { baseTypes, game, status: listingStatus }),
           );
         }
         if (revision !== searchRevision.current) return;
@@ -277,7 +280,7 @@ export function PriceCheckOverlay({
         });
       }
     },
-    [item, league, game, filters, cooldown.seconds, cooldown.start],
+    [item, league, game, listingStatus, filters, cooldown.seconds, cooldown.start],
   );
 
   runSearchRef.current = (withFilters) => {

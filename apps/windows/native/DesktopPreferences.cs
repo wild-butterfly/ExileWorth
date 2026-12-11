@@ -35,8 +35,25 @@ internal sealed record Shortcut(uint Modifiers, Keys Key)
 
 internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, string? ThanksMessage = null,
     string[]? QuickReplies = null, string? Theme = null, bool? AdvancedItemCopy = null,
-    bool? StartupPromptAnswered = null, int ShortcutDefaultsVersion = 0, string? Game = null)
+    bool? StartupPromptAnswered = null, int ShortcutDefaultsVersion = 0, string? Game = null,
+    string? ListingStatus = null)
 {
+    /// <summary>
+    /// Which sellers price checks count, as the trade site's status option: "securable" (Instant Buyout),
+    /// "online" (In Person) or "available" (both). In Person listings can be bait priced far below the
+    /// market by sellers who never answer; Instant Buyout listings can actually be bought.
+    /// </summary>
+    public static readonly (string Label, string Id, string Short)[] ListingStatuses =
+    [
+        ("Instant Buyout", "securable", "Instant"),
+        ("In Person", "online", "In person"),
+        ("Instant Buyout and In Person", "available", "Both"),
+    ];
+
+    /// <summary>The chosen seller filter, else the game's default: Instant Buyout on PoE 2, both on PoE 1.</summary>
+    public string StatusFor(string game) =>
+        ListingStatuses.Any(entry => entry.Id == ListingStatus) ? ListingStatus! : game == "poe2" ? "securable" : "available";
+
     /// <summary>"poe1" or "poe2". Settings saved before PoE 2 support have none: PoE 1.</summary>
     [JsonIgnore]
     public string GameId => Game == "poe2" ? "poe2" : "poe1";
@@ -61,9 +78,9 @@ internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, st
         other is not null && Shortcut == other.Shortcut && NearCursor == other.NearCursor &&
         ThanksMessage == other.ThanksMessage && Theme == other.Theme && AdvancedItemCopy == other.AdvancedItemCopy &&
         StartupPromptAnswered == other.StartupPromptAnswered && ShortcutDefaultsVersion == other.ShortcutDefaultsVersion &&
-        GameId == other.GameId && Replies.SequenceEqual(other.Replies);
+        GameId == other.GameId && ListingStatus == other.ListingStatus && Replies.SequenceEqual(other.Replies);
 
-    public override int GetHashCode() => HashCode.Combine(Shortcut, NearCursor, ThanksMessage, Theme, AdvancedItemCopy, StartupPromptAnswered, ShortcutDefaultsVersion, GameId);
+    public override int GetHashCode() => HashCode.Combine(HashCode.Combine(Shortcut, NearCursor, ThanksMessage, Theme, AdvancedItemCopy, StartupPromptAnswered, ShortcutDefaultsVersion, GameId), ListingStatus);
     [JsonIgnore]
     public string Thanks => string.IsNullOrWhiteSpace(ThanksMessage) ? DefaultThanks : ThanksMessage.Trim();
 

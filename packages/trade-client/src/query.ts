@@ -4,7 +4,8 @@ import type { StatFilter, TradeQuery } from './types';
 import { TradeError } from './types';
 import type { StatIndex } from './stats';
 import type { BaseTypeIndex } from './baseTypes';
-import type { Game } from '@vaaluation/shared-types';
+import type { Game, ListingStatus } from '@vaaluation/shared-types';
+import { defaultListingStatus } from '@vaaluation/shared-types';
 import { gameProfile } from './game';
 
 /**
@@ -324,6 +325,11 @@ export function buildFilters(
 export interface QueryOptions {
   readonly onlineOnly?: boolean;
   /**
+   * Which sellers to count: Instant Buyout, In Person, or both. Defaults to
+   * the game's default; `onlineOnly: false` (any status) takes precedence.
+   */
+  readonly status?: ListingStatus;
+  /**
    * Catalog of searchable base types. Magic items carry affixes in their name
    * ("Nitrate Greater Mana Flask"), which the API rejects, so the base is
    * resolved through this index when available.
@@ -399,7 +405,11 @@ export function buildQuery(
     });
 
   const base = {
-    status: { option: onlineOnly ? ('online' as const) : ('any' as const) },
+    status: {
+      option: onlineOnly
+        ? (options.status ?? defaultListingStatus(options.game ?? 'poe1'))
+        : ('any' as const),
+    },
     stats: [{ type: 'and' as const, filters: stats }],
     ...propertyQuery(filters, options.game ?? 'poe1'),
   };
