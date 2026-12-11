@@ -1,4 +1,4 @@
-# ExileWorth: free PoE price checker for Mac and Windows
+# ExileWorth: free PoE & PoE 2 price checker for Mac and Windows
 
 [![Latest release](https://img.shields.io/github/v/release/wild-butterfly/ExileWorth?label=release&color=c91d35&cacheSeconds=3600)](https://github.com/wild-butterfly/ExileWorth/releases)
 [![Downloads](https://img.shields.io/github/downloads/wild-butterfly/ExileWorth/total?color=d5ad6d&cacheSeconds=3600)](https://github.com/wild-butterfly/ExileWorth/releases)
