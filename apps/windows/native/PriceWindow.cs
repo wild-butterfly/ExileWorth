@@ -108,6 +108,9 @@ internal sealed class PriceWindow : Form
             (id, selected, minimums) => _ = SelectStatusAsync(id, selected, minimums),
             id => _ = SelectGame(id),
             entry => _ = SelectLeague(entry));
+        // The price page marked the game before the overlay existed; mark it there too, so a Trades popup
+        // opened by a whisper (before any price check) shows the right game.
+        overlay.ShowGame(game);
 
         // Docking runs last-added first: the rail takes the left edge, the
         // banner the top of what remains, and the page fills the rest.
