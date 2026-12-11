@@ -35,6 +35,7 @@ internal sealed class PriceWindow : Form
     private readonly bool justUpdated = Environment.GetCommandLineArgs().Skip(1).Contains(UpdateService.UpdatedArgument);
     private readonly Worker worker = new();
     private readonly GamePriceOverlay overlay;
+    private readonly TradeWatcher tradeWatcher;
     private Listing[] currentListings = [];
     /// <summary>Each game remembers its own league: PoE 1 keeps the original file.</summary>
     private static string LeaguePath(string game) => Path.Combine(
@@ -148,6 +149,10 @@ internal sealed class PriceWindow : Form
                 e.SuppressKeyPress = true;
             }
         };
+        // A buy request opens the Trades panel in game, as on Mac.
+        tradeWatcher = new TradeWatcher(() => preferences.OpensTradesOnWhisper);
+        tradeWatcher.BuyRequest += target => { if (!IsDisposed) overlay.OpenTrades(target); };
+        tradeWatcher.Tick += () => overlay.FollowGame();
         gameWatch.Tick += (_, _) => { if (Visible) UpdateGameStatus(); };
         gameWatch.Start();
         cooldownTimer.Tick += (_, _) =>
@@ -932,6 +937,7 @@ internal sealed class PriceWindow : Form
             currencyMenu.Dispose();
             sellersMenu.Dispose();
             gameWatch.Dispose();
+            tradeWatcher.Dispose();
             cooldownTimer.Dispose();
             tray?.Dispose();
             menu.Dispose();

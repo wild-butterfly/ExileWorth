@@ -343,8 +343,13 @@ internal sealed class DesktopPages : IDisposable
         // Overlay.
         var nearCursor = new Toggle { Checked = current.NearCursor, AccessibleName = "Open the overlay next to the cursor" };
         nearCursor.CheckedChanged += (_, _) => Apply(current with { NearCursor = nearCursor.Checked });
+        var tradePopup = new Toggle { Checked = current.OpensTradesOnWhisper, AccessibleName = "Open Trades when a buyer whispers" };
+        tradePopup.CheckedChanged += (_, _) => Apply(current with { TradePopup = tradePopup.Checked });
         stack.Add(Ui.Section("In-game overlay", null,
             SwitchRow(nearCursor, "Open next to the cursor", "Otherwise the panel opens in the top-right corner of the game's screen."),
+            SwitchRow(tradePopup, "Open Trades when a buyer whispers",
+                "The Trades panel opens in the top-right corner with invite, trade and reply buttons, and stays open until you close it, " +
+                "even when you click in the game. Drag it once and it keeps that spot."),
             Ui.Label("The overlay never takes focus from the game, and hides itself when you switch to another app. " +
                 "Drag its top bar to move it.", WindowTheme.Sans(8.5f), WindowTheme.Dim, wrap: true)));
 
