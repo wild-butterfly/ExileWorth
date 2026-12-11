@@ -6,6 +6,17 @@
     <description>Signed, notarized updates for ExileWorth on macOS. Sparkle reads this feed; Windows updates come from GitHub releases.</description>
     <language>en</language>
     <item>
+      <title>ExileWorth 0.1.20</title>
+      <link>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.20-macos</link>
+      <pubDate>Fri, 11 Dec 2026 13:42:42 GMT</pubDate>
+      <sparkle:version>20</sparkle:version>
+      <sparkle:shortVersionString>0.1.20</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.20-macos</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<p>New: start ExileWorth with the game. Settings → Startup → Copy launch option, then paste it in Steam under Path of Exile (or Path of Exile 2) → Properties → Launch Options. Pressing Play opens ExileWorth in the background too, so it no longer has to start with your Mac.</p><p>New: an anonymous user count. While ExileWorth is open it sends a random id, &quot;Mac&quot;, which game and the app version every ten minutes, so we can see how many people use the app. Nothing else is sent and no IP address is kept. Turn it off under Settings → Privacy.</p><p>If you have 0.1.16 or later, ExileWorth offers this update itself. Signed and notarized.</p>]]></description>
+      <enclosure url="https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.20-macos/ExileWorth-0.1.20-macOS.zip" length="12379535" type="application/octet-stream" sparkle:edSignature="z3PEWOmInezGkbERvno6f9kvqW7h6E8VTHNckeuHVVjOs6KYIQoTofaxpJZdrmCLmx0ZOTWB607n49GuYh68Cg=="/>
+    </item>
+    <item>
       <title>ExileWorth 0.1.19</title>
       <link>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.19-macos</link>
       <pubDate>Fri, 11 Dec 2026 12:40:58 GMT</pubDate>

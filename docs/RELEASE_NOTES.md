@@ -1,7 +1,5 @@
-New: choose which sellers count right in the in-game price window. The Sellers button at the bottom of the overlay opens Instant Buyout, In Person, or both; pick one and the price is checked again. Instant Buyout leaves out In Person listings from sellers who never answer, so it gives the most reliable price. The same choice is on the Price Check page and in Settings, and it works for Path of Exile 1 and Path of Exile 2.
+New: start ExileWorth with the game. Settings → Startup → Copy launch option, then paste it in Steam under Path of Exile (or Path of Exile 2) → Properties → Launch Options. Pressing Play opens ExileWorth in the background too, so it no longer has to start with your Mac.
 
-New: pick the trade league from a dropdown on the Price Check page instead of going to Settings.
+New: an anonymous user count. While ExileWorth is open it sends a random id, "Mac", which game and the app version every ten minutes, so we can see how many people use the app. Nothing else is sent and no IP address is kept. Turn it off under Settings → Privacy.
 
-Fixed: when the trade site briefly lists no leagues (as it can around a new league launch), ExileWorth now falls back to Standard and Hardcore instead of showing an error, and picks up the new league as soon as it is listed.
-
-Signed and notarized. If you have 0.1.16, ExileWorth offers this update itself; otherwise quit ExileWorth fully before replacing the old installation.
+If you have 0.1.16 or later, ExileWorth offers this update itself. Signed and notarized.
