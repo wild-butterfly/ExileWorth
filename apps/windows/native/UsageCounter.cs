@@ -13,8 +13,8 @@ namespace ExileWorth.Windows;
 /// </summary>
 internal sealed class UsageCounter : IDisposable
 {
-    /// <summary>Where pings go. Until the counter is deployed this holds a placeholder and nothing is sent.</summary>
-    public const string Endpoint = "https://exileworth-usage.REPLACE_WITH_SUBDOMAIN.workers.dev/ping";
+    /// <summary>Where pings go (services/usage-counter).</summary>
+    public const string Endpoint = "https://exileworth-usage.flowody.workers.dev/ping";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private readonly System.Windows.Forms.Timer first = new() { Interval = 20_000 };

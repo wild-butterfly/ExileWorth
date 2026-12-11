@@ -242,8 +242,8 @@ extension UpdateController: SPUStandardUserDriverDelegate {
 /// sent, the counter keeps no IP address, and Settings → Privacy turns it off.
 final class UsageCounter {
   static let shared = UsageCounter()
-  /// Where pings go. Empty until the counter is deployed: then nothing is sent.
-  static let endpoint = "https://exileworth-usage.REPLACE_WITH_SUBDOMAIN.workers.dev/ping"
+  /// Where pings go (services/usage-counter).
+  static let endpoint = "https://exileworth-usage.flowody.workers.dev/ping"
 
   private var timer: Timer?
 
