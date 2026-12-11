@@ -6,6 +6,17 @@
     <description>Signed, notarized updates for ExileWorth on macOS. Sparkle reads this feed; Windows updates come from GitHub releases.</description>
     <language>en</language>
     <item>
+      <title>ExileWorth 0.1.22</title>
+      <link>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.22-macos</link>
+      <pubDate>Fri, 11 Dec 2026 14:33:38 GMT</pubDate>
+      <sparkle:version>22</sparkle:version>
+      <sparkle:shortVersionString>0.1.22</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.22-macos</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<p>New: when an update is ready, the in-game panel says so, with an Update now button, so you no longer have to open the ExileWorth window to see that fixes are waiting. ExileWorth now checks for updates every hour instead of every six hours.</p><p>Also in 0.1.21: the in-game panel stays with the game and hides while another app is in front.</p><p>If you have 0.1.16 or later, ExileWorth offers this update itself. Signed and notarized.</p>]]></description>
+      <enclosure url="https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.22-macos/ExileWorth-0.1.22-macOS.zip" length="12383400" type="application/octet-stream" sparkle:edSignature="yqXX0FHWgENBvpvh/090rnhfteCs6arEFOKg9ggAKZ8hvEebD9gY7YOvH/OJfMYS/RR+ySNrtZpCLHsXUX+zBg=="/>
+    </item>
+    <item>
       <title>ExileWorth 0.1.21</title>
       <link>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.21-macos</link>
       <pubDate>Fri, 11 Dec 2026 14:11:45 GMT</pubDate>

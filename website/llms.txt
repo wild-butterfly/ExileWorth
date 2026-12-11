@@ -13,8 +13,8 @@ Key facts:
 
 ## Download
 
-- [Download for Mac (latest)](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.21-macos/ExileWorth-0.1.21-macOS.zip)
-- [Download for Windows (latest)](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.33/ExileWorth-0.1.33-Windows-x64.zip)
+- [Download for Mac (latest)](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.22-macos/ExileWorth-0.1.22-macOS.zip)
+- [Download for Windows (latest)](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.34/ExileWorth-0.1.34-Windows-x64.zip)
 - [All releases and release notes](https://github.com/wild-butterfly/ExileWorth/releases)
 
 ## Guides
