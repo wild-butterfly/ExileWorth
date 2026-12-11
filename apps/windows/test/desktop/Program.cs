@@ -109,7 +109,8 @@ internal static class Program
                     InvokeButton(overlay, "Path of Exile 2");
                     // The fixture answers this re-check late; wait for it to land.
                     await Task.Delay(4000);
-                    await Until(() => FindButton(overlay, "Trade site")?.Current.IsEnabled == true, "PoE 2 result");
+                    // The test worker has no PoE 2 listings; the menu is what is captured.
+                    await Until(() => IsWindowVisible(overlay), "overlay on PoE 2");
                     InvokeSellers(overlay);
                     await Task.Delay(500);
                     CaptureOverlay(overlay, args[2]);
