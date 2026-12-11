@@ -46,7 +46,7 @@ enum GameLocator {
     return NSWorkspace.shared.runningApplications.first(where: isGame)
   }
 
-  private static func isGame(_ app: NSRunningApplication) -> Bool {
+  static func isGame(_ app: NSRunningApplication) -> Bool {
     if let bundleID = app.bundleIdentifier?.lowercased(),
       bundleIdentifiers.contains(bundleID) || bundleID.contains("pathofexile")
     {
