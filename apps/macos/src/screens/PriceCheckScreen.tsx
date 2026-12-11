@@ -33,6 +33,7 @@ import { LeaguePicker } from '../components/LeaguePicker';
 import { SellersMenu } from '../components/SellersMenu';
 import {
   effectiveListingStatus,
+  listingStatusChange,
   resolveLeagueId,
   selectedLeagueId,
   leagueChange,
@@ -345,7 +346,7 @@ export function PriceCheckScreen() {
             {/* Beside Search, as in the game window, so it is seen before searching. */}
             <SellersMenu
               status={listingStatus}
-              onChange={(status) => update({ listingStatus: status })}
+              onChange={(status) => update(listingStatusChange(game, status))}
               size="page"
               disabled={state.status === 'searching'}
             />

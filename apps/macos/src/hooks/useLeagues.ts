@@ -51,7 +51,8 @@ export function useLeagues(game: Game): LeaguesState {
 
   // While only the built-in permanent leagues are known (the trade site's
   // list was empty), ask again every minute so a new league shows up.
-  const fallback = leagues.length > 0 && leagues.every((league) => league.fallback === true);
+  const fallback =
+    leagues.length > 0 && leagues.every((league) => league.fallback === true);
   useEffect(() => {
     if (!fallback) return;
     const timer = setInterval(() => {
