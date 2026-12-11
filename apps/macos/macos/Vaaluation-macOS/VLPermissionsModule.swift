@@ -26,6 +26,17 @@ final class VLPermissionsModule: NSObject {
     }
   }
 
+  @objc(resetAccessibility:rejecter:)
+  func resetAccessibility(
+    _ resolve: @escaping RCTPromiseResolveBlock,
+    rejecter _: @escaping RCTPromiseRejectBlock
+  ) {
+    DispatchQueue.global(qos: .userInitiated).async {
+      PermissionService.resetAccessibility()
+      DispatchQueue.main.async { resolve(PermissionService.statusDictionary()) }
+    }
+  }
+
   @objc(openSystemSettings:)
   func openSystemSettings(_ pane: String) {
     DispatchQueue.main.async {

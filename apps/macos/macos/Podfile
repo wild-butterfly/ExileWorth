@@ -12,6 +12,9 @@ target 'Vaaluation-macOS' do
   platform :macos, '14.0'
   use_native_modules!
 
+  # In-place updates for the signed, notarized download (appcast on the website).
+  pod 'Sparkle', '~> 2.9'
+
   # Flags change depending on the env values.
   flags = get_default_flags()
 

@@ -28,7 +28,13 @@
 # App-specific passwords come from appleid.apple.com, under Sign-In and
 # Security. Your Team ID is on developer.apple.com/account.
 #
-# Usage: npm run release [version]
+# Updates: the app updates itself with Sparkle. Each release ZIP is signed
+# with the EdDSA key in your login Keychain (made once by
+# scripts/sparkle-keys.sh), and website/appcast.xml gets a new entry. Publish
+# the GitHub release first, then commit and push the appcast: Sparkle offers
+# whatever the appcast lists.
+#
+# Usage: npm run release [version]   (defaults to CFBundleShortVersionString)
 
 set -euo pipefail
 
@@ -38,7 +44,34 @@ BUILD_DIR="${TMPDIR:-/tmp}/vaaluation-dist"
 DIST_DIR="$REPO_ROOT/dist"
 APP_NAME="ExileWorth.app"
 NOTARY_PROFILE="${VAALUATION_NOTARY_PROFILE:-vaaluation}"
-VERSION="${1:-$(date +%Y.%m.%d)}"
+INFO_PLIST="$MACOS_DIR/Vaaluation-macOS/Info.plist"
+PLIST_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INFO_PLIST")"
+VERSION="${1:-$PLIST_VERSION}"
+SPARKLE_BIN="$MACOS_DIR/Pods/Sparkle/bin"
+
+# Sparkle compares the app's version with the appcast's, so a ZIP named for
+# one version must contain that version.
+if [ "$VERSION" != "$PLIST_VERSION" ]; then
+  echo "error: Info.plist says $PLIST_VERSION but the release is $VERSION." >&2
+  echo "Update CFBundleShortVersionString (and raise CFBundleVersion) first." >&2
+  exit 1
+fi
+
+PUBLIC_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$INFO_PLIST" 2>/dev/null || true)"
+if [ ! -x "$SPARKLE_BIN/sign_update" ]; then
+  echo "error: Sparkle's tools are missing. Run: (cd apps/macos && pod install --project-directory=macos)" >&2
+  exit 1
+fi
+if [ "${#PUBLIC_KEY}" -ne 44 ]; then
+  echo "error: Info.plist has no SUPublicEDKey, so the app could not verify updates." >&2
+  echo "Run scripts/sparkle-keys.sh once, then commit Info.plist." >&2
+  exit 1
+fi
+# The Keychain key must be the one the app trusts, or every user's update fails.
+if [ "$("$SPARKLE_BIN/generate_keys" -p 2>/dev/null)" != "$PUBLIC_KEY" ]; then
+  echo "error: the Sparkle key in your Keychain does not match SUPublicEDKey in Info.plist." >&2
+  exit 1
+fi
 
 IDENTITY="${VAALUATION_SIGN_IDENTITY:-$(security find-identity -v -p codesigning \
   | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)}"
@@ -100,13 +133,14 @@ APP="$BUILD_DIR/Build/Products/Release/$APP_NAME"
 echo "==> Signing"
 # Signed in one pass, deepest first. Signing a framework separately from the
 # app that contains it produces a "different Team IDs" library-validation
-# failure at launch.
+# failure at launch. This also signs Sparkle.framework's Autoupdate and
+# Updater.app; its XPC services are only used by sandboxed apps.
 codesign --force --deep --options runtime --timestamp \
   --sign "$IDENTITY" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 
 mkdir -p "$DIST_DIR"
-ZIP="$DIST_DIR/ExileWorth-$VERSION.zip"
+ZIP="$DIST_DIR/ExileWorth-$VERSION-macOS.zip"
 rm -f "$ZIP"
 
 echo "==> Packaging"
@@ -127,8 +161,18 @@ ditto -c -k --keepParent "$APP" "$ZIP"
 echo "==> Verifying as Gatekeeper would"
 spctl --assess --type execute --verbose=2 "$APP"
 
+echo "==> Signing the update for Sparkle (uses the key in your Keychain)"
+SIGNATURE="$("$SPARKLE_BIN/sign_update" "$ZIP")"
+BUILD_NUMBER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")"
+node "$REPO_ROOT/scripts/appcast.mjs" --version "$VERSION" --build "$BUILD_NUMBER" \
+  --zip "$ZIP" --signature "$SIGNATURE" --notes "$REPO_ROOT/docs/RELEASE_NOTES.md" \
+  --appcast "$REPO_ROOT/website/appcast.xml"
+
 echo
 echo "Done: $ZIP"
 echo
-echo "Upload it to a GitHub release:"
-echo "  gh release create v$VERSION \"$ZIP\" --title \"ExileWorth $VERSION\" --notes-file docs/RELEASE_NOTES.md"
+echo "1. Upload it to a GitHub release (Mac tags end in -macos):"
+echo "  gh release create v$VERSION-macos \"$ZIP\" --title \"ExileWorth $VERSION — macOS\" --notes-file docs/RELEASE_NOTES.md"
+echo
+echo "2. Then commit website/appcast.xml and push it to main. GitHub Pages"
+echo "   publishes it, and running copies offer the update within six hours."

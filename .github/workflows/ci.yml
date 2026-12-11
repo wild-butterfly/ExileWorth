@@ -59,6 +59,33 @@ jobs:
           dotnet-version: '10.0.x'
       - run: npm ci
       - run: npm run package:windows
+      - name: Self-update installs over an older copy and rolls back on failure
+        shell: pwsh
+        run: |
+          foreach ($name in 'update-new', 'update-old', 'update-locked') {
+            Expand-Archive -Path dist/ExileWorth-Windows-x64.zip -DestinationPath "dist/$name"
+          }
+          $new = Resolve-Path dist/update-new/ExileWorth-Windows-x64
+          $old = Resolve-Path dist/update-old/ExileWorth-Windows-x64
+          $locked = Resolve-Path dist/update-locked/ExileWorth-Windows-x64
+          # Mark the "installed" copies as old: one changed file, one missing file.
+          foreach ($folder in $old, $locked) {
+            Set-Content "$folder/README.md" 'old copy'
+            Remove-Item "$folder/worker.cjs"
+          }
+          $run = Start-Process "$new/ExileWorth.exe" -ArgumentList '--apply-update', '0', "`"$old`"", '--no-launch' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "apply-update exited with $($run.ExitCode)" }
+          if ((Get-FileHash "$old/README.md").Hash -ne (Get-FileHash "$new/README.md").Hash) { throw 'README.md was not replaced' }
+          if (-not (Test-Path "$old/worker.cjs")) { throw 'worker.cjs was not installed' }
+          if ((Get-Content "$old/.previous/README.md") -ne 'old copy') { throw 'The replaced file was not kept in .previous' }
+          # A file held open by another program: nothing may change.
+          $handle = [IO.File]::Open("$locked/LICENSE.txt", 'Open', 'Read', 'None')
+          try {
+            $run = Start-Process "$new/ExileWorth.exe" -ArgumentList '--apply-update', '0', "`"$locked`"", '--no-launch' -Wait -PassThru
+          } finally { $handle.Dispose() }
+          if ($run.ExitCode -ne 4) { throw "Expected a rolled-back update (4), got $($run.ExitCode)" }
+          if ((Get-Content "$locked/README.md") -ne 'old copy') { throw 'README.md was not restored after the failed update' }
+          if (Test-Path "$locked/worker.cjs") { throw 'A new file was left behind after the failed update' }
       - name: Smoke test the packaged app and worker
         shell: pwsh
         run: |
@@ -74,6 +101,8 @@ jobs:
           Copy-Item apps/windows/test/desktop/exchange-snapshot.json "$appDir/exchange-snapshot.json"
           dotnet run --project apps/windows/test/desktop/DesktopTest.csproj -- --exchange "$appDir/ExileWorth.exe" "$PWD/dist/windows-exchange-overlay.png" "$PWD/dist/windows-exchange-desktop.png"
           if ($LASTEXITCODE -ne 0) { throw 'Windows exchange captures failed' }
+          dotnet run --project apps/windows/test/desktop/DesktopTest.csproj -- --update "$appDir/ExileWorth.exe" "$PWD/dist/windows-update-banner.png"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows update banner test failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: ExileWorth-Windows-x64
@@ -86,6 +115,7 @@ jobs:
           path: |
             dist/windows-overlay.png
             dist/windows-desktop.png
+            dist/windows-update-banner.png
             dist/windows-exchange-overlay.png
             dist/windows-exchange-desktop.png
           if-no-files-found: error

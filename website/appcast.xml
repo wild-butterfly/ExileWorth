@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>ExileWorth for macOS</title>
+    <link>https://wild-butterfly.github.io/ExileWorth/appcast.xml</link>
+    <description>Signed, notarized updates for ExileWorth on macOS. Sparkle reads this feed; Windows updates come from GitHub releases.</description>
+    <language>en</language>
+  </channel>
+</rss>

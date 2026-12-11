@@ -22,7 +22,7 @@ final class VLEventsModule: RCTEventEmitter {
   override static func requiresMainQueueSetup() -> Bool { false }
 
   override func supportedEvents() -> [String] {
-    ["vl:navigate", "vl:hotkey", "vl:permissions", "vl:item-copied", "vl:overlay", "vl:log-lines", "vl:show-trades"]
+    ["vl:navigate", "vl:hotkey", "vl:permissions", "vl:item-copied", "vl:overlay", "vl:log-lines", "vl:show-trades", "vl:update-status"]
   }
 
   override func startObserving() {
@@ -44,6 +44,12 @@ final class VLEventsModule: RCTEventEmitter {
       return
     }
     instance.sendEvent(withName: "vl:navigate", body: ["route": route])
+  }
+
+  /// Fired when an update is found, installed state changes, or a check ends.
+  static func emitUpdateStatus(_ status: [String: Any]) {
+    guard let instance = shared, instance.hasListeners else { return }
+    instance.sendEvent(withName: "vl:update-status", body: status)
   }
 
   /// Fired when a registered global hotkey is pressed.

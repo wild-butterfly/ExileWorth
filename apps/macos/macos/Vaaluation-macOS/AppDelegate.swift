@@ -79,6 +79,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     AppDelegate.syncLogWatcher()
 
+    UpdateController.shared.onChange = { [weak self] in
+      VLEventsModule.emitUpdateStatus(UpdateController.shared.status)
+      self?.statusItemController?.showUpdate(version: UpdateController.shared.availableVersion)
+    }
+    UpdateController.shared.start()
+
     let route = SettingsStore.shared.onboardingCompleted ? "price-check" : "onboarding"
     showSettingsWindow(route: route)
   }
@@ -221,6 +227,12 @@ extension AppDelegate: StatusItemActions {
 
   func openAbout() {
     showSettingsWindow(route: "about")
+  }
+
+  /// Shows Settings so the answer (or the update banner) is in view, then checks.
+  func checkForUpdates() {
+    if UpdateController.shared.availableVersion == nil { showSettingsWindow(route: "settings") }
+    UpdateController.shared.checkForUpdates()
   }
 
   func quit() {

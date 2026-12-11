@@ -13,6 +13,41 @@ let copiedText = null;
 const reply = (body) => setTimeout(() => console.log(body), checks === 2 ? 2500 : 0);
 lines.on('line', (line) => {
   const request = JSON.parse(line);
+  // The update check finds nothing new, so captures never show the update
+  // banner, except in the update test (EXILEWORTH_TEST_UPDATE), which offers
+  // a newer release to check the banner appears.
+  if (request.action === 'update') {
+    const offered = process.env.EXILEWORTH_TEST_UPDATE
+      ? {
+          platform: 'windows',
+          version: '9.9.9',
+          tag: 'v9.9.9',
+          name: 'ExileWorth 9.9.9',
+          pageUrl: 'https://github.com/wild-butterfly/ExileWorth/releases/tag/v9.9.9',
+          publishedAt: '2026-12-11T00:00:00Z',
+          notes: 'Test release.',
+          download: {
+            name: 'ExileWorth-9.9.9-Windows-x64.zip',
+            url: 'https://github.com/wild-butterfly/ExileWorth/releases/download/v9.9.9/ExileWorth-9.9.9-Windows-x64.zip',
+            size: 1,
+            sha256: null,
+          },
+        }
+      : null;
+    console.log(
+      JSON.stringify({
+        result: {
+          currentVersion: request.currentVersion,
+          latest: offered,
+          updateAvailable: offered !== null,
+          checkedAt: null,
+          problem: null,
+          fromCache: false,
+        },
+      }),
+    );
+    return;
+  }
   if (request.action === 'icons') {
     console.log(JSON.stringify({ result: {} }));
     return;

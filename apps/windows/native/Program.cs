@@ -15,6 +15,14 @@ internal static class Program
             Environment.ExitCode = SidebarRender.Run(args[1]);
             return;
         }
+        // The installer step of an update runs from the unpacked new version
+        // while the old one quits, so it must not take the single-instance lock.
+        if (args.Length >= 1 && args[0] == UpdateService.ApplyArgument)
+        {
+            ApplicationConfiguration.Initialize();
+            Environment.ExitCode = UpdateApplier.Run(args);
+            return;
+        }
 
         using var singleInstance = new Mutex(true, "Local\\Vaaluation.Windows", out bool first);
         if (!first && !ReplaceOlderInstance(singleInstance)) return;

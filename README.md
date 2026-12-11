@@ -59,9 +59,18 @@ ExileWorth supports the English PC client for Path of Exile 1, and on Windows al
 
 Price Check compares current asking prices on the official Path of Exile trade service. Use modifier filters to compare similar items. Listings show what sellers are asking, and final sale prices can differ.
 
+### How do I update ExileWorth?
+
+ExileWorth tells you when a new version is out and updates itself, so you keep getting fixes without downloading it again:
+
+- **Windows (from 0.1.29):** ExileWorth checks GitHub for the newest Windows release when it starts and every few hours. A new version shows a notification and a banner. Click **Update now**: ExileWorth downloads the ZIP, checks it against the SHA-256 checksum GitHub publishes for it, replaces its own files in the folder you extracted it to, and restarts with your settings. If any file cannot be replaced, it puts the old files back and keeps running the version you had. **Settings → Updates** shows your version, has **Check now**, and can turn automatic checks off.
+- **Mac (from 0.1.16):** ExileWorth uses [Sparkle](https://sparkle-project.org), the standard updater for Mac apps. When a new version is found you see a banner, the menu-bar icon changes, and **Update now** shows what is new and installs it in place, then reopens ExileWorth. Every update is notarized by Apple and signed with ExileWorth's update key; Sparkle refuses anything else. Scheduled checks never pop up over the game. Use **Settings → Updates** or **Check for Updates…** in the menu-bar menu.
+
+Windows and Mac have separate version numbers (`v0.1.29` is Windows, `v0.1.16-macos` is Mac), and each app only offers its own platform's releases. Versions before Windows 0.1.29 and Mac 0.1.16 cannot update themselves: download the latest version once from the table above, and later updates arrive in the app.
+
 ## Privacy
 
-No account or telemetry. Item text is parsed locally, and price searches use the official trade API. Trade watching is optional and starts off by default. When enabled, the chat log is read locally and trade buttons send one command per press.
+No account or telemetry. Item text is parsed locally, and price searches use the official trade API. Update checks ask GitHub (Windows) or this project's website (Mac) for the newest release and send nothing about you; you can turn them off in Settings. Trade watching is optional and starts off by default. When enabled, the chat log is read locally and trade buttons send one command per press.
 
 Read the [privacy statement](docs/PRIVACY.md) for details.
 

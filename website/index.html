@@ -177,6 +177,14 @@
               },
               {
                 "@type": "Question",
+                "name": "How do I update ExileWorth?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "ExileWorth updates itself. Windows (from 0.1.29) checks GitHub for the newest Windows release, shows a notification and a banner, and Update now downloads the ZIP, checks its SHA-256 checksum, replaces its own files and restarts. The Mac app (from 0.1.16) uses Sparkle: Update now installs the signed, notarized update in place and reopens it. Settings → Updates has Check now and can turn automatic checks off. Older copies need one manual download first."
+                }
+              },
+              {
+                "@type": "Question",
                 "name": "Does it support Path of Exile 2?",
                 "acceptedAnswer": {
                   "@type": "Answer",
@@ -701,6 +709,20 @@
               It reads the public trade API within GGG's published rate limits. In game it
               sends the item-copy shortcut once per price check, and each trade button
               types one chat command. It never automates anything on its own.
+            </p>
+          </details>
+          <details>
+            <summary>How do I update ExileWorth?</summary>
+            <p>
+              ExileWorth updates itself. On Windows (from 0.1.29) it checks GitHub for the
+              newest Windows release, shows a notification and a banner, and
+              <strong>Update now</strong> downloads the ZIP, checks its SHA-256 checksum,
+              replaces its own files and restarts. The Mac app (from 0.1.16) uses Sparkle:
+              <strong>Update now</strong> installs the signed, notarized update in place
+              and reopens it. <strong>Settings → Updates</strong> has Check now and can
+              turn automatic checks off. Older copies need one manual download first; see
+              the <a href="./guides/windows/#updates">Windows</a> and
+              <a href="./guides/install/#updates">Mac</a> guides.
             </p>
           </details>
           <details>

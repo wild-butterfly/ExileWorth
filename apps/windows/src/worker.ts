@@ -25,13 +25,14 @@ import {
 } from '@vaaluation/trade-whispers';
 import { isGame, type Game } from '@vaaluation/shared-types';
 import { PriceCheckEngine } from './engine';
+import { checkUpdate } from './update';
 
 // Keep requests bounded so a stalled connection does not freeze the UI.
 function tradeClient(game: Game) {
   return new TradeClient({
     fetch: (url, options) =>
       fetch(url, { ...options, signal: AbortSignal.timeout(15_000) }),
-    userAgent: 'ExileWorth/0.1.28 (+https://github.com/wild-butterfly/ExileWorth)',
+    userAgent: 'ExileWorth/0.1.29 (+https://github.com/wild-butterfly/ExileWorth)',
     game,
   });
 }
@@ -47,7 +48,7 @@ const engine = engines.poe1;
 /** Requests from older app builds carry no game; they are PoE 1. */
 const engineFor = (game: unknown) => engines[isGame(game) ? game : 'poe1'];
 const historyClient = new CurrencyHistoryClient({
-  userAgent: 'ExileWorth/0.1.28 (+https://github.com/wild-butterfly/ExileWorth)',
+  userAgent: 'ExileWorth/0.1.29 (+https://github.com/wild-butterfly/ExileWorth)',
   fetch: (url, options) =>
     fetch(url, { ...options, signal: AbortSignal.timeout(15_000) }),
 });
@@ -57,7 +58,7 @@ let catalog: Promise<MarketCatalog> | null = null;
 function marketCatalog(): Promise<MarketCatalog> {
   catalog ??= loadMarketCatalog(
     (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(20_000) }),
-    'ExileWorth/0.1.28 (+https://github.com/wild-butterfly/ExileWorth)',
+    'ExileWorth/0.1.29 (+https://github.com/wild-butterfly/ExileWorth)',
     client.getStaticData(),
   ).catch((error: unknown) => {
     catalog = null;
@@ -122,7 +123,22 @@ async function run() {
         unit?: unknown;
         game?: unknown;
         status?: unknown;
+        currentVersion?: unknown;
+        manual?: unknown;
+        cachePath?: unknown;
       };
+      if (request.action === 'update') {
+        process.stdout.write(
+          JSON.stringify({
+            result: await checkUpdate(
+              request.currentVersion,
+              request.cachePath,
+              request.manual === true,
+            ),
+          }) + '\n',
+        );
+        continue;
+      }
       if (request.action === 'market') {
         const { selected } = await engine.leagues(request.preferred);
         if (!selected) throw new Error('No PC trade league is available.');

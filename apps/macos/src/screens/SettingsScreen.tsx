@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,13 +26,17 @@ import { useSettings } from '../state/SettingsContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { useLeagues } from '../hooks/useLeagues';
 import { useLoginItem } from '../hooks/useLoginItem';
+import { describeLastCheck, useUpdates } from '../hooks/useUpdates';
 import type { HotkeyErrors } from '../native/VLHotkeys';
 import {
   applyHotkeysFromSettings,
   cancelCapture,
   captureNextKeyCombo,
 } from '../native/VLHotkeys';
-import { requestAccessibility } from '../native/VLPermissions';
+import { AccessibilityHelp } from '../components/AccessibilityHelp';
+
+/** Where to get ExileWorth by hand when the in-app update can't reach the server. */
+const WEBSITE_DOWNLOAD = 'https://wild-butterfly.github.io/ExileWorth/';
 
 function formatCombo(combo: KeyCombo | null): string {
   if (combo === null) {
@@ -82,6 +87,7 @@ export function SettingsScreen() {
   const { status } = usePermissions();
   const leagues = useLeagues(settings.game);
   const loginItem = useLoginItem();
+  const updates = useUpdates();
   const [recording, setRecording] = useState<HotkeyAction | null>(null);
   const [errors, setErrors] = useState<HotkeyErrors>({});
 
@@ -137,17 +143,11 @@ export function SettingsScreen() {
           </View>
           {status?.accessibility === 'granted' ? (
             <Text style={styles.granted}>Granted</Text>
-          ) : (
-            <Pressable
-              style={styles.smallButton}
-              onPress={() => {
-                requestAccessibility().catch(() => {});
-              }}
-            >
-              <Text style={styles.smallButtonText}>Open System Settings</Text>
-            </Pressable>
-          )}
+          ) : null}
         </View>
+        {status !== null && status.accessibility !== 'granted' ? (
+          <AccessibilityHelp />
+        ) : null}
         <View style={styles.row}>
           <View style={styles.labelBlock}>
             <Text style={styles.label}>Input Monitoring</Text>
@@ -396,6 +396,79 @@ export function SettingsScreen() {
         ) : null}
       </Section>
 
+      <Section title="Updates">
+        <View style={styles.row}>
+          <View style={styles.labelBlock}>
+            <Text style={styles.label}>
+              {updates.status?.updateAvailable
+                ? `ExileWorth ${updates.status.latestVersion} is available`
+                : `ExileWorth ${updates.status?.currentVersion ?? ''}`}
+            </Text>
+            <Text style={styles.hint}>
+              {updates.status === null
+                ? 'Loading…'
+                : !updates.status.configured
+                  ? 'This build was not made for distribution, so it does not update itself.'
+                  : updates.status.checking
+                    ? 'Checking for updates…'
+                    : [
+                        updates.status.updateAvailable
+                          ? `You have ${updates.status.currentVersion}.`
+                          : updates.status.problem
+                            ? `${updates.status.problem} You may not have the latest version.`
+                            : 'You have the latest version.',
+                        updates.status.problem
+                          ? null
+                          : describeLastCheck(updates.status.lastChecked)?.concat('.'),
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+            </Text>
+          </View>
+          {updates.status?.configured ? (
+            <Pressable
+              style={styles.smallButton}
+              onPress={updates.check}
+              accessibilityRole="button"
+            >
+              <Text style={styles.smallButtonText}>
+                {updates.status.updateAvailable ? 'Update now' : 'Check now'}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {updates.status?.configured && updates.status.problem ? (
+          <Pressable
+            onPress={() => {
+              Linking.openURL(WEBSITE_DOWNLOAD).catch(() => {});
+            }}
+            accessibilityRole="link"
+            testID="update-website"
+          >
+            <Text style={styles.link}>
+              Download the latest version from the website ↗
+            </Text>
+          </Pressable>
+        ) : null}
+        {/* Builds that cannot update (no signing key) show no controls that do nothing. */}
+        {updates.status?.configured ? (
+          <View style={styles.row}>
+            <View style={styles.labelBlock}>
+              <Text style={styles.label}>Check for updates automatically</Text>
+              <Text style={styles.hint}>
+                Looks for a new version when ExileWorth opens and every six hours, and
+                shows it here and in the menu bar without interrupting the game. Updates
+                are signed and notarized, install in place, and keep your settings.
+              </Text>
+            </View>
+            <Switch
+              value={updates.status.automatic}
+              onValueChange={updates.setAutomatic}
+            />
+          </View>
+        ) : null}
+      </Section>
+
       <Section title="Logging">
         <View style={styles.row}>
           <View style={styles.labelBlock}>
@@ -530,6 +603,12 @@ const styles = StyleSheet.create({
   hint: {
     color: colors.textSecondary,
     fontSize: typography.sizeCaption,
+    marginTop: spacing.xs,
+  },
+  link: {
+    color: colors.textPrimary,
+    fontSize: typography.sizeCaption,
+    textDecorationLine: 'underline',
     marginTop: spacing.xs,
   },
 });

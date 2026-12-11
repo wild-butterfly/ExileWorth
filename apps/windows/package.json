@@ -9,6 +9,7 @@
     "@vaaluation/item-parser": "*",
     "@vaaluation/shared-types": "*",
     "@vaaluation/trade-client": "*",
-    "@vaaluation/trade-whispers": "*"
+    "@vaaluation/trade-whispers": "*",
+    "@vaaluation/updates": "*"
   }
 }

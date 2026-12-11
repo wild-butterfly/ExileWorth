@@ -134,6 +134,7 @@
             <li><a href="#download">Download the Windows preview</a></li>
             <li><a href="#game">Choose PoE 1 or PoE 2</a></li>
             <li><a href="#price-check">Check an item price</a></li>
+            <li><a href="#updates">Keep ExileWorth up to date</a></li>
             <li><a href="#troubleshooting">Windows troubleshooting</a></li>
           </ul>
         </nav>
@@ -225,6 +226,25 @@
             for your prepared replies. Close game chat before using a trade action.
           </p>
         </section>
+        <section id="updates">
+          <h2>Keep ExileWorth up to date</h2>
+          <p>
+            From version 0.1.29, ExileWorth checks GitHub for the newest Windows release
+            when it starts and every few hours. When one is out, a Windows notification
+            and a banner at the top of the window say so. Click
+            <strong>Update now</strong>: ExileWorth downloads the new ZIP, checks it
+            against the SHA-256 checksum GitHub publishes, replaces its own files in the
+            folder you extracted it to, and restarts in about a minute. Your settings,
+            shortcut and leagues stay. If a file cannot be replaced, it restores the old
+            files and keeps the version you had.
+          </p>
+          <p>
+            <strong>Settings → Updates</strong> shows your version and the newest one, has
+            <strong>Check now</strong>, and lets you turn automatic checks off. The tray
+            menu also offers the update. Copies older than 0.1.29 cannot update
+            themselves: download the latest ZIP once, and later updates arrive in the app.
+          </p>
+        </section>
         <section id="troubleshooting">
           <h2>Windows troubleshooting</h2>
           <h3>The app does not open from the ZIP</h3>
@@ -243,6 +263,14 @@
             <kbd>Alt</kbd> + <kbd>D</kbd>, rather than the Mac shortcut. Run both programs
             at the same privilege level. Use Check clipboard to distinguish a shortcut
             problem from a search problem.
+          </p>
+          <h3>An update did not install</h3>
+          <p>
+            ExileWorth needs to be able to change its own folder. If you extracted it
+            somewhere Windows protects, such as Program Files, it offers the GitHub
+            download page instead; extract the new ZIP to a folder in your user profile.
+            If another program, such as antivirus, keeps a file open, ExileWorth puts the
+            old files back and keeps running, so you can try again later.
           </p>
           <h3>The window disappeared after closing it</h3>
           <p>

@@ -18,6 +18,8 @@ import { isAppRoute, onItemCopied, onNavigate } from './native/VLEvents';
 import { SettingsProvider, useSettings } from './state/SettingsContext';
 import { usePermissions } from './hooks/usePermissions';
 import { useLoginItem } from './hooks/useLoginItem';
+import { useUpdates } from './hooks/useUpdates';
+import { UpdateBanner } from './components/UpdateBanner';
 import { Mark } from './components/Mark';
 import { requestAccessibility } from './native/VLPermissions';
 import { AboutScreen } from './screens/AboutScreen';
@@ -49,6 +51,7 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
   const [route, setRoute] = useState<AppRoute>(initialRoute);
   const { settings, loaded, update } = useSettings();
   const loginItem = useLoginItem();
+  const updates = useUpdates();
   const { status } = usePermissions();
 
   useEffect(() => onNavigate(setRoute), []);
@@ -75,7 +78,9 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
           <Mark size={28} on={surfaces.rail} />
           <View>
             <Text style={styles.brand}>ExileWorth</Text>
-            <Text style={styles.brandSub}>PRICE CHECK</Text>
+            <Text style={styles.brandSub}>
+              {updates.status?.updateAvailable ? 'UPDATE READY' : 'PRICE CHECK'}
+            </Text>
           </View>
         </View>
 
@@ -104,6 +109,22 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
           })}
         </View>
 
+        {/* The sidebar is always in view, so an update is visible from every page. */}
+        {updates.status?.updateAvailable ? (
+          <Pressable
+            style={styles.updateCard}
+            onPress={updates.install}
+            accessibilityRole="button"
+            accessibilityLabel={`Update to ExileWorth ${updates.status.latestVersion}`}
+            testID="sidebar-update"
+          >
+            <Text style={styles.updateTitle}>↓ Update available</Text>
+            <Text style={styles.updateMeta}>
+              {`${updates.status.currentVersion} → ${updates.status.latestVersion} · click to install`}
+            </Text>
+          </Pressable>
+        ) : null}
+
         <Pressable
           style={[styles.statusCard, !armed && styles.statusCardOff]}
           onPress={() => {
@@ -126,6 +147,7 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
       </View>
 
       <View style={styles.main}>
+        <UpdateBanner status={updates.status} onUpdate={updates.install} />
         {/* Asked once: ExileWorth cannot start itself when the game opens, so
             starting at login is how the shortcut is always ready. */}
         {!settings.startupPromptAnswered &&
@@ -279,6 +301,26 @@ function makeStyles(theme: Theme) {
       backgroundColor: alpha(theme.accent, 0.16),
       borderWidth: 1,
       borderColor: alpha(theme.accent, 0.32),
+    },
+    updateCard: {
+      marginHorizontal: spacing.xl,
+      marginBottom: -spacing.md,
+      padding: spacing.xl,
+      borderRadius: radii.card,
+      backgroundColor: theme.action,
+    },
+    updateTitle: {
+      fontFamily: fonts.sans,
+      fontSize: scale.caption,
+      fontWeight: '700',
+      color: theme.actionText,
+    },
+    updateMeta: {
+      fontFamily: fonts.mono,
+      fontSize: scale.label,
+      color: theme.actionText,
+      opacity: 0.85,
+      marginTop: 3,
     },
     statusCardOff: {
       backgroundColor: alpha(theme.accent, 0.07),

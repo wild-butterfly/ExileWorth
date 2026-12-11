@@ -36,8 +36,12 @@ internal sealed record Shortcut(uint Modifiers, Keys Key)
 internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, string? ThanksMessage = null,
     string[]? QuickReplies = null, string? Theme = null, bool? AdvancedItemCopy = null,
     bool? StartupPromptAnswered = null, int ShortcutDefaultsVersion = 0, string? Game = null,
-    string? ListingStatus = null)
+    string? ListingStatus = null, bool? UpdateChecks = null)
 {
+    /// <summary>Automatic update checks are on unless turned off in Settings.</summary>
+    [JsonIgnore]
+    public bool ChecksForUpdates => UpdateChecks != false;
+
     /// <summary>
     /// Which sellers price checks count, as the trade site's status option: "securable" (Instant Buyout),
     /// "online" (In Person) or "available" (both). In Person listings can be bait priced far below the
@@ -78,9 +82,10 @@ internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, st
         other is not null && Shortcut == other.Shortcut && NearCursor == other.NearCursor &&
         ThanksMessage == other.ThanksMessage && Theme == other.Theme && AdvancedItemCopy == other.AdvancedItemCopy &&
         StartupPromptAnswered == other.StartupPromptAnswered && ShortcutDefaultsVersion == other.ShortcutDefaultsVersion &&
-        GameId == other.GameId && ListingStatus == other.ListingStatus && Replies.SequenceEqual(other.Replies);
+        GameId == other.GameId && ListingStatus == other.ListingStatus && UpdateChecks == other.UpdateChecks &&
+        Replies.SequenceEqual(other.Replies);
 
-    public override int GetHashCode() => HashCode.Combine(HashCode.Combine(Shortcut, NearCursor, ThanksMessage, Theme, AdvancedItemCopy, StartupPromptAnswered, ShortcutDefaultsVersion, GameId), ListingStatus);
+    public override int GetHashCode() => HashCode.Combine(HashCode.Combine(Shortcut, NearCursor, ThanksMessage, Theme, AdvancedItemCopy, StartupPromptAnswered, ShortcutDefaultsVersion, GameId), ListingStatus, UpdateChecks);
     [JsonIgnore]
     public string Thanks => string.IsNullOrWhiteSpace(ThanksMessage) ? DefaultThanks : ThanksMessage.Trim();
 
