@@ -965,6 +965,8 @@ internal sealed class TradeView : ScrollList
     private static readonly string[] Actions = ["Invite", "Trade", "Thanks", "Kick", "Reply", "Done"];
 
     private IReadOnlyList<TradeWhisper> trades = [];
+    /// <summary>Every whisper read from the log; <see cref="trades"/> is what is shown.</summary>
+    private IReadOnlyList<TradeWhisper> all = [];
     private readonly HashSet<string> done = [];
     private string? expanded;
     private readonly bool compact;
@@ -987,17 +989,42 @@ internal sealed class TradeView : ScrollList
     public event Action? AllDone;
 
     /// <summary>Whether a buy request is still waiting (not marked Done).</summary>
-    public bool HasOpenRequests => trades.Any(trade => trade.Direction == "incoming" && !done.Contains(Key(trade)));
+    public bool HasOpenRequests => Waiting(all).Count > 0;
+
+    /// <summary>How long a buy request stays in the in-game panel without an answer.</summary>
+    public static readonly TimeSpan WaitingFor = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// The buyers waiting now: incoming requests from the last half hour that are not marked Done, one per
+    /// buyer (the newest). The in-game panel shows only these, so old whispers, your own messages and
+    /// finished trades never fill the game screen; the desktop Trades page keeps the full history.
+    /// </summary>
+    private List<TradeWhisper> Waiting(IReadOnlyList<TradeWhisper> list)
+    {
+        var cutoff = DateTimeOffset.UtcNow - WaitingFor;
+        return list
+            .Where(trade => trade.Direction == "incoming" && !done.Contains(Key(trade)) &&
+                (!DateTimeOffset.TryParse(trade.ReceivedAt, out var at) || at >= cutoff))
+            .GroupBy(trade => trade.Character, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .ToList();
+    }
+
+    private void Show(IReadOnlyList<TradeWhisper> list)
+    {
+        trades = compact ? Waiting(list) : list;
+        if (expanded is not null && !trades.Any(trade => Key(trade) == expanded)) expanded = null;
+        Reset();
+        ContentChanged?.Invoke();
+    }
 
     public IReadOnlyList<TradeWhisper> Trades
     {
         get => trades;
         set
         {
-            trades = value;
-            if (expanded is not null && !value.Any(trade => Key(trade) == expanded)) expanded = null;
-            Reset();
-            ContentChanged?.Invoke();
+            all = value;
+            Show(value);
         }
     }
 
@@ -1044,7 +1071,8 @@ internal sealed class TradeView : ScrollList
                 case "Done":
                     bool finishing = done.Add(Key(trade));
                     if (!finishing) done.Remove(Key(trade));
-                    Invalidate();
+                    // In game a finished trade leaves the panel; the desktop page greys it out.
+                    if (compact) Show(all); else Invalidate();
                     if (finishing && trade.Direction == "incoming" && !HasOpenRequests) AllDone?.Invoke();
                     return;
             }

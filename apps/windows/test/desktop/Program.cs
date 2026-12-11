@@ -68,7 +68,7 @@ internal static class Program
                 string logFolder = Path.Combine(AppContext.BaseDirectory, "logs");
                 Directory.CreateDirectory(logFolder);
                 File.WriteAllText(Path.Combine(logFolder, "Client.txt"),
-                    "2026/11/15 21:00:00 123456 cffb0716 [INFO Client 1234] @From FixtureBuyer: Hi, I would like to buy your Goldrim listed for 1 chaos in Covens");
+                    $"{DateTime.Now:yyyy/MM/dd HH:mm:ss} 123456 cffb0716 [INFO Client 1234] @From FixtureBuyer: Hi, I would like to buy your Goldrim listed for 1 chaos in Covens");
                 string verifiedReplies = Path.Combine(logFolder, "replies-verified");
                 File.Delete(verifiedReplies);
                 var start = new ProcessStartInfo(args[0]);
@@ -95,8 +95,11 @@ internal static class Program
                     // The whisper already in the log is old: it must not open anything.
                     await Task.Delay(2500);
                     Assert(FindAppWindow(app.Id, desktop) == 0, "An old whisper in the log opened the overlay.");
+                    // Your own whisper to a seller must not fill the in-game panel.
                     File.AppendAllText(Path.Combine(logFolder, "Client.txt"),
-                        "\r\n2026/11/15 21:05:00 123457 cffb0716 [INFO Client 1234] @From FixtureBuyer: Hi, I would like to buy your Goldrim listed for 1 chaos in Covens (stash tab \"~price 1 chaos\"; position: left 1, top 1)\r\n");
+                        $"\r\n{DateTime.Now:yyyy/MM/dd HH:mm:ss} 123450 cffb0716 [INFO Client 1234] @To SomeSeller: Hi, I would like to buy your Tabula Rasa listed for 5 chaos in Covens");
+                    File.AppendAllText(Path.Combine(logFolder, "Client.txt"),
+                        $"\r\n{DateTime.Now:yyyy/MM/dd HH:mm:ss} 123457 cffb0716 [INFO Client 1234] @From FixtureBuyer: Hi, I would like to buy your Goldrim listed for 1 chaos in Covens (stash tab \"~price 1 chaos\"; position: left 1, top 1)\r\n");
                     await Until(() => (overlay = FindAppWindow(app.Id, desktop)) != 0 && IsTopmost(overlay), "Trades panel opened by a buy whisper");
                     Assert(GetForegroundWindow() == game.Handle, "The Trades panel took focus from the game.");
                     await Until(() => FindButton(overlay, "Trades") is not null, "Trades tab");
@@ -112,7 +115,7 @@ internal static class Program
                     if (args.Length > 1) CaptureOverlay(overlay, args[1]);
                     // One whisper: a short strip of buttons, not a 430-pixel panel over the game.
                     int Px(int points) => (int)Math.Round(points * GetDpiForWindow(overlay) / 96.0);
-                    Assert(GetWindowRect(overlay, out var popup) && popup.Bottom - popup.Top < Px(300),
+                    Assert(GetWindowRect(overlay, out var popup) && popup.Bottom - popup.Top < Px(200),
                         $"The Trades popup is {popup.Bottom - popup.Top}px tall for one whisper; it should fit its rows.");
                     // Done on the last open request puts the popup away.
                     var row = new WindowPoint { X = Px(8), Y = Px(38) + Px(30) + Px(4) };
@@ -127,7 +130,7 @@ internal static class Program
                     Foreground(game.Handle);
                     await Until(() => GetForegroundWindow() == game.Handle, "game focus");
                     File.AppendAllText(Path.Combine(logFolder, "Client.txt"),
-                        "2026/11/15 21:07:00 123458 cffb0716 [INFO Client 1234] @From SecondBuyer: Hi, I would like to buy your Tabula Rasa listed for 5 chaos in Covens\r\n");
+                        $"{DateTime.Now:yyyy/MM/dd HH:mm:ss} 123458 cffb0716 [INFO Client 1234] @From SecondBuyer: Hi, I would like to buy your Tabula Rasa listed for 5 chaos in Covens\r\n");
                     await Until(() => IsWindowVisible(overlay), "Trades popup reopened by the next buy whisper");
                     InvokeButton(overlay, "Hide overlay");
                     await Until(() => !IsWindowVisible(overlay), "close button hides the Trades panel");

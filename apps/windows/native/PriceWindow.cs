@@ -361,6 +361,7 @@ internal sealed class PriceWindow : Form
     private void RefreshGameButtons()
     {
         foreach (var button in gameButtons) button.Selected = Equals(button.Tag, game);
+        overlay?.ShowGame(game);
     }
 
     /// <summary>Which sellers price checks count, from the saved preference or the game's default.</summary>

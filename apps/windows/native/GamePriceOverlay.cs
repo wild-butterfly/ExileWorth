@@ -72,7 +72,7 @@ internal sealed class GamePriceOverlay : Form
     private readonly TradeView trades = new(compact: true)
     {
         Dock = DockStyle.Fill, BackColor = WindowTheme.Overlay,
-        Placeholder = "No recent trade whispers.",
+        Placeholder = "No buyers waiting. Buy requests from the last 30 minutes show here.",
     };
     private readonly Label tradeStatus = new()
     {
@@ -538,6 +538,12 @@ internal sealed class GamePriceOverlay : Form
         else if (!gameInFront && Visible) Hide();
     }
 
+    /// <summary>Marks the game the app is pricing for; called whenever it changes, anywhere.</summary>
+    public void ShowGame(string id)
+    {
+        foreach (var button in gameButtons) button.Selected = Equals(button.Tag, id);
+    }
+
     /// <summary>The leagues the dropdown offers, with the chosen one ticked.</summary>
     public void SetLeagues(League[] available, string? selected)
     {
@@ -546,7 +552,8 @@ internal sealed class GamePriceOverlay : Form
         leaguePicker.Options = available.Select(entry => (entry.Text, entry.Id)).ToArray();
         if (available.Length == 0) leaguePicker.Visible = false;
         var current = available.FirstOrDefault(entry => entry.Id == selected);
-        if (current is not null) league.Text = $"{current.Text}  ▾";
+        // A switch to the other game clears the list: never keep showing the old game's league.
+        league.Text = current is not null ? $"{current.Text}  ▾" : "League  ▾";
     }
 
     public void Present(PriceView view, string message, string? leagueName)
@@ -680,9 +687,9 @@ internal sealed class GamePriceOverlay : Form
             var result = await TradeLog.ReadAsync(tradeWorker, GameHotkey.ClientLog(game), settings.Thanks, settings.Replies);
             if (IsDisposed) return;
             trades.Trades = result;
-            int incoming = result.Count(trade => trade.Direction == "incoming");
+            int incoming = trades.Trades.Count;
             tradeTab.Badge = incoming > 0 ? (incoming > 9 ? "9+" : incoming.ToString()) : null;
-            SetTradeStatus(result.Length == 0 ? "No recent trade whispers." : "Close game chat first. Each button sends one command.",
+            SetTradeStatus(incoming == 0 ? "No buyers waiting." : "Close game chat first. Each button sends one command.",
                 WindowTheme.Dim);
         }
         catch (Exception error)
