@@ -10,6 +10,7 @@ export interface PermissionStatus {
 interface VLPermissionsNative {
   getStatus(): Promise<PermissionStatus>;
   requestAccessibility(): Promise<PermissionStatus>;
+  resetAccessibility(): Promise<PermissionStatus>;
   openSystemSettings(pane: 'accessibility' | 'inputMonitoring' | 'privacy'): void;
 }
 
@@ -25,6 +26,14 @@ export function getPermissionStatus(): Promise<PermissionStatus> {
  */
 export function requestAccessibility(): Promise<PermissionStatus> {
   return native.requestAccessibility();
+}
+
+/**
+ * Removes ExileWorth's stale Accessibility entry (left by an older copy, it
+ * shows as on but does not apply) and asks macOS again.
+ */
+export function resetAccessibility(): Promise<PermissionStatus> {
+  return native.resetAccessibility();
 }
 
 export function openSystemSettings(

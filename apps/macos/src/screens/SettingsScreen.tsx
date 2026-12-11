@@ -32,7 +32,7 @@ import {
   cancelCapture,
   captureNextKeyCombo,
 } from '../native/VLHotkeys';
-import { requestAccessibility } from '../native/VLPermissions';
+import { AccessibilityHelp } from '../components/AccessibilityHelp';
 
 function formatCombo(combo: KeyCombo | null): string {
   if (combo === null) {
@@ -139,17 +139,11 @@ export function SettingsScreen() {
           </View>
           {status?.accessibility === 'granted' ? (
             <Text style={styles.granted}>Granted</Text>
-          ) : (
-            <Pressable
-              style={styles.smallButton}
-              onPress={() => {
-                requestAccessibility().catch(() => {});
-              }}
-            >
-              <Text style={styles.smallButtonText}>Open System Settings</Text>
-            </Pressable>
-          )}
+          ) : null}
         </View>
+        {status !== null && status.accessibility !== 'granted' ? (
+          <AccessibilityHelp />
+        ) : null}
         <View style={styles.row}>
           <View style={styles.labelBlock}>
             <Text style={styles.label}>Input Monitoring</Text>

@@ -44,6 +44,28 @@ enum PermissionService {
     }
   }
 
+  /// Removes ExileWorth's Accessibility entry and asks again. An entry left
+  /// by an older or differently signed copy stays switched on in System
+  /// Settings but no longer applies to this copy; removing it lets macOS add
+  /// this one. Only this app's own entry is touched.
+  static func resetAccessibility() {
+    guard accessibilityStatus() == .denied, let bundleID = Bundle.main.bundleIdentifier else { return }
+    let reset = Process()
+    reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+    reset.arguments = ["reset", "Accessibility", bundleID]
+    do {
+      try reset.run()
+      reset.waitUntilExit()
+      LogStore.shared.append(level: "info", scope: "permissions", message: "Reset the Accessibility entry (exit \(reset.terminationStatus))")
+    } catch {
+      LogStore.shared.append(level: "warn", scope: "permissions", message: "Could not reset the Accessibility entry: \(error.localizedDescription)")
+    }
+    let options =
+      [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+    AXIsProcessTrustedWithOptions(options)
+    promptShown = true
+  }
+
   static func openSystemSettings(pane: String) {
     let urlString: String
     switch pane {

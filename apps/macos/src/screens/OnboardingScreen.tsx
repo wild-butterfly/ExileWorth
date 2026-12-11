@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radii, spacing, typography } from '@vaaluation/ui';
 import { useSettings } from '../state/SettingsContext';
 import { usePermissions } from '../hooks/usePermissions';
-import { requestAccessibility } from '../native/VLPermissions';
+import { AccessibilityHelp } from '../components/AccessibilityHelp';
 
 export function OnboardingScreen({ onDone }: { onDone: () => void }) {
   const { update } = useSettings();
@@ -22,18 +22,9 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
           <View>
             <Text style={styles.stepBody}>
               Allow ExileWorth to send the item-copy keystroke when you use the
-              price-check shortcut. In System Settings → Privacy &amp; Security, turn on
-              ExileWorth under Accessibility (called Device Control and Data Access on
-              newer macOS versions).
+              price-check shortcut.
             </Text>
-            <Pressable
-              style={styles.secondaryButton}
-              onPress={() => {
-                requestAccessibility().catch(() => {});
-              }}
-            >
-              <Text style={styles.secondaryButtonText}>Set Up Accessibility…</Text>
-            </Pressable>
+            <AccessibilityHelp />
             <Pressable style={styles.secondaryButton} onPress={refresh}>
               <Text style={styles.secondaryButtonText}>Check Permission Again</Text>
             </Pressable>

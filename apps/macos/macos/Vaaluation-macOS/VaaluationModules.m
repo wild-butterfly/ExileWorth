@@ -51,6 +51,9 @@ RCT_EXTERN_METHOD(getStatus : (RCTPromiseResolveBlock)resolve
 RCT_EXTERN_METHOD(requestAccessibility : (RCTPromiseResolveBlock)resolve
                   rejecter : (RCTPromiseRejectBlock)reject)
 
+RCT_EXTERN_METHOD(resetAccessibility : (RCTPromiseResolveBlock)resolve
+                  rejecter : (RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(openSystemSettings : (NSString *)pane)
 
 @end
