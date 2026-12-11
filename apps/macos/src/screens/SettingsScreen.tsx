@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -33,6 +34,9 @@ import {
   captureNextKeyCombo,
 } from '../native/VLHotkeys';
 import { AccessibilityHelp } from '../components/AccessibilityHelp';
+
+/** Where to get ExileWorth by hand when the in-app update can't reach the server. */
+const WEBSITE_DOWNLOAD = 'https://wild-butterfly.github.io/ExileWorth/';
 
 function formatCombo(combo: KeyCombo | null): string {
   if (combo === null) {
@@ -433,6 +437,19 @@ export function SettingsScreen() {
             </Pressable>
           ) : null}
         </View>
+        {updates.status?.configured && updates.status.problem ? (
+          <Pressable
+            onPress={() => {
+              Linking.openURL(WEBSITE_DOWNLOAD).catch(() => {});
+            }}
+            accessibilityRole="link"
+            testID="update-website"
+          >
+            <Text style={styles.link}>
+              Download the latest version from the website ↗
+            </Text>
+          </Pressable>
+        ) : null}
         {/* Builds that cannot update (no signing key) show no controls that do nothing. */}
         {updates.status?.configured ? (
           <View style={styles.row}>
@@ -586,6 +603,12 @@ const styles = StyleSheet.create({
   hint: {
     color: colors.textSecondary,
     fontSize: typography.sizeCaption,
+    marginTop: spacing.xs,
+  },
+  link: {
+    color: colors.textPrimary,
+    fontSize: typography.sizeCaption,
+    textDecorationLine: 'underline',
     marginTop: spacing.xs,
   },
 });

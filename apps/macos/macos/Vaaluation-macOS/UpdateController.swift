@@ -26,6 +26,10 @@ final class UpdateController: NSObject {
   private var latest: SUAppcastItem?
   private var checking = false
   private var problem: String?
+  /// Set by "Update now": open Sparkle's window only once a fresh check has
+  /// confirmed the update is still there, so a dead feed never ends in
+  /// Sparkle's generic error alert.
+  private var installAfterCheck = false
 
   private var updater: SPUUpdater? { controller?.updater }
 
@@ -96,10 +100,29 @@ final class UpdateController: NSObject {
     updater.checkForUpdateInformation()
   }
 
-  /// "Update now": Sparkle shows what is new, downloads, verifies the
-  /// signature and installs with one more click.
+  /// "Update now": checks the feed again quietly, then Sparkle shows what is
+  /// new, downloads, verifies the signature and installs with one more click.
+  /// If the check fails, the offer is withdrawn and the app explains why.
   func installUpdate() {
-    guard UpdateController.isConfigured, let controller else { return }
+    guard UpdateController.isConfigured, let updater, !updater.sessionInProgress else { return }
+    installAfterCheck = true
+    checking = true
+    problem = nil
+    notify()
+    updater.checkForUpdateInformation()
+  }
+
+  /// Sparkle starts a new session only after the quiet check's session has
+  /// ended, so wait for that (briefly) before opening its window.
+  private func openInstaller(attempt: Int = 0) {
+    guard let controller, let updater else { return }
+    if updater.sessionInProgress && attempt < 20 {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+        self?.openInstaller(attempt: attempt + 1)
+      }
+      return
+    }
+    LogStore.shared.append(level: "info", scope: "updates", message: "Opening the installer")
     NSApp.activate(ignoringOtherApps: true)
     controller.checkForUpdates(nil)
   }
@@ -155,22 +178,31 @@ extension UpdateController: SPUUpdaterDelegate {
     LogStore.shared.append(
       level: "info", scope: "updates", message: "Update available: \(item.displayVersionString)")
     notify()
+    if installAfterCheck {
+      // The quiet check behind "Update now" confirmed the update.
+      installAfterCheck = false
+      DispatchQueue.main.async { [weak self] in self?.openInstaller() }
+    }
   }
 
   func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
     latest = nil
     checking = false
     problem = nil
+    installAfterCheck = false
     notify()
   }
 
   func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?) {
     checking = false
+    installAfterCheck = false
     if let error = error as NSError?,
        error.domain == SUSparkleErrorDomain,
        error.code != Int(SUError.noUpdateError.rawValue),
        error.code != Int(SUError.installationCanceledError.rawValue) {
-      // Offline or the website is unreachable: keep the last answer, note why.
+      // Offline, or the feed is missing: offer nothing that can't be
+      // downloaded, and say why instead.
+      latest = nil
       problem = "Could not reach the update server."
       LogStore.shared.append(
         level: "warn", scope: "updates", message: "Update check failed: \(error.localizedDescription)")
