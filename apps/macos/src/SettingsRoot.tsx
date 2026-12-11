@@ -109,6 +109,22 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
           })}
         </View>
 
+        {/* The sidebar is always in view, so an update is visible from every page. */}
+        {updates.status?.updateAvailable ? (
+          <Pressable
+            style={styles.updateCard}
+            onPress={updates.check}
+            accessibilityRole="button"
+            accessibilityLabel={`Update to ExileWorth ${updates.status.latestVersion}`}
+            testID="sidebar-update"
+          >
+            <Text style={styles.updateTitle}>↓ Update available</Text>
+            <Text style={styles.updateMeta}>
+              {`${updates.status.currentVersion} → ${updates.status.latestVersion} · click to install`}
+            </Text>
+          </Pressable>
+        ) : null}
+
         <Pressable
           style={[styles.statusCard, !armed && styles.statusCardOff]}
           onPress={() => {
@@ -285,6 +301,26 @@ function makeStyles(theme: Theme) {
       backgroundColor: alpha(theme.accent, 0.16),
       borderWidth: 1,
       borderColor: alpha(theme.accent, 0.32),
+    },
+    updateCard: {
+      marginHorizontal: spacing.xl,
+      marginBottom: -spacing.md,
+      padding: spacing.xl,
+      borderRadius: radii.card,
+      backgroundColor: theme.action,
+    },
+    updateTitle: {
+      fontFamily: fonts.sans,
+      fontSize: scale.caption,
+      fontWeight: '700',
+      color: theme.actionText,
+    },
+    updateMeta: {
+      fontFamily: fonts.mono,
+      fontSize: scale.label,
+      color: theme.actionText,
+      opacity: 0.85,
+      marginTop: 3,
     },
     statusCardOff: {
       backgroundColor: alpha(theme.accent, 0.07),

@@ -424,32 +424,35 @@ export function SettingsScreen() {
                         .join(' ')}
             </Text>
           </View>
-          <Pressable
-            style={styles.smallButton}
-            disabled={!updates.status?.configured}
-            onPress={updates.check}
-            accessibilityRole="button"
-          >
-            <Text style={styles.smallButtonText}>
-              {updates.status?.updateAvailable ? 'Update now' : 'Check now'}
-            </Text>
-          </Pressable>
+          {updates.status?.configured ? (
+            <Pressable
+              style={styles.smallButton}
+              onPress={updates.check}
+              accessibilityRole="button"
+            >
+              <Text style={styles.smallButtonText}>
+                {updates.status.updateAvailable ? 'Update now' : 'Check now'}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
-        <View style={styles.row}>
-          <View style={styles.labelBlock}>
-            <Text style={styles.label}>Check for updates automatically</Text>
-            <Text style={styles.hint}>
-              Looks for a new version when ExileWorth opens and every six hours, and shows
-              it here and in the menu bar without interrupting the game. Updates are
-              signed and notarized, install in place, and keep your settings.
-            </Text>
+        {/* Builds that cannot update (no signing key) show no controls that do nothing. */}
+        {updates.status?.configured ? (
+          <View style={styles.row}>
+            <View style={styles.labelBlock}>
+              <Text style={styles.label}>Check for updates automatically</Text>
+              <Text style={styles.hint}>
+                Looks for a new version when ExileWorth opens and every six hours, and
+                shows it here and in the menu bar without interrupting the game. Updates
+                are signed and notarized, install in place, and keep your settings.
+              </Text>
+            </View>
+            <Switch
+              value={updates.status.automatic}
+              onValueChange={updates.setAutomatic}
+            />
           </View>
-          <Switch
-            value={updates.status?.automatic ?? false}
-            disabled={!updates.status?.configured}
-            onValueChange={updates.setAutomatic}
-          />
-        </View>
+        ) : null}
       </Section>
 
       <Section title="Logging">
