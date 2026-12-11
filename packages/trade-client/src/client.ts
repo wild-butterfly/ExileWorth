@@ -1,4 +1,5 @@
 import type { League } from '@vaaluation/shared-types';
+import { permanentLeagues } from '@vaaluation/shared-types';
 import type { ParsedItem } from '@vaaluation/shared-types';
 import type { FetchResult, SearchResponse, TradeQuery } from './types';
 import { TradeError } from './types';
@@ -27,6 +28,10 @@ function sleep(ms: number): Promise<void> {
 
 /** Exchange rates are cached longer than searches; they move slowly. */
 const EXCHANGE_CACHE_MS = 5 * 60_000;
+
+/** Cache key and lifetime for the built-in permanent leagues. */
+const FALLBACK_KEY = 'leagues-fallback';
+const FALLBACK_TTL_MS = 60_000;
 
 /** Injected so tests and the mock development mode use the same seam. */
 export type FetchLike = (
@@ -205,13 +210,50 @@ export class TradeClient {
 
   async getLeagues(): Promise<League[]> {
     const key = 'leagues';
-    const hit = this.cached<League[]>(key, 15 * 60_000);
+    const hit =
+      this.cached<League[]>(key, 15 * 60_000) ??
+      this.cached<League[]>(FALLBACK_KEY, FALLBACK_TTL_MS);
     if (hit !== null) return hit;
 
-    const body = await this.request(this.urls.leagues, undefined, this.dataPolicy);
-    const leagues = parseLeagues(body, this.profile.realm);
-    this.store(key, leagues);
-    return leagues;
+    const leagues = await this.loadLeagues();
+    if (leagues !== null) {
+      this.cache.delete(FALLBACK_KEY);
+      this.store(key, leagues);
+      return leagues;
+    }
+    // The list is empty or unreadable, but the permanent leagues always
+    // exist. Kept only briefly, so a league GGG starts appears within a
+    // minute of the list naming it.
+    const fallback = permanentLeagues(this.profile.realm);
+    this.store(FALLBACK_KEY, fallback);
+    return fallback;
+  }
+
+  /**
+   * The trade site's league list, or null when it is empty or unreadable.
+   * The CDN has served a stale empty PoE 2 list for hours while the same
+   * request with `?realm=` was current, so that variant is asked next.
+   * Network and rate-limit failures are still thrown.
+   */
+  private async loadLeagues(): Promise<League[] | null> {
+    const realm = this.profile.realm;
+    try {
+      const body = await this.request(this.urls.leagues, undefined, this.dataPolicy);
+      return parseLeagues(body, realm);
+    } catch (cause) {
+      if (!(cause instanceof TradeError) || cause.code !== 'unexpected_response')
+        throw cause;
+    }
+    try {
+      const body = await this.request(
+        `${this.urls.leagues}?realm=${realm}`,
+        undefined,
+        this.dataPolicy,
+      );
+      return parseLeagues(body, realm);
+    } catch {
+      return null;
+    }
   }
 
   /** Loads and caches the stat catalog needed to map modifiers to stat ids. */

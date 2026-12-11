@@ -5,9 +5,28 @@ export interface League {
   readonly text: string;
   /** Trade realm: "pc" for Path of Exile 1, "poe2" for Path of Exile 2. */
   readonly realm: 'pc' | 'poe2';
+  /**
+   * True when the trade site's league list was empty or unreadable and this
+   * entry comes from ExileWorth's built-in list of permanent leagues instead.
+   * The list is asked for again soon, so a new league shows up once listed.
+   */
+  readonly fallback?: boolean;
 }
 
-const permanentLeagues = new Set([
+/**
+ * Leagues that always exist, per realm, for when the trade site's list is
+ * empty or unreadable (it once served a cached empty PoE 2 list for hours
+ * while searches on Standard worked).
+ */
+export function permanentLeagues(realm: 'pc' | 'poe2'): League[] {
+  const ids =
+    realm === 'poe2'
+      ? ['Standard', 'Hardcore']
+      : ['Standard', 'Hardcore', 'Ruthless', 'Hardcore Ruthless'];
+  return ids.map((id) => ({ id, text: id, realm, fallback: true }));
+}
+
+const permanentLeagueIds = new Set([
   'Standard',
   'Hardcore',
   'Ruthless',
@@ -26,7 +45,7 @@ export function resolveLeagueId(
 ): string | null {
   if (preferred !== null && leagues.some(({ id }) => id === preferred)) return preferred;
 
-  const challenges = leagues.filter(({ id }) => !permanentLeagues.has(id));
+  const challenges = leagues.filter(({ id }) => !permanentLeagueIds.has(id));
   const softcore = challenges.find(
     ({ id }) => !/^(?:HC|Hardcore|Ruthless|SSF)\b/i.test(id),
   );
