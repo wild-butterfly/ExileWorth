@@ -1,24 +1,28 @@
 namespace ExileWorth.Windows;
 
 /// <summary>
-/// An in-panel menu for which sellers a price check counts (Instant Buyout, In Person, or both),
-/// so choosing one never takes keyboard focus from the game.
+/// An in-panel menu of choices, such as which sellers a price check counts or
+/// which league it uses, so choosing one never takes keyboard focus from the game.
 /// </summary>
-internal sealed class StatusPicker : Control
+internal sealed class OptionPicker : Control
 {
     private int hover = -1;
     private string? selected;
     private int RowHeight => this.Px(28);
-    private static (string Label, string Id, string Short)[] Options => DesktopPreferences.ListingStatuses;
+    private readonly int width;
 
-    public StatusPicker()
+    /// <summary>The rows offered, in order. Set before the picker is shown.</summary>
+    public (string Label, string Id)[] Options { get; set; } = [];
+
+    public OptionPicker(string name, int width = 212)
     {
+        this.width = width;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
         Visible = false;
         TabStop = false;
         AccessibleRole = AccessibleRole.MenuPopup;
-        AccessibleName = "Sellers";
+        AccessibleName = name;
     }
 
     public event Action<string>? Chosen;
@@ -28,7 +32,7 @@ internal sealed class StatusPicker : Control
         if (Visible) { Visible = false; return; }
         selected = current;
         hover = -1;
-        Bounds = new Rectangle(at, new Size(this.Px(212), Options.Length * RowHeight + this.Px(8)));
+        Bounds = new Rectangle(at, new Size(this.Px(width), Options.Length * RowHeight + this.Px(8)));
         Visible = true;
         BringToFront();
     }
@@ -40,7 +44,7 @@ internal sealed class StatusPicker : Control
         int pad = this.Px(4);
         for (int index = 0; index < Options.Length; index++)
         {
-            var (label, id, _) = Options[index];
+            var (label, id) = Options[index];
             var row = new Rectangle(pad, pad + index * RowHeight, Width - pad * 2, RowHeight);
             bool active = selected == id;
             if (index == hover || active)
