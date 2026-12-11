@@ -73,6 +73,8 @@ internal static class Program
                 File.Delete(verifiedReplies);
                 var start = new ProcessStartInfo(args[0]);
                 if (exchangeCapture) start.Environment["EXILEWORTH_TEST_EXCHANGE"] = "1";
+                // The Trades run also offers a newer version, so the in-game update bar is checked.
+                if (tradesPopup) start.Environment["EXILEWORTH_TEST_UPDATE"] = "1";
                 start.Environment["EXILEWORTH_TEST_REPLIES"] = verifiedReplies;
                 string verifiedFilters = Path.Combine(logFolder, "filters-verified");
                 File.Delete(verifiedFilters);
@@ -90,6 +92,7 @@ internal static class Program
 
                 if (tradesPopup)
                 {
+                    await Until(() => FindButton(desktop, "Update now") is not null, "update offered on launch");
                     Foreground(game.Handle);
                     await Until(() => GetForegroundWindow() == game.Handle, "game focus");
                     // The whisper already in the log is old: it must not open anything.
@@ -113,12 +116,18 @@ internal static class Program
                     Assert(IsWindowVisible(overlay), "Escape closed the pinned Trades panel.");
                     Assert(GetForegroundWindow() == game.Handle, "The pinned Trades panel took focus from the game.");
                     if (args.Length > 1) CaptureOverlay(overlay, args[1]);
-                    // One whisper: a short strip of buttons, not a 430-pixel panel over the game.
+                    // Players see a waiting update in the game, not only in the main window.
+                    Assert(FindButton(overlay, "Update now") is not null, "The in-game panel does not offer the waiting update.");
+                    Assert(AutomationElement.FromHandle(overlay).FindFirst(TreeScope.Descendants,
+                        new PropertyCondition(AutomationElement.NameProperty, "ExileWorth 9.9.9 is ready, with fixes")) is not null,
+                        "The in-game update bar does not name the new version.");
+                    Console.WriteLine("PASS: The in-game panel shows the waiting update with Update now.");
+                    // One whisper: a short strip of buttons (plus the update bar), not a 430-pixel panel over the game.
                     int Px(int points) => (int)Math.Round(points * GetDpiForWindow(overlay) / 96.0);
-                    Assert(GetWindowRect(overlay, out var popup) && popup.Bottom - popup.Top < Px(200),
+                    Assert(GetWindowRect(overlay, out var popup) && popup.Bottom - popup.Top < Px(230),
                         $"The Trades popup is {popup.Bottom - popup.Top}px tall for one whisper; it should fit its rows.");
                     // Done on the last open request puts the popup away.
-                    var row = new WindowPoint { X = Px(8), Y = Px(38) + Px(30) + Px(4) };
+                    var row = new WindowPoint { X = Px(8), Y = Px(38) + Px(30) + Px(30) + Px(4) };
                     Assert(ClientToScreen(overlay, ref row), "Could not find the Trades list on screen.");
                     int doneChip = Math.Min(Px(72), (Px(430) - Px(12) - Px(8) - 2 * Px(10) - 5 * Px(4)) / 6);
                     Click(new Point(row.X + Px(10) + 5 * (doneChip + Px(4)) + doneChip / 2, row.Y + Px(50)));

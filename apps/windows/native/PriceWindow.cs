@@ -132,6 +132,7 @@ internal sealed class PriceWindow : Form
         tray.BalloonTipClicked += (_, _) => { if (pages.Updates.Available is not null) Reveal(); };
         pages.UpdateRequested += () => _ = InstallUpdateAsync();
         pages.Updates.Changed += OnUpdatesChanged;
+        overlay.UpdateRequested += () => { Reveal(); _ = InstallUpdateAsync(); };
 
         paste.Click += async (_, _) => await RunAsync(async () =>
         {
@@ -544,6 +545,7 @@ internal sealed class PriceWindow : Form
         updateMenuItem.Visible = updateMenuSeparator.Visible = release is not null;
         if (release is not null) updateMenuItem.Text = $"Update to {release.Version}";
         tray.Text = release is null ? "ExileWorth" : $"ExileWorth · {release.Version} available";
+        overlay.ShowUpdate(release?.Version, updates.Installing);
 
         updateBanner.Visible = release is not null && (updates.Installing || dismissedUpdate != release.Version);
         if (release is not null)

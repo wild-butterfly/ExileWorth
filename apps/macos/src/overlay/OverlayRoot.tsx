@@ -8,6 +8,7 @@ import {
   selectedLeagueId,
 } from '@vaaluation/shared-types';
 import { useLeagues } from '../hooks/useLeagues';
+import { useUpdates } from '../hooks/useUpdates';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   ThemeProvider,
@@ -95,9 +96,27 @@ function Shell() {
   // a padding changed, most recently leaving the footer buttons clipped in
   // half. Each tab reports its own full height, footer included.
   const [stripHeight, setStripHeight] = useState(36);
+  // Players live in this panel, not the main window, so a new version is
+  // announced here too: bug fixes reach them the same day.
+  const updates = useUpdates();
+  const [laterVersion, setLaterVersion] = useState<string | null>(null);
+  const showUpdate =
+    updates.status?.updateAvailable === true &&
+    updates.status.latestVersion !== laterVersion;
+  const [noticeHeight, setNoticeHeight] = useState(0);
+  const lastContentHeight = useRef(0);
+  const shownNoticeHeight = showUpdate ? noticeHeight : 0;
   const reportHeight = (contentHeight: number) => {
-    setOverlayContentHeight(contentHeight + stripHeight);
+    lastContentHeight.current = contentHeight;
+    setOverlayContentHeight(contentHeight + stripHeight + shownNoticeHeight);
   };
+  useEffect(() => {
+    if (lastContentHeight.current > 0) {
+      setOverlayContentHeight(
+        lastContentHeight.current + stripHeight + shownNoticeHeight,
+      );
+    }
+  }, [stripHeight, shownNoticeHeight]);
 
   return (
     <View style={styles.root}>
@@ -181,6 +200,34 @@ function Shell() {
           <Text style={styles.closeText}>✕</Text>
         </Pressable>
       </View>
+
+      {showUpdate && updates.status ? (
+        <View
+          style={styles.update}
+          onLayout={(event) => setNoticeHeight(event.nativeEvent.layout.height)}
+          accessibilityRole="alert"
+        >
+          <Text style={styles.updateText} numberOfLines={1}>
+            {`ExileWorth ${updates.status.latestVersion} is ready, with fixes`}
+          </Text>
+          <Pressable
+            style={styles.updateButton}
+            onPress={updates.install}
+            accessibilityRole="button"
+            testID="overlay-update-now"
+          >
+            <Text style={styles.updateButtonText}>Update now</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setLaterVersion(updates.status?.latestVersion ?? null)}
+            accessibilityRole="button"
+            accessibilityLabel="Remind me later"
+            testID="overlay-update-later"
+          >
+            <Text style={styles.updateLater}>Later</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <View style={styles.body}>
         {tab === 'price' ? (
@@ -327,5 +374,39 @@ function makeStyles(theme: Theme) {
       textAlign: 'right',
     },
     body: { flex: 1 },
+    update: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.xl,
+      paddingVertical: 5,
+      backgroundColor: alpha(theme.accent, 0.22),
+      borderBottomWidth: 1,
+      borderBottomColor: borders.hairline,
+    },
+    updateText: {
+      flex: 1,
+      fontFamily: fonts.sans,
+      fontSize: scale.caption,
+      fontWeight: '600',
+      color: '#ffdde1',
+    },
+    updateButton: {
+      borderRadius: radii.keycap,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 2,
+      backgroundColor: theme.accent,
+    },
+    updateButtonText: {
+      fontFamily: fonts.sans,
+      fontSize: scale.caption,
+      fontWeight: '700',
+      color: '#fff',
+    },
+    updateLater: {
+      fontFamily: fonts.sans,
+      fontSize: scale.caption,
+      color: palette.muted,
+    },
   });
 }
