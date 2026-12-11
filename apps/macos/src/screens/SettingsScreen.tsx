@@ -416,9 +416,12 @@ export function SettingsScreen() {
                     : [
                         updates.status.updateAvailable
                           ? `You have ${updates.status.currentVersion}.`
-                          : 'You have the latest version we know of.',
-                        describeLastCheck(updates.status.lastChecked),
-                        updates.status.problem,
+                          : updates.status.problem
+                            ? `${updates.status.problem} You may not have the latest version.`
+                            : 'You have the latest version.',
+                        updates.status.problem
+                          ? null
+                          : describeLastCheck(updates.status.lastChecked)?.concat('.'),
                       ]
                         .filter(Boolean)
                         .join(' ')}
