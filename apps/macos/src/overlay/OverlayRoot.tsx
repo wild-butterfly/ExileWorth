@@ -151,6 +151,7 @@ function Shell() {
             league={league}
             game={settings.game}
             listingStatus={effectiveListingStatus(settings)}
+            onListingStatusChange={(status) => update({ listingStatus: status })}
             leagueError={leagueError}
           />
         ) : (

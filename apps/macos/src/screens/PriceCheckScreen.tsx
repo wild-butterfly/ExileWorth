@@ -29,10 +29,13 @@ import { borders, colors, radii, spacing, surfaces, typography } from '@vaaluati
 import { useTheme } from '@vaaluation/ui';
 import { useSettings } from '../state/SettingsContext';
 import { GameSwitch } from '../components/GameSwitch';
+import { LeaguePicker } from '../components/LeaguePicker';
+import { SellersMenu } from '../components/SellersMenu';
 import {
   effectiveListingStatus,
   resolveLeagueId,
   selectedLeagueId,
+  leagueChange,
 } from '@vaaluation/shared-types';
 import { useLeagues } from '../hooks/useLeagues';
 import { getTradeClient } from '../services/trade';
@@ -209,6 +212,14 @@ export function PriceCheckScreen() {
     }
   }, [item, league, game, listingStatus, filters, cooldown.seconds, cooldown.start]);
 
+  // A new sellers choice re-prices what is on screen.
+  const searchedStatus = useRef(listingStatus);
+  useEffect(() => {
+    if (searchedStatus.current === listingStatus) return;
+    searchedStatus.current = listingStatus;
+    if (state.status === 'done') void runSearch();
+  }, [listingStatus, runSearch, state.status]);
+
   const editFilters = (next: SelectableFilter[]) => {
     setFilters(next);
     setDirty(true);
@@ -222,7 +233,15 @@ export function PriceCheckScreen() {
         </Text>
         <View style={styles.headerControls}>
           <GameSwitch game={game} onChange={(next) => update({ game: next })} />
-          <Text style={styles.league}>{league ?? 'No league'}</Text>
+          <LeaguePicker
+            leagues={leagues}
+            selected={league}
+            onChange={(id) => update(leagueChange(game, id))}
+          />
+          <SellersMenu
+            status={listingStatus}
+            onChange={(status) => update({ listingStatus: status })}
+          />
         </View>
       </View>
 
@@ -434,6 +453,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: spacing.xl },
   headerRow: {
+    zIndex: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -449,10 +469,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-  },
-  league: {
-    color: colors.textSecondary,
-    fontSize: typography.sizeBody,
   },
   card: {
     backgroundColor: surfaces.card,

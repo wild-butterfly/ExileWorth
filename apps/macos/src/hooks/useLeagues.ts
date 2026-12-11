@@ -43,5 +43,23 @@ export function useLeagues(game: Game): LeaguesState {
 
   useEffect(reload, [reload]);
 
+  // While only the built-in permanent leagues are known (the trade site's
+  // list was empty), ask again every minute so a new league shows up.
+  const fallback =
+    leagues.length > 0 && leagues.every((league) => league.fallback === true);
+  useEffect(() => {
+    if (!fallback) return;
+    const timer = setInterval(() => {
+      const request = ++latest.current;
+      getTradeClient(game)
+        .getLeagues()
+        .then((result) => {
+          if (request === latest.current) setLeagues(result);
+        })
+        .catch(() => {});
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [fallback, game]);
+
   return { leagues, loading, error, reload };
 }
