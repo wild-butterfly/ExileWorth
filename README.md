@@ -17,8 +17,8 @@ ExileWorth was formerly called Vaaluation.
 
 | Platform                            | Build                                                                                                                            | Default price check               | Setup                                                                        |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------- |
-| macOS 14+ · Apple silicon and Intel | [Download for Mac](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.16-macos/ExileWorth-0.1.16-macOS.zip)     | <kbd>Control</kbd> + <kbd>D</kbd> | [Mac setup](https://wild-butterfly.github.io/ExileWorth/guides/install/)     |
-| Windows 11 x64 · Preview            | [Download for Windows](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.29/ExileWorth-0.1.29-Windows-x64.zip) | <kbd>Alt</kbd> + <kbd>D</kbd>     | [Windows setup](https://wild-butterfly.github.io/ExileWorth/guides/windows/) |
+| macOS 14+ · Apple silicon and Intel | [Download for Mac](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.17-macos/ExileWorth-0.1.17-macOS.zip)     | <kbd>Control</kbd> + <kbd>D</kbd> | [Mac setup](https://wild-butterfly.github.io/ExileWorth/guides/install/)     |
+| Windows 11 x64 · Preview            | [Download for Windows](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.30/ExileWorth-0.1.30-Windows-x64.zip) | <kbd>Alt</kbd> + <kbd>D</kbd>     | [Windows setup](https://wild-butterfly.github.io/ExileWorth/guides/windows/) |
 
 ## See it in game
 
@@ -57,7 +57,7 @@ ExileWorth supports the English PC client for Path of Exile 1, and on Windows al
 
 ### Where do ExileWorth's item prices come from?
 
-Price Check compares current asking prices on the official Path of Exile trade service. Use modifier filters to compare similar items. Listings show what sellers are asking, and final sale prices can differ.
+Price Check compares current asking prices on the official Path of Exile trade service. Use modifier filters to compare similar items. Listings show what sellers are asking, and final sale prices can differ. The sellers menu on the in-game window and the Price Check page chooses **Instant Buyout**, **In Person**, or both, on Mac and Windows, for every game the app checks. In Person listings can be bait from sellers who never answer, so Instant Buyout is usually the more reliable price.
 
 ### How do I update ExileWorth?
 
@@ -66,7 +66,7 @@ ExileWorth tells you when a new version is out and updates itself, so you keep g
 - **Windows (from 0.1.29):** ExileWorth checks GitHub for the newest Windows release when it starts and every few hours. A new version shows a notification and a banner. Click **Update now**: ExileWorth downloads the ZIP, checks it against the SHA-256 checksum GitHub publishes for it, replaces its own files in the folder you extracted it to, and restarts with your settings. If any file cannot be replaced, it puts the old files back and keeps running the version you had. **Settings → Updates** shows your version, has **Check now**, and can turn automatic checks off.
 - **Mac (from 0.1.16):** ExileWorth uses [Sparkle](https://sparkle-project.org), the standard updater for Mac apps. When a new version is found you see a banner, the menu-bar icon changes, and **Update now** shows what is new and installs it in place, then reopens ExileWorth. Every update is notarized by Apple and signed with ExileWorth's update key; Sparkle refuses anything else. Scheduled checks never pop up over the game. Use **Settings → Updates** or **Check for Updates…** in the menu-bar menu.
 
-Windows and Mac have separate version numbers (`v0.1.29` is Windows, `v0.1.16-macos` is Mac), and each app only offers its own platform's releases. Versions before Windows 0.1.29 and Mac 0.1.16 cannot update themselves: download the latest version once from the table above, and later updates arrive in the app.
+Windows and Mac have separate version numbers (`v0.1.30` is Windows, `v0.1.17-macos` is Mac), and each app only offers its own platform's releases. Versions before Windows 0.1.29 and Mac 0.1.16 cannot update themselves: download the latest version once from the table above, and later updates arrive in the app.
 
 ## Privacy
 
