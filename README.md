@@ -1,4 +1,4 @@
-# ExileWorth
+# ExileWorth: free PoE price checker for Mac and Windows
 
 [![Latest release](https://img.shields.io/github/v/release/wild-butterfly/ExileWorth?label=release&color=c91d35&cacheSeconds=3600)](https://github.com/wild-butterfly/ExileWorth/releases)
 [![Downloads](https://img.shields.io/github/downloads/wild-butterfly/ExileWorth/total?color=d5ad6d&cacheSeconds=3600)](https://github.com/wild-butterfly/ExileWorth/releases)
@@ -7,11 +7,31 @@
 [![License: MIT](https://img.shields.io/github/license/wild-butterfly/ExileWorth?color=151013)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/wild-butterfly/ExileWorth?style=social)](https://github.com/wild-butterfly/ExileWorth/stargazers)
 
-**ExileWorth is a free, open-source Path of Exile price checker and trade overlay for macOS and Windows, supporting Path of Exile 1 and Path of Exile 2.** Hover over an item to compare live asking prices from the official trade service. Filter listings by item modifiers, check currency exchange rates, and respond to trade whispers from the game overlay.
+**ExileWorth is a free, open-source Path of Exile price checker and trade overlay for Mac and Windows, for Path of Exile 1 and Path of Exile 2.** Hover an item in game, press one shortcut, and see what it is worth from live listings on the official trade site.
 
-ExileWorth was formerly called Vaaluation.
+<p align="center">
+  <a href="https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.22-macos/ExileWorth-0.1.22-macOS.zip"><b>⬇ Download for Mac</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.34/ExileWorth-0.1.34-Windows-x64.zip"><b>⬇ Download for Windows</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://wild-butterfly.github.io/ExileWorth/">Website</a>
+  &nbsp;·&nbsp;
+  <a href="https://wild-butterfly.github.io/ExileWorth/guides/">Guides</a>
+</p>
 
-[ExileWorth — PoE price checker for Mac and Windows](https://wild-butterfly.github.io/ExileWorth/) · [Guides](https://wild-butterfly.github.io/ExileWorth/guides/) · [Release notes](https://github.com/wild-butterfly/ExileWorth/releases) · [Report an issue](https://github.com/wild-butterfly/ExileWorth/issues/new/choose)
+<p align="center">
+  <img src="docs/screenshots/price-check-detail.png" alt="ExileWorth price check overlay in Path of Exile, showing the typical price, modifier filters and the cheapest live listings" width="415">
+</p>
+
+## Why ExileWorth?
+
+- **PoE 1 and PoE 2 in one app.** Switch games with one click; each game remembers its own league, and new leagues appear as soon as GGG opens them.
+- **A native Mac app.** Runs on Apple silicon and Intel Macs, signed and notarized by Apple. No Wine, no Parallels.
+- **Honest prices.** Choose which sellers count: **Instant Buyout**, **In Person**, or both. In Person listings can be bait from sellers who never answer, so PoE 2 counts Instant Buyout by default.
+- **Fine-tune the search.** Tick modifiers, set minimum values, and filter by the currency listings are priced in.
+- **Trade whispers in game.** Invite, trade, thank or reply to buyers with one click, without typing chat commands.
+- **Updates itself.** A new version shows up in the app and in game, and installs with one click.
+- **Free and private.** No account, no ads, no paid features. MIT licensed.
 
 ## Download
 
@@ -20,28 +40,34 @@ ExileWorth was formerly called Vaaluation.
 | macOS 14+ · Apple silicon and Intel | [Download for Mac](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.22-macos/ExileWorth-0.1.22-macOS.zip)     | <kbd>Control</kbd> + <kbd>D</kbd> | [Mac setup](https://wild-butterfly.github.io/ExileWorth/guides/install/)     |
 | Windows 11 x64 · Preview            | [Download for Windows](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.34/ExileWorth-0.1.34-Windows-x64.zip) | <kbd>Alt</kbd> + <kbd>D</kbd>     | [Windows setup](https://wild-butterfly.github.io/ExileWorth/guides/windows/) |
 
-## See it in game
+Already installed? ExileWorth updates itself: see [How do I update ExileWorth?](#how-do-i-update-exileworth)
 
-### macOS Price Check
+## Price check in three steps
 
-<img src="docs/screenshots/price-check-detail.png" alt="ExileWorth's macOS Price Check overlay, showing a price estimate, modifier filters, and comparable listings" width="415">
+1. Open Path of Exile in **Windowed** or **Windowed Fullscreen** mode.
+2. Hover an item and press <kbd>Control</kbd> + <kbd>D</kbd> on Mac or <kbd>Alt</kbd> + <kbd>D</kbd> on Windows.
+3. Read the typical price and the cheapest listings, then tick modifiers to find closer matches.
 
-### macOS Trades
+Guides: [PoE price checking](https://wild-butterfly.github.io/ExileWorth/guides/price-check/) · [PoE 2 price checker](https://wild-butterfly.github.io/ExileWorth/guides/poe2-price-checker/) · [Price checkers for Mac compared](https://wild-butterfly.github.io/ExileWorth/guides/mac-price-checker/) · [Troubleshooting](https://wild-butterfly.github.io/ExileWorth/guides/troubleshooting/)
 
-![ExileWorth's macOS Trades overlay over Path of Exile, showing a sample Goldrim trade whisper and its available actions](docs/screenshots/trades.png)
+## Trades overlay
+
+![ExileWorth's Trades overlay over Path of Exile, showing a sample Goldrim trade whisper and its available actions](docs/screenshots/trades.png)
 
 _The Trades screenshot shows a simulated whisper._
 
 ## Features
 
-| Feature                   | What you can do                                                                                                                                                                                      |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Price Check**           | Compare asking prices from the official trade service and refine the search by modifier.                                                                                                             |
-| **Trades**                | A buyer's whisper opens the Trades panel in game, and it stays open (through clicks and boss fights) until you close it. Invite, trade, thank or reply with a click. Edit quick replies in Settings. |
-| **Currency**              | Browse every Currency Exchange item with prices from GGG's completed trades, any currency as the unit, 24-hour volume, categories, search and sparklines.                                            |
-| **Mac price filters**     | Edit minimums beside modifiers, choose Exact or a percentage preset, and optionally combine elemental resistances. Manual searches retain the chosen minimums.                                       |
-| **Currency history**      | Open an item chart to inspect 24-hour, 7-day or 30-day completed-trade history. Longer views sample hourly digests daily; unavailable hours remain gaps.                                             |
-| **Windows price filters** | Show only listings priced in Alchemy, Chaos, Exalted, or Divine Orbs.                                                                                                                                |
+| Feature              | What you can do                                                                                                                                                                                      |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Price Check**      | Compare asking prices from the official trade site for PoE 1 and PoE 2, and refine the search by modifier.                                                                                           |
+| **Sellers filter**   | Count **Instant Buyout**, **In Person**, or both, from the in-game overlay or the Price Check page. Each game keeps its own choice.                                                                  |
+| **Leagues**          | Pick the league from a dropdown beside the PoE 1 / PoE 2 switch. New leagues load from the trade site without an app update.                                                                         |
+| **Price filters**    | Edit minimums beside modifiers, choose Exact or a percentage preset, combine elemental resistances, and show only listings priced in a chosen currency.                                              |
+| **Trades**           | A buyer's whisper opens the Trades panel in game, and it stays open (through clicks and boss fights) until you close it. Invite, trade, thank or reply with a click. Edit quick replies in Settings. |
+| **Currency**         | Browse every Currency Exchange item with prices from GGG's completed trades, any currency as the unit, 24-hour volume, categories, search and sparklines.                                            |
+| **Currency history** | Open an item chart to inspect 24-hour, 7-day or 30-day completed-trade history.                                                                                                                      |
+| **Updates**          | ExileWorth checks for a new version every hour and installs it with one click, from the app or the in-game panel.                                                                                    |
 
 ## First launch
 
@@ -61,12 +87,16 @@ Price Check compares current asking prices on the official Path of Exile trade s
 
 ### How do I update ExileWorth?
 
-ExileWorth checks for a new version every hour, tells you in the app and in the in-game panel (from Windows 0.1.34 and Mac 0.1.22), and updates itself with one click, so you keep getting fixes without downloading it again:
+You don't need to download it again. ExileWorth checks for a new version when it opens and every hour, then shows it in the app and in the in-game panel. Click **Update now** and it installs in place, keeps your settings and restarts.
 
-- **Windows (from 0.1.29):** ExileWorth checks GitHub for the newest Windows release when it starts and every hour. A new version shows a notification and a banner. Click **Update now**: ExileWorth downloads the ZIP, checks it against the SHA-256 checksum GitHub publishes for it, replaces its own files in the folder you extracted it to, and restarts with your settings. If any file cannot be replaced, it puts the old files back and keeps running the version you had. **Settings → Updates** shows your version, has **Check now**, and can turn automatic checks off.
-- **Mac (from 0.1.16):** ExileWorth uses [Sparkle](https://sparkle-project.org), the standard updater for Mac apps. It checks when it opens and every hour. When a new version is found you see a banner, the menu-bar icon changes, and **Update now** shows what is new and installs it in place, then reopens ExileWorth. Every update is notarized by Apple and signed with ExileWorth's update key; Sparkle refuses anything else. Scheduled checks never pop up over the game. Use **Settings → Updates** or **Check for Updates…** in the menu-bar menu.
+- **Windows (from 0.1.29):** the update is checked against the SHA-256 checksum GitHub publishes. If any file cannot be replaced, ExileWorth puts the old files back and keeps running.
+- **Mac (from 0.1.16):** updates use [Sparkle](https://sparkle-project.org), the standard Mac updater. Every update is notarized by Apple and signed with ExileWorth's update key, and scheduled checks never pop up over the game.
 
-Windows and Mac have separate version numbers (`v0.1.34` is Windows, `v0.1.22-macos` is Mac), and each app only offers its own platform's releases. Versions before Windows 0.1.29 and Mac 0.1.16 cannot update themselves: download the latest version once from the table above, and later updates arrive in the app.
+**Settings → Updates** shows your version, has **Check now**, and can turn automatic checks off. Windows and Mac have separate version numbers (`v0.1.34` is Windows, `v0.1.22-macos` is Mac). Versions before Windows 0.1.29 and Mac 0.1.16 cannot update themselves: download the latest once from the table above.
+
+### Is there a PoE price checker for Mac?
+
+Yes. ExileWorth runs natively on macOS 14 or later, on Apple silicon and Intel Macs, for Path of Exile 1 and Path of Exile 2. See [PoE price checkers for Mac compared](https://wild-butterfly.github.io/ExileWorth/guides/mac-price-checker/).
 
 ## Privacy
 
@@ -94,4 +124,4 @@ npm run typecheck && npm run lint && npm test
 
 [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
 
-ExileWorth is a community project and is not affiliated with or endorsed by Grinding Gear Games. Path of Exile artwork belongs to Grinding Gear Games. IBM Plex is licensed under the SIL Open Font License.
+ExileWorth was formerly called Vaaluation. It is a community project and is not affiliated with or endorsed by Grinding Gear Games. Path of Exile artwork belongs to Grinding Gear Games. IBM Plex is licensed under the SIL Open Font License.
