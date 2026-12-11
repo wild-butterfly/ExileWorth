@@ -1,6 +1,6 @@
 # ExileWorth
 
-**ExileWorth is a free, open-source Path of Exile 1 (PoE 1) price checker and trade overlay for macOS and Windows.** Hover over an item to compare live asking prices from the official trade service. Filter listings by item modifiers, check currency exchange rates, and respond to trade whispers from the game overlay.
+**ExileWorth is a free, open-source Path of Exile price checker and trade overlay for macOS and Windows, supporting Path of Exile 1 and, on Windows, Path of Exile 2.** Hover over an item to compare live asking prices from the official trade service. Filter listings by item modifiers, check currency exchange rates, and respond to trade whispers from the game overlay.
 
 ExileWorth was formerly called Vaaluation.
 
@@ -54,7 +54,7 @@ _Windows 0.1.17 running with sample Divine Orb listings in a [Windows CI run](ht
 
 ### Which Path of Exile client does ExileWorth support?
 
-ExileWorth supports the English PC client for Path of Exile 1. Path of Exile 2 is unsupported. Use Windowed or Windowed Fullscreen mode for the in-game overlay.
+ExileWorth supports the English PC client for Path of Exile 1, and on Windows also Path of Exile 2 (from 0.1.28). Select **PoE 1** or **PoE 2** at the top of the overlay or Price Check page, or under Settings → Game. PoE 2 checks count Instant Buyout listings by default; change it with the sellers menu beside the currency filter. Use Windowed or Windowed Fullscreen mode for the in-game overlay.
 
 ### Where do ExileWorth's item prices come from?
 

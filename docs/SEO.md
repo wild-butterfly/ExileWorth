@@ -35,7 +35,7 @@ separately, its robots.txt can also advertise this project's sitemap.
 
 Keep requirements, shortcuts and troubleshooting aligned with the README and app
 behavior. The guides target the English Path of Exile 1 client on macOS; do not
-imply PoE 2 support without testing it. Listed asking prices are comparisons,
+imply PoE 2 support on Mac (it is Windows only, tested 2026-12-11). Listed asking prices are comparisons,
 not evidence of completed sales.
 
 Google does not use the meta keywords tag, so it is omitted. Social preview tags
