@@ -21,7 +21,18 @@ final class OverlayWindowController: NSWindowController, NSWindowDelegate {
 
   private var clickOutsideMonitor: Any?
   private var escapeMonitor: Any?
+  private var appSwitchObserver: NSObjectProtocol?
   private(set) var isPinned = false
+  /// True while a pinned panel is put away because another app is in front.
+  /// It comes back, unchanged, when the game (or ExileWorth) is in front again.
+  private var awayFromGame = false
+
+  /// Whether the overlay belongs on screen with this app in front: the game,
+  /// or ExileWorth itself (dragging the panel, typing a reply).
+  private static func belongs(with app: NSRunningApplication?) -> Bool {
+    guard let app else { return true }
+    return GameLocator.isGame(app) || app.processIdentifier == ProcessInfo.processInfo.processIdentifier
+  }
 
   init(reactHost: ReactHost) {
     let panel = OverlayPanel(
@@ -80,6 +91,32 @@ final class OverlayWindowController: NSWindowController, NSWindowDelegate {
     super.init(window: panel)
     panel.delegate = self
     VLOverlayModule.controller = self
+
+    // The overlay is part of the game: switching to another app puts it
+    // away, and switching back brings a pinned panel (such as Trades) back
+    // where it was.
+    appSwitchObserver = NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+    ) { [weak self] note in
+      let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+      self?.followFrontApp(app)
+    }
+  }
+
+  private func followFrontApp(_ app: NSRunningApplication?) {
+    guard let panel = window else { return }
+    if Self.belongs(with: app) {
+      guard awayFromGame else { return }
+      awayFromGame = false
+      panel.orderFrontRegardless()
+    } else if panel.isVisible {
+      if isPinned {
+        awayFromGame = true
+        panel.orderOut(nil)
+      } else {
+        hide()
+      }
+    }
   }
 
   @available(*, unavailable)
@@ -92,22 +129,30 @@ final class OverlayWindowController: NSWindowController, NSWindowDelegate {
     guard let panel = window as? OverlayPanel else { return }
     isPinned = pinned
     position(for: anchor)
-    panel.orderFrontRegardless()
-    panel.makeKey()
-
     installMonitors()
     VLEventsModule.emitOverlayState(visible: true, pinned: pinned)
+    // A trade request that arrives while another app is in front waits for
+    // the game instead of appearing over that app.
+    if pinned && !Self.belongs(with: NSWorkspace.shared.frontmostApplication) {
+      awayFromGame = true
+      return
+    }
+    awayFromGame = false
+    panel.orderFrontRegardless()
+    panel.makeKey()
   }
 
   func hide() {
-    guard let panel = window, panel.isVisible else { return }
+    let wasAway = awayFromGame
+    awayFromGame = false
+    guard let panel = window, panel.isVisible || wasAway else { return }
     panel.orderOut(nil)
     removeMonitors()
     VLEventsModule.emitOverlayState(visible: false, pinned: isPinned)
   }
 
   func toggle(pinned: Bool) {
-    if window?.isVisible == true {
+    if window?.isVisible == true || awayFromGame {
       hide()
     } else {
       show(pinned: pinned, anchor: anchor)
@@ -116,10 +161,10 @@ final class OverlayWindowController: NSWindowController, NSWindowDelegate {
 
   func setPinned(_ pinned: Bool) {
     isPinned = pinned
-    VLEventsModule.emitOverlayState(visible: window?.isVisible == true, pinned: pinned)
+    VLEventsModule.emitOverlayState(visible: isVisible, pinned: pinned)
   }
 
-  var isVisible: Bool { window?.isVisible == true }
+  var isVisible: Bool { window?.isVisible == true || awayFromGame }
 
   private func positionNearCursor(_ panel: NSWindow) {
     let mouse = NSEvent.mouseLocation
@@ -243,5 +288,8 @@ final class OverlayWindowController: NSWindowController, NSWindowDelegate {
 
   deinit {
     removeMonitors()
+    if let appSwitchObserver {
+      NSWorkspace.shared.notificationCenter.removeObserver(appSwitchObserver)
+    }
   }
 }
