@@ -7,7 +7,7 @@
     <title>Free PoE Price Checker for Windows: Download &amp; Setup | ExileWorth</title>
     <meta
       name="description"
-      content="Free Path of Exile 1 price checker for Windows 11. Hover an item, press Alt + D and see live trade prices in an in-game overlay. Portable ZIP, no installer."
+      content="Free Path of Exile 1 and Path of Exile 2 price checker for Windows 11. Hover an item, press Alt + D and see live trade prices in an in-game overlay. Portable ZIP, no installer."
     />
     <meta name="author" content="wild-butterfly" />
     <meta
@@ -31,7 +31,7 @@
     />
     <meta
       property="og:description"
-      content="Free Path of Exile 1 price checker for Windows 11. Hover an item, press Alt + D and see live trade prices in an in-game overlay. Portable ZIP, no installer."
+      content="Free Path of Exile 1 and Path of Exile 2 price checker for Windows 11. Hover an item, press Alt + D and see live trade prices in an in-game overlay. Portable ZIP, no installer."
     />
     <meta
       property="og:url"
@@ -54,7 +54,7 @@
     />
     <meta
       name="twitter:description"
-      content="Free Path of Exile 1 price checker for Windows 11. Hover an item, press Alt + D and see live trade prices in an in-game overlay. Portable ZIP, no installer."
+      content="Free Path of Exile 1 and Path of Exile 2 price checker for Windows 11. Hover an item, press Alt + D and see live trade prices in an in-game overlay. Portable ZIP, no installer."
     />
     <meta
       name="twitter:image"
@@ -124,13 +124,15 @@
           <p class="eyebrow">ExileWorth guide</p>
           <h1>Install ExileWorth on Windows</h1>
           <p class="lede">
-            Set up the portable Path of Exile 1 price checker on Windows 11 x64.
+            Set up the portable Path of Exile 1 and Path of Exile 2 price checker on
+            Windows 11 x64.
           </p>
         </header>
         <nav class="guide-toc" aria-label="On this page">
           <strong>On this page</strong>
           <ul>
             <li><a href="#download">Download the Windows preview</a></li>
+            <li><a href="#game">Choose PoE 1 or PoE 2</a></li>
             <li><a href="#price-check">Check an item price</a></li>
             <li><a href="#troubleshooting">Windows troubleshooting</a></li>
           </ul>
@@ -140,19 +142,41 @@
           <p>
             Download the
             <a
-              href="https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.27/ExileWorth-0.1.27-Windows-x64.zip"
+              href="https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.28/ExileWorth-0.1.28-Windows-x64.zip"
               >ExileWorth Windows ZIP</a
             >. Extract the entire archive and run <code>ExileWorth.exe</code> from the
             extracted folder. The preview includes its runtime. It is unsigned, so
             Microsoft Defender SmartScreen may show a warning.
           </p>
         </section>
+        <section id="game">
+          <h2>Choose Path of Exile 1 or Path of Exile 2</h2>
+          <p>
+            Select <strong>PoE 1</strong> or <strong>PoE 2</strong> at the top of the
+            in-game overlay or the Price Check page. The same choice is under
+            <strong>Settings → Game</strong>. ExileWorth remembers it, and switching
+            prices the current item again on the other game's trade site.
+          </p>
+          <p>
+            Each game keeps its own league. Leagues load from the official trade site, so
+            a new league appears as soon as it opens, with no update needed. Path of Exile
+            2 prices are shown in Exalted Orbs. The Currency page shows Path of Exile 1
+            market history.
+          </p>
+          <p>
+            The <strong>Instant ▾</strong> menu beside the currency filter chooses which
+            sellers count: <strong>Instant Buyout</strong>, <strong>In Person</strong>, or
+            both. In Person listings can be priced far below the market by sellers who
+            never answer, so Path of Exile 2 checks count Instant Buyout listings by
+            default. Path of Exile 1 checks count both.
+          </p>
+        </section>
         <section id="price-check">
           <h2>Check an item price</h2>
           <ol>
             <li>
-              Open the English Path of Exile 1 client in Windowed or Windowed Fullscreen
-              mode.
+              Open the English Path of Exile 1 or Path of Exile 2 client in Windowed or
+              Windowed Fullscreen mode, and select the matching game in ExileWorth.
             </li>
             <li>
               Hover an item and press <kbd>Alt</kbd> + <kbd>D</kbd>. Select
@@ -213,11 +237,12 @@
           </p>
           <h3>The shortcut does not show a price</h3>
           <p>
-            Bring the English PoE 1 client to the foreground, use Windowed or Windowed
-            Fullscreen mode, and hover an inventory item. Check the binding in Settings;
-            the Windows default is <kbd>Alt</kbd> + <kbd>D</kbd>, rather than the Mac
-            shortcut. Run both programs at the same privilege level. Use Check clipboard
-            to distinguish a shortcut problem from a search problem.
+            Bring the English PoE 1 or PoE 2 client to the foreground, check that the
+            matching game is selected, use Windowed or Windowed Fullscreen mode, and hover
+            an inventory item. Check the binding in Settings; the Windows default is
+            <kbd>Alt</kbd> + <kbd>D</kbd>, rather than the Mac shortcut. Run both programs
+            at the same privilege level. Use Check clipboard to distinguish a shortcut
+            problem from a search problem.
           </p>
           <h3>The window disappeared after closing it</h3>
           <p>
@@ -226,8 +251,8 @@
           </p>
           <h3>The search is empty or prices look unexpected</h3>
           <p>
-            Confirm the league, currency filter and modifier ranges. Empty results do not
-            prove that an item has no value. Read
+            Confirm the game, league, sellers filter, currency filter and modifier ranges.
+            Empty results do not prove that an item has no value. Read
             <a href="../price-check/#example">the worked price-check example</a>
             for a comparison method; its market advice applies to both platforms.
           </p>

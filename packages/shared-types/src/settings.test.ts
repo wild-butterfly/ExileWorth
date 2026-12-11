@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SETTINGS,
+  effectiveListingStatus,
   KEY_CODE_D,
   KEY_CODE_SPACE,
   leagueChange,
@@ -79,5 +80,26 @@ describe('game setting', () => {
     expect(normalizeGame(undefined)).toBe('poe1');
     expect(normalizeGame('poe3')).toBe('poe1');
     expect(normalizeGame('poe2')).toBe('poe2');
+  });
+});
+
+describe('listing status setting', () => {
+  it('defaults to Instant Buyout on PoE 2 and both kinds on PoE 1', () => {
+    expect(DEFAULT_SETTINGS.listingStatus).toBeNull();
+    expect(effectiveListingStatus({ game: 'poe2', listingStatus: null })).toBe(
+      'securable',
+    );
+    expect(effectiveListingStatus({ game: 'poe1', listingStatus: null })).toBe(
+      'available',
+    );
+  });
+
+  it('uses the chosen sellers for either game', () => {
+    expect(effectiveListingStatus({ game: 'poe2', listingStatus: 'online' })).toBe(
+      'online',
+    );
+    expect(effectiveListingStatus({ game: 'poe1', listingStatus: 'securable' })).toBe(
+      'securable',
+    );
   });
 });

@@ -5,6 +5,7 @@ import { PriceCheckEngine } from '../src/engine';
 describe('Windows price check on Path of Exile 2', () => {
   it('uses trade2 leagues, search and fetch, and prices in exalted', async () => {
     const calls: string[] = [];
+    const statuses: string[] = [];
     const fetch: FetchLike = async (url, init) => {
       const { pathname, search } = new URL(url);
       calls.push(pathname + search);
@@ -38,6 +39,7 @@ describe('Windows price check on Path of Exile 2', () => {
         body = { result: [{ entries: [{ type: 'Sapphire Ring' }] }] };
       } else if (pathname === '/api/trade2/search/poe2/Vaal%20Ascent') {
         const query = JSON.parse(init?.body ?? '{}');
+        statuses.push(query.query.status.option);
         expect(query.query.type).toBe('Sapphire Ring');
         expect(query.query.stats[0].filters).toEqual([
           { id: 'explicit.stat_3299347043', value: { min: 70 } },
@@ -92,5 +94,16 @@ describe('Windows price check on Path of Exile 2', () => {
     });
     expect(calls).toContain('/api/trade2/fetch/x,y?query=q2&realm=poe2');
     expect(calls.every((call) => call.startsWith('/api/trade2/'))).toBe(true);
+    // PoE 2 counts Instant Buyout listings by default, so whisper-only bait
+    // prices cannot drag the result down; the seller filter can be changed.
+    expect(result.status).toBe('securable');
+    const inPerson = await engine.check(null, null, null, undefined, undefined, 'online');
+    expect(inPerson.status).toBe('online');
+    const both = await engine.check(null, null, null, undefined, undefined, 'available');
+    expect(both.status).toBe('available');
+    const invalid = await engine.check(null, null, null, undefined, undefined, 'bogus');
+    expect(invalid.status).toBe('securable');
+    // The repeated Instant Buyout search is served from the client's cache.
+    expect(statuses).toEqual(['securable', 'online', 'available']);
   });
 });

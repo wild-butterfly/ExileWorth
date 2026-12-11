@@ -9,8 +9,11 @@ import {
   View,
 } from 'react-native';
 import {
+  effectiveListingStatus,
   GAMES,
   gameLabel,
+  LISTING_STATUSES,
+  listingStatusLabel,
   leagueChange,
   resolveLeagueId,
   selectedLeagueId,
@@ -296,6 +299,27 @@ export function SettingsScreen() {
         <Text style={styles.hint}>
           Price checks use this game&apos;s trade site and leagues. Each game remembers
           its own league.
+        </Text>
+      </Section>
+
+      <Section title="Sellers">
+        <View style={styles.leagueList}>
+          {LISTING_STATUSES.map((status) => (
+            <Pressable
+              key={status}
+              style={[
+                styles.smallButton,
+                effectiveListingStatus(settings) === status && styles.smallButtonActive,
+              ]}
+              onPress={() => update({ listingStatus: status })}
+            >
+              <Text style={styles.smallButtonText}>{listingStatusLabel(status)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.hint}>
+          Which listings price checks count. In Person prices can be bait from sellers who
+          never answer; Instant Buyout listings can be bought at the price shown.
         </Text>
       </Section>
 

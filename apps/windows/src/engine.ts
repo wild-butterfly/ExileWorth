@@ -1,5 +1,9 @@
 import { parseItemText } from '@vaaluation/item-parser';
-import { resolveLeagueId } from '@vaaluation/shared-types';
+import {
+  defaultListingStatus,
+  isListingStatus,
+  resolveLeagueId,
+} from '@vaaluation/shared-types';
 import {
   buildQuery,
   distribution,
@@ -30,7 +34,11 @@ export class PriceCheckEngine {
     enabled: readonly string[] | null,
     currency?: string,
     minimums?: Readonly<Record<string, number>>,
+    status?: unknown,
   ) {
+    const listingStatus = isListingStatus(status)
+      ? status
+      : defaultListingStatus(this.client.game);
     if (text !== null) {
       this.item = parseItemText(text);
       this.filters = [];
@@ -96,7 +104,11 @@ export class PriceCheckEngine {
           : filter,
       );
     const searchListings = () => {
-      const query = buildQuery(item, filters, { baseTypes, game });
+      const query = buildQuery(item, filters, {
+        baseTypes,
+        game,
+        status: listingStatus,
+      });
       if (currency !== undefined && LISTING_CURRENCIES.has(currency)) {
         return this.client.search(selected, {
           ...query,
@@ -136,6 +148,7 @@ export class PriceCheckEngine {
       leagues,
       exchange: null,
       selected,
+      status: listingStatus,
       total: search.total,
       listings,
       typical: await this.typical(selected, listings),

@@ -28,7 +28,12 @@ import {
 import { borders, colors, radii, spacing, surfaces, typography } from '@vaaluation/ui';
 import { useTheme } from '@vaaluation/ui';
 import { useSettings } from '../state/SettingsContext';
-import { resolveLeagueId, selectedLeagueId } from '@vaaluation/shared-types';
+import { GameSwitch } from '../components/GameSwitch';
+import {
+  effectiveListingStatus,
+  resolveLeagueId,
+  selectedLeagueId,
+} from '@vaaluation/shared-types';
 import { useLeagues } from '../hooks/useLeagues';
 import { getTradeClient } from '../services/trade';
 import { onItemCopied } from '../native/VLEvents';
@@ -79,8 +84,9 @@ export function PriceCheckScreen() {
   const searchRevision = useRef(0);
   const cooldown = useTradeCooldown();
   const theme = useTheme();
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
   const game = settings.game;
+  const listingStatus = effectiveListingStatus(settings);
   const { leagues } = useLeagues(game);
   const [text, setText] = useState('');
   const [combined, setCombined] = useState(false);
@@ -173,7 +179,7 @@ export function PriceCheckScreen() {
         setFilters(applied);
       }
       const baseTypes = await client.getBaseTypeIndex();
-      const query = buildQuery(item, applied, { baseTypes, game });
+      const query = buildQuery(item, applied, { baseTypes, game, status: listingStatus });
       const search = await client.search(league, query);
       const results = await client.fetchListings(search.result.slice(0, 10), search.id);
       if (revision !== searchRevision.current) return;
@@ -201,7 +207,7 @@ export function PriceCheckScreen() {
       });
       log('warn', 'trade', message);
     }
-  }, [item, league, game, filters, cooldown.seconds, cooldown.start]);
+  }, [item, league, game, listingStatus, filters, cooldown.seconds, cooldown.start]);
 
   const editFilters = (next: SelectableFilter[]) => {
     setFilters(next);
@@ -214,7 +220,10 @@ export function PriceCheckScreen() {
         <Text style={styles.heading}>
           {item === null ? 'Price Check' : itemTitle(item)}
         </Text>
-        <Text style={styles.league}>{league ?? 'No league'}</Text>
+        <View style={styles.headerControls}>
+          <GameSwitch game={game} onChange={(next) => update({ game: next })} />
+          <Text style={styles.league}>{league ?? 'No league'}</Text>
+        </View>
       </View>
 
       {item === null ? (
@@ -435,6 +444,11 @@ const styles = StyleSheet.create({
     fontSize: typography.sizeHeading,
     fontWeight: '700',
     flexShrink: 1,
+  },
+  headerControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   league: {
     color: colors.textSecondary,

@@ -1,5 +1,9 @@
 import type { AppSettings } from '@vaaluation/shared-types';
-import { DEFAULT_SETTINGS, normalizeGame } from '@vaaluation/shared-types';
+import {
+  DEFAULT_SETTINGS,
+  isListingStatus,
+  normalizeGame,
+} from '@vaaluation/shared-types';
 
 /**
  * Turns a persisted JSON payload back into AppSettings, merging over defaults
@@ -16,7 +20,11 @@ export function settingsFromJSON(json: string | null): AppSettings {
       return DEFAULT_SETTINGS;
     }
     const merged = { ...DEFAULT_SETTINGS, ...(parsed as Partial<AppSettings>) };
-    return { ...merged, game: normalizeGame(merged.game) };
+    return {
+      ...merged,
+      game: normalizeGame(merged.game),
+      listingStatus: isListingStatus(merged.listingStatus) ? merged.listingStatus : null,
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }

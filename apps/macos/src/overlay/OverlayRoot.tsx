@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { resolveLeagueId, selectedLeagueId } from '@vaaluation/shared-types';
+import {
+  effectiveListingStatus,
+  resolveLeagueId,
+  selectedLeagueId,
+} from '@vaaluation/shared-types';
 import { useLeagues } from '../hooks/useLeagues';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
@@ -146,6 +150,7 @@ function Shell() {
             onContentHeight={reportHeight}
             league={league}
             game={settings.game}
+            listingStatus={effectiveListingStatus(settings)}
             leagueError={leagueError}
           />
         ) : (
