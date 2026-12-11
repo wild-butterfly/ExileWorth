@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  GAMES,
   effectiveListingStatus,
+  gameLabel,
+  listingStatusChange,
   resolveLeagueId,
   selectedLeagueId,
 } from '@vaaluation/shared-types';
@@ -54,8 +57,20 @@ function Shell() {
   const trades = useTradeRequests(settings.tradeWhispersEnabled, settings.game);
 
   // A price check always brings the price tab forward — that is what the
-  // shortcut was pressed for.
-  useEffect(() => onItemCopied(() => setTab('price')), []);
+  // shortcut was pressed for. An item copied from the other game's client
+  // switches games (native code does too; this covers a missed broadcast).
+  const gameRef = useRef(settings.game);
+  gameRef.current = settings.game;
+  useEffect(
+    () =>
+      onItemCopied(({ game: copiedFrom }) => {
+        setTab('price');
+        if (copiedFrom !== null && copiedFrom !== gameRef.current) {
+          update({ game: copiedFrom });
+        }
+      }),
+    [update],
+  );
   // A buy request opens straight onto the trade panel. The latch covers the
   // case where the overlay was created by that very whisper and so was not
   // yet listening when the signal fired.
@@ -124,6 +139,29 @@ function Shell() {
             </View>
           ) : null}
         </Pressable>
+        {/* Which game is priced, always in view: a copy from the other
+            game's client switches it too. */}
+        <View style={styles.games}>
+          {GAMES.map((entry) => {
+            const selected = entry === settings.game;
+            return (
+              <Pressable
+                key={entry}
+                style={[styles.game, selected && styles.gameOn]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={gameLabel(entry)}
+                onPress={() => {
+                  if (!selected) update({ game: entry });
+                }}
+              >
+                <Text style={[styles.gameText, selected && styles.gameTextOn]}>
+                  {entry === 'poe2' ? 'PoE 2' : 'PoE 1'}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <Text style={styles.league} numberOfLines={1}>
           {league ?? '—'}
         </Text>
@@ -151,7 +189,9 @@ function Shell() {
             league={league}
             game={settings.game}
             listingStatus={effectiveListingStatus(settings)}
-            onListingStatusChange={(status) => update({ listingStatus: status })}
+            onListingStatusChange={(status) =>
+              update(listingStatusChange(settings.game, status))
+            }
             leagueError={leagueError}
           />
         ) : (
@@ -262,8 +302,23 @@ function makeStyles(theme: Theme) {
     },
     pinOn: { backgroundColor: alpha(theme.accent, 0.3) },
     pinOnText: { color: '#ffdde1' },
-    league: {
+    games: {
       marginLeft: 'auto',
+      flexDirection: 'row',
+      borderRadius: radii.keycap,
+      borderWidth: 1,
+      borderColor: borders.hairline,
+      overflow: 'hidden',
+    },
+    game: { paddingHorizontal: 6, paddingVertical: 2 },
+    gameOn: { backgroundColor: alpha(theme.accent, 0.3) },
+    gameText: {
+      fontFamily: fonts.mono,
+      fontSize: scale.tiny,
+      color: palette.muted,
+    },
+    gameTextOn: { color: '#ffdde1' },
+    league: {
       marginRight: spacing.md,
       fontFamily: fonts.mono,
       fontSize: scale.tiny,

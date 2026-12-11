@@ -76,6 +76,23 @@ final class ClipboardService {
     timeoutMs: Int,
     completion: @escaping (Result<String, ClipboardError>) -> Void
   ) {
+    triggerGameCopy(timeoutMs: timeoutMs) { result in
+      completion(result.map(\.text))
+    }
+  }
+
+  /// An item copied from a game client, with which game it came from
+  /// ("poe1" or "poe2"), so the price check asks that game's trade site.
+  struct CopiedItem {
+    let text: String
+    let game: String
+  }
+
+  /// `triggerGameCopyAndRead`, also reporting the client the item came from.
+  func triggerGameCopy(
+    timeoutMs: Int,
+    completion: @escaping (Result<CopiedItem, ClipboardError>) -> Void
+  ) {
     guard PermissionService.accessibilityStatus() == .granted else {
       completion(.failure(.permissionDenied))
       return
@@ -84,6 +101,15 @@ final class ClipboardService {
       completion(.failure(.gameNotRunning))
       return
     }
+    let copiedFrom = GameLocator.game(of: game)
+    // Which client answered, so a misdetected game can be diagnosed from the
+    // Logs page (the PoE 2 Mac client's identity is not known in advance).
+    LogStore.shared.append(
+      level: "info",
+      scope: "clipboard",
+      message:
+        "Copying from \(game.localizedName ?? "?") (\(game.bundleIdentifier ?? "no bundle id")) as \(copiedFrom)"
+    )
 
     let pasteboard = NSPasteboard.general
     let previousText = pasteboard.string(forType: .string)
@@ -108,7 +134,7 @@ final class ClipboardService {
         completion(.failure(.notAnItem))
         return
       }
-      completion(.success(newText))
+      completion(.success(CopiedItem(text: newText, game: copiedFrom)))
     }
   }
 

@@ -37,8 +37,13 @@ enum GameLocator {
     }
   }
 
+  /// The running game client, preferring the one in front: with both games
+  /// open, the copy keystroke and chat go to the one the user is playing.
   static func runningGame() -> NSRunningApplication? {
-    NSWorkspace.shared.runningApplications.first(where: isGame)
+    if let front = NSWorkspace.shared.frontmostApplication, isGame(front) {
+      return front
+    }
+    return NSWorkspace.shared.runningApplications.first(where: isGame)
   }
 
   private static func isGame(_ app: NSRunningApplication) -> Bool {
