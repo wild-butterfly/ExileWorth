@@ -74,6 +74,11 @@ export interface AppSettings {
   readonly overlayUnlocked: boolean;
   /** Verbose logging, including full item text. Off by default. */
   readonly debugLogging: boolean;
+  /**
+   * Send the anonymous "ExileWorth is open" count (a random id, Mac, game and
+   * app version, every ten minutes). On by default; off in Settings.
+   */
+  readonly shareUsageCount: boolean;
   /** Whether the user has completed onboarding. */
   readonly onboardingCompleted: boolean;
   /** Whether the one-time "open at login?" question has been answered. */
@@ -130,6 +135,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   overlayUnlocked: false,
   debugLogging: false,
+  shareUsageCount: true,
   onboardingCompleted: false,
   startupPromptAnswered: false,
   schemaVersion: 1,

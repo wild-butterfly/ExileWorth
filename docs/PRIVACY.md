@@ -5,9 +5,24 @@ about.
 
 ## What ExileWorth collects
 
-Nothing. ExileWorth has **no telemetry, no analytics, no crash reporting, and
-no accounts**. No data about you or your usage is transmitted to the ExileWorth
-project.
+Only an anonymous user count. ExileWorth has **no accounts, no analytics, no
+crash reporting and no tracking**. To show how many people use the app, it
+sends one small count while it is open (from Mac 0.1.20 and Windows 0.1.32);
+you can turn it off in Settings:
+
+- **What is sent**, every ten minutes while ExileWorth is open: a random id
+  made on first launch, the platform (Mac or Windows), the selected game
+  (PoE 1 or PoE 2) and the app version. Nothing else: no item, league, chat,
+  account, character name or computer name.
+- **What is kept**: the counter (a Cloudflare Worker whose source is in
+  [`services/usage-counter`](../services/usage-counter)) stores only those four
+  values and the time. It does not store IP addresses. Records of open copies
+  are deleted after two days, and daily records after 90 days.
+- **What it shows**: how many copies are open right now and each day, split by
+  Mac and Windows. The random id has no link to you or your computer; it only
+  stops one copy from being counted twice.
+- **Turning it off**: Settings → Privacy on Mac, Settings → Data on Windows
+  ("Count me as an ExileWorth user"). Nothing is sent while it is off.
 
 ## Website analytics
 
@@ -27,6 +42,7 @@ ExileWorth talks to official Path of Exile services, one community data file for
 | Currency history | When you open Currency or change its history period                                                   | Completed-hour timestamps requested from GGG's public `web.poecdn.com/api/currency-exchange` feed. Currency and league selection are applied locally.                                                                 |
 | Item names       | The first time you open Currency in a session                                                         | A plain GET for `repoe-fork.github.io/base_items.min.json`, the community RePoE table of item names extracted from the game (data owned by GGG). Nothing personal is sent.                                            |
 | Update check     | On launch and every few hours, unless turned off in Settings → Updates; also when you press Check now | Windows: a plain GET for the public GitHub releases list (`api.github.com/repos/wild-butterfly/ExileWorth/releases`). Mac: Sparkle reads `wild-butterfly.github.io/ExileWorth/appcast.xml`. Nothing personal is sent. |
+| Usage count      | On launch and every ten minutes while open, unless turned off in Settings                             | A random id, the platform, the selected game and the app version, as described above. No IP address is stored.                                                                                                        |
 | Update download  | Only when you choose to update                                                                        | A plain GET for the release ZIP from GitHub Releases. Windows checks its SHA-256 checksum; on Mac, Sparkle checks its signature before installing.                                                                    |
 
 The Currency page prices every Currency Exchange item from completed trades in

@@ -43,4 +43,12 @@ export default tseslint.config(
       '@typescript-eslint/no-require-imports': 'off',
     },
   },
+  {
+    // The usage counter runs on Cloudflare Workers, as an ES module.
+    files: ['services/usage-counter/**/*.js'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: { Response: 'readonly', URL: 'readonly' },
+    },
+  },
 );

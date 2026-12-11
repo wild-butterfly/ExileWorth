@@ -36,6 +36,7 @@ internal sealed class PriceWindow : Form
     private readonly Worker worker = new();
     private readonly GamePriceOverlay overlay;
     private readonly TradeWatcher tradeWatcher;
+    private readonly UsageCounter usageCounter;
     private Listing[] currentListings = [];
     /// <summary>Each game remembers its own league: PoE 1 keeps the original file.</summary>
     private static string LeaguePath(string game) => Path.Combine(
@@ -153,6 +154,7 @@ internal sealed class PriceWindow : Form
         tradeWatcher = new TradeWatcher(() => preferences.OpensTradesOnWhisper);
         tradeWatcher.BuyRequest += target => { if (!IsDisposed) overlay.OpenTrades(target); };
         tradeWatcher.Tick += () => overlay.FollowGame();
+        usageCounter = new UsageCounter(() => preferences);
         gameWatch.Tick += (_, _) => { if (Visible) UpdateGameStatus(); };
         gameWatch.Start();
         cooldownTimer.Tick += (_, _) =>
@@ -938,6 +940,7 @@ internal sealed class PriceWindow : Form
             sellersMenu.Dispose();
             gameWatch.Dispose();
             tradeWatcher.Dispose();
+            usageCounter.Dispose();
             cooldownTimer.Dispose();
             tray?.Dispose();
             menu.Dispose();

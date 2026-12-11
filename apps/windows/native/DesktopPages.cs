@@ -422,9 +422,14 @@ internal sealed class DesktopPages : IDisposable
             Directory.CreateDirectory(path);
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         };
+        var usageCount = new Toggle { Checked = current.SharesUsageCount, AccessibleName = "Count me as an ExileWorth user" };
+        usageCount.CheckedChanged += (_, _) => Apply(current with { UsageCount = usageCount.Checked });
         stack.Add(Ui.Section("Data",
-            "Settings are stored on this PC only. ExileWorth reads the public trade API and your game's chat log; nothing is uploaded.",
-            folder));
+            "Settings are stored on this PC only. ExileWorth reads the public trade API and your game's chat log; neither is uploaded.",
+            folder,
+            SwitchRow(usageCount, "Count me as an ExileWorth user",
+                "While ExileWorth is open, it sends an anonymous count every ten minutes: a random id, Windows, which game and the app " +
+                "version. Nothing else, no IP address is kept, and it helps show how many people use the app.")));
         var github = new FlatButton(ButtonKind.Secondary, "GitHub ↗");
         var issue = new FlatButton(ButtonKind.Ghost, "Report an issue ↗");
         github.Click += (_, _) => Process.Start(new ProcessStartInfo(RepositoryUrl) { UseShellExecute = true });

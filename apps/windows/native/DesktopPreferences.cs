@@ -36,8 +36,13 @@ internal sealed record Shortcut(uint Modifiers, Keys Key)
 internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, string? ThanksMessage = null,
     string[]? QuickReplies = null, string? Theme = null, bool? AdvancedItemCopy = null,
     bool? StartupPromptAnswered = null, int ShortcutDefaultsVersion = 0, string? Game = null,
-    string? ListingStatus = null, bool? UpdateChecks = null, bool? TradePopup = null)
+    string? ListingStatus = null, bool? UpdateChecks = null, bool? TradePopup = null,
+    bool? UsageCount = null)
 {
+    /// <summary>The anonymous "ExileWorth is open" count is sent unless turned off in Settings.</summary>
+    [JsonIgnore]
+    public bool SharesUsageCount => UsageCount != false;
+
     /// <summary>A buy request opens the Trades panel in game unless turned off in Settings.</summary>
     [JsonIgnore]
     public bool OpensTradesOnWhisper => TradePopup != false;
@@ -87,9 +92,10 @@ internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, st
         ThanksMessage == other.ThanksMessage && Theme == other.Theme && AdvancedItemCopy == other.AdvancedItemCopy &&
         StartupPromptAnswered == other.StartupPromptAnswered && ShortcutDefaultsVersion == other.ShortcutDefaultsVersion &&
         GameId == other.GameId && ListingStatus == other.ListingStatus && UpdateChecks == other.UpdateChecks &&
+        TradePopup == other.TradePopup && UsageCount == other.UsageCount &&
         Replies.SequenceEqual(other.Replies);
 
-    public override int GetHashCode() => HashCode.Combine(HashCode.Combine(Shortcut, NearCursor, ThanksMessage, Theme, AdvancedItemCopy, StartupPromptAnswered, ShortcutDefaultsVersion, GameId), ListingStatus, UpdateChecks);
+    public override int GetHashCode() => HashCode.Combine(HashCode.Combine(Shortcut, NearCursor, ThanksMessage, Theme, AdvancedItemCopy, StartupPromptAnswered, ShortcutDefaultsVersion, GameId), ListingStatus, UpdateChecks, TradePopup, UsageCount);
     [JsonIgnore]
     public string Thanks => string.IsNullOrWhiteSpace(ThanksMessage) ? DefaultThanks : ThanksMessage.Trim();
 
