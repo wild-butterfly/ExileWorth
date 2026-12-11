@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/github/license/wild-butterfly/ExileWorth?color=151013)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/wild-butterfly/ExileWorth?style=social)](https://github.com/wild-butterfly/ExileWorth/stargazers)
 
-**ExileWorth is a free, open-source Path of Exile price checker and trade overlay for macOS and Windows, supporting Path of Exile 1 and, on Windows, Path of Exile 2.** Hover over an item to compare live asking prices from the official trade service. Filter listings by item modifiers, check currency exchange rates, and respond to trade whispers from the game overlay.
+**ExileWorth is a free, open-source Path of Exile price checker and trade overlay for macOS and Windows, supporting Path of Exile 1 and Path of Exile 2.** Hover over an item to compare live asking prices from the official trade service. Filter listings by item modifiers, check currency exchange rates, and respond to trade whispers from the game overlay.
 
 ExileWorth was formerly called Vaaluation.
 
@@ -53,7 +53,7 @@ _The Trades screenshot shows a simulated whisper._
 
 ### Which Path of Exile client does ExileWorth support?
 
-ExileWorth supports the English PC client for Path of Exile 1, and on Windows also Path of Exile 2 (from 0.1.28). Select **PoE 1** or **PoE 2** at the top of the overlay or Price Check page, or under Settings → Game. PoE 2 checks count Instant Buyout listings by default; change it with the sellers menu beside the currency filter. Use Windowed or Windowed Fullscreen mode for the in-game overlay.
+ExileWorth supports the English client for Path of Exile 1 and Path of Exile 2, on Windows (from 0.1.28) and Mac (from 0.1.19, preview). Select **PoE 1** or **PoE 2** at the top of the overlay or Price Check page, or under Settings → Game. On Mac, an item copied from the PoE 2 client switches to PoE 2 by itself. PoE 2 checks count Instant Buyout listings by default; change it with the sellers menu beside the currency filter. Use Windowed or Windowed Fullscreen mode for the in-game overlay.
 
 ### Where do ExileWorth's item prices come from?
 

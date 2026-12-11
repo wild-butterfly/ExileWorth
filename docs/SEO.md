@@ -42,8 +42,10 @@ re-check them and update the "Checked" date when editing that page.
 ## Content maintenance
 
 Keep requirements, shortcuts and troubleshooting aligned with the README and app
-behavior. The guides target the English Path of Exile 1 client on macOS; do not
-imply PoE 2 support on Mac (it is Windows only, tested 2026-12-11). Listed asking prices are comparisons,
+behavior. The guides target the English Path of Exile 1 and Path of Exile 2 clients.
+PoE 2 works on Windows (tested 2026-12-11) and on Mac from 0.1.19 as a preview
+(released 2026-12-11 before an in-game test; GGG opens PoE 2 on Mac with the new
+season). Listed asking prices are comparisons,
 not evidence of completed sales.
 
 Google does not use the meta keywords tag, so it is omitted. Social preview tags
