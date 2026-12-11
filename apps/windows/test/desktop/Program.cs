@@ -22,6 +22,9 @@ internal static class Program
         }
         bool exchangeCapture = args.Length > 0 && args[0] == "--exchange";
         if (exchangeCapture) args = args.Skip(1).ToArray();
+        // Captures the overlay's sellers menu open on Path of Exile 1, then on 2.
+        bool sellersCapture = args.Length > 0 && args[0] == "--sellers";
+        if (sellersCapture) args = args.Skip(1).ToArray();
         using var game = new GameFixture { Text = "ExileWorth game fixture", WindowState = FormWindowState.Maximized, BackColor = Color.FromArgb(38, 34, 31), KeyPreview = true };
         game.Controls.Add(new Label
         {
@@ -69,7 +72,7 @@ internal static class Program
                 await Task.Delay(750);
                 Assert(copies == 0 && !IsTopmost(desktop), "Shortcut ran outside the game.");
 
-                if (!exchangeCapture) {
+                if (!exchangeCapture && !sellersCapture) {
                 InvokeButton(desktop, "Settings");
                 InvokeButton(desktop, "+ Add reply");
                 await Until(() => FindButton(desktop, "Remove reply 4") is not null, "added reply in Settings");
@@ -95,6 +98,27 @@ internal static class Program
                 Assert(Clipboard.GetText() == item, "Clipboard did not contain the captured item.");
                 if (exchangeCapture)
                     await Until(() => FindButton(overlay, "Exchange site") is not null, "exchange quote in overlay");
+
+                if (sellersCapture)
+                {
+                    await Until(() => FindButton(overlay, "Trade site ↗")?.Current.IsEnabled == true, "PoE 1 result");
+                    InvokeButton(overlay, "Sellers");
+                    await Task.Delay(500);
+                    CaptureOverlay(overlay, args[1]);
+                    InvokeButton(overlay, "Sellers"); // close the menu
+                    InvokeButton(overlay, "Path of Exile 2");
+                    // The fixture answers this re-check late; wait for it to land.
+                    await Task.Delay(4000);
+                    await Until(() => FindButton(overlay, "Trade site ↗")?.Current.IsEnabled == true, "PoE 2 result");
+                    InvokeButton(overlay, "Sellers");
+                    await Task.Delay(500);
+                    CaptureOverlay(overlay, args[2]);
+                    InvokeButton(overlay, "Sellers");
+                    InvokeButton(overlay, "Path of Exile 1");
+                    await Task.Delay(4000);
+                    Console.WriteLine("PASS: Captured the sellers menu on the overlay for PoE 1 and PoE 2.");
+                    return;
+                }
 
                 if (args.Length > 1)
                 {
