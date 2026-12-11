@@ -132,3 +132,16 @@ RCT_EXTERN_METHOD(triggerGameCopyAndRead : (nonnull NSNumber *)timeoutMs
                   rejecter : (RCTPromiseRejectBlock)reject)
 
 @end
+
+@interface RCT_EXTERN_MODULE (VLUpdates, NSObject)
+
+RCT_EXTERN_METHOD(getStatus : (RCTPromiseResolveBlock)resolve
+                  rejecter : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(checkForUpdates)
+
+RCT_EXTERN_METHOD(setAutomaticChecks : (BOOL)enabled
+                  resolver : (RCTPromiseResolveBlock)resolve
+                  rejecter : (RCTPromiseRejectBlock)reject)
+
+@end

@@ -21,6 +21,8 @@
 		514201522437B4B40078DB4F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 514201512437B4B40078DB4F /* Assets.xcassets */; };
 		5AEDD58F321DBF22A2CB33AA /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FBA26AFA2667DACACED3C1 /* AppDelegate.swift */; };
 		5F468021CB5B978730AE2573 /* StatusItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B80B8C60BF70F37758656B6 /* StatusItemController.swift */; };
+		C51BF057F36CF6F873CFE805 /* VLUpdatesModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C0AA21C64644A9A0ECCABB5 /* VLUpdatesModule.swift */; };
+		5779A3E74BC347B374F98235 /* UpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14D640FED291E24BECAB3892 /* UpdateController.swift */; };
 		608B357E591D44B2262B9B9D /* VLEventsModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C38B0A1F206AF0D81CE5D7C /* VLEventsModule.swift */; };
 		68C87FEB0C9C4FB4203E2BF9 /* LogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 240305C6AA93FC8777D51691 /* LogStore.swift */; };
 		6C40D4035A68C6484EC25C23 /* ReactHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E4516344722C65BA9DBE6E9 /* ReactHost.swift */; };
@@ -57,6 +59,8 @@
 		33D48C9124B0D9450BA3E79B /* SettingsStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
 		38529207DCF185CF25959008 /* main.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		3B80B8C60BF70F37758656B6 /* StatusItemController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StatusItemController.swift; sourceTree = "<group>"; };
+		8C0AA21C64644A9A0ECCABB5 /* VLUpdatesModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VLUpdatesModule.swift; sourceTree = "<group>"; };
+		14D640FED291E24BECAB3892 /* UpdateController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UpdateController.swift; sourceTree = "<group>"; };
 		3EB8B3851113F3B07B5DC880 /* Pods-Vaaluation-macOS.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Vaaluation-macOS.release.xcconfig"; path = "Target Support Files/Pods-Vaaluation-macOS/Pods-Vaaluation-macOS.release.xcconfig"; sourceTree = "<group>"; };
 		40204572A5C05583C813CC9A /* VLHotkeysModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VLHotkeysModule.swift; sourceTree = "<group>"; };
 		42FBA26AFA2667DACACED3C1 /* AppDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -138,6 +142,8 @@
 				42FBA26AFA2667DACACED3C1 /* AppDelegate.swift */,
 				0E4516344722C65BA9DBE6E9 /* ReactHost.swift */,
 				3B80B8C60BF70F37758656B6 /* StatusItemController.swift */,
+				8C0AA21C64644A9A0ECCABB5 /* VLUpdatesModule.swift */,
+				14D640FED291E24BECAB3892 /* UpdateController.swift */,
 				8EDB5C62CC3EEDF2B5846057 /* SettingsWindowController.swift */,
 				33D48C9124B0D9450BA3E79B /* SettingsStore.swift */,
 				240305C6AA93FC8777D51691 /* LogStore.swift */,
@@ -387,10 +393,12 @@
 			);
 			inputPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Vaaluation-macOS/Pods-Vaaluation-macOS-frameworks.sh",
+				"${PODS_ROOT}/Sparkle/Sparkle.framework",
 				"${PODS_ROOT}/hermes-engine/destroot/Library/Frameworks/macosx/hermes.framework",
 			);
 			name = "[CP] Embed Pods Frameworks";
 			outputPaths = (
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/Sparkle.framework",
 				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/hermes.framework",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -409,6 +417,8 @@
 				5AEDD58F321DBF22A2CB33AA /* AppDelegate.swift in Sources */,
 				6C40D4035A68C6484EC25C23 /* ReactHost.swift in Sources */,
 				5F468021CB5B978730AE2573 /* StatusItemController.swift in Sources */,
+				C51BF057F36CF6F873CFE805 /* VLUpdatesModule.swift in Sources */,
+				5779A3E74BC347B374F98235 /* UpdateController.swift in Sources */,
 				EDD950BFF6A7E14D7A28B71D /* SettingsWindowController.swift in Sources */,
 				1690986E0D8870C8AAA56460 /* SettingsStore.swift in Sources */,
 				68C87FEB0C9C4FB4203E2BF9 /* LogStore.swift in Sources */,

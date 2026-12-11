@@ -18,6 +18,8 @@ import { isAppRoute, onItemCopied, onNavigate } from './native/VLEvents';
 import { SettingsProvider, useSettings } from './state/SettingsContext';
 import { usePermissions } from './hooks/usePermissions';
 import { useLoginItem } from './hooks/useLoginItem';
+import { useUpdates } from './hooks/useUpdates';
+import { UpdateBanner } from './components/UpdateBanner';
 import { Mark } from './components/Mark';
 import { requestAccessibility } from './native/VLPermissions';
 import { AboutScreen } from './screens/AboutScreen';
@@ -49,6 +51,7 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
   const [route, setRoute] = useState<AppRoute>(initialRoute);
   const { settings, loaded, update } = useSettings();
   const loginItem = useLoginItem();
+  const updates = useUpdates();
   const { status } = usePermissions();
 
   useEffect(() => onNavigate(setRoute), []);
@@ -75,7 +78,9 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
           <Mark size={28} on={surfaces.rail} />
           <View>
             <Text style={styles.brand}>ExileWorth</Text>
-            <Text style={styles.brandSub}>PRICE CHECK</Text>
+            <Text style={styles.brandSub}>
+              {updates.status?.updateAvailable ? 'UPDATE READY' : 'PRICE CHECK'}
+            </Text>
           </View>
         </View>
 
@@ -126,6 +131,7 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
       </View>
 
       <View style={styles.main}>
+        <UpdateBanner status={updates.status} onUpdate={updates.check} />
         {/* Asked once: ExileWorth cannot start itself when the game opens, so
             starting at login is how the shortcut is always ready. */}
         {!settings.startupPromptAnswered &&

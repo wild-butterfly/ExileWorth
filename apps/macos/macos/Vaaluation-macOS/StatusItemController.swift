@@ -4,12 +4,14 @@ protocol StatusItemActions: AnyObject {
   func openSettings()
   func openLogs()
   func openAbout()
+  func checkForUpdates()
   func quit()
 }
 
 final class StatusItemController: NSObject {
   private let statusItem: NSStatusItem
   private weak var actions: StatusItemActions?
+  private var updateItem: NSMenuItem?
 
   init(actions: StatusItemActions) {
     self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -58,6 +60,16 @@ final class StatusItemController: NSObject {
     aboutItem.target = self
     menu.addItem(aboutItem)
 
+    let updateItem = NSMenuItem(
+      title: "Check for Updates…",
+      action: #selector(checkForUpdates),
+      keyEquivalent: ""
+    )
+    updateItem.target = self
+    updateItem.isEnabled = UpdateController.isConfigured
+    menu.addItem(updateItem)
+    self.updateItem = updateItem
+
     menu.addItem(.separator())
 
     let quitItem = NSMenuItem(
@@ -74,5 +86,18 @@ final class StatusItemController: NSObject {
   @objc private func openSettings() { actions?.openSettings() }
   @objc private func openLogs() { actions?.openLogs() }
   @objc private func openAbout() { actions?.openAbout() }
+  @objc private func checkForUpdates() { actions?.checkForUpdates() }
   @objc private func quit() { actions?.quit() }
+
+  /// Names a found update in the menu and badges the menu-bar icon.
+  func showUpdate(version: String?) {
+    updateItem?.title = version.map { "Update to ExileWorth \($0)…" } ?? "Check for Updates…"
+    guard let button = statusItem.button else { return }
+    let symbol = version == nil ? "scalemass.fill" : "arrow.down.circle.fill"
+    let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "ExileWorth")
+    image?.isTemplate = true
+    button.image = image
+    button.toolTip = version.map { "ExileWorth — version \($0) is available" }
+      ?? "ExileWorth — Path of Exile price check"
+  }
 }

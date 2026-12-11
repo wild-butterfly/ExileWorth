@@ -13,6 +13,22 @@ let copiedText = null;
 const reply = (body) => setTimeout(() => console.log(body), checks === 2 ? 2500 : 0);
 lines.on('line', (line) => {
   const request = JSON.parse(line);
+  // The update check finds nothing new, so captures never show the update banner.
+  if (request.action === 'update') {
+    console.log(
+      JSON.stringify({
+        result: {
+          currentVersion: request.currentVersion,
+          latest: null,
+          updateAvailable: false,
+          checkedAt: null,
+          problem: null,
+          fromCache: false,
+        },
+      }),
+    );
+    return;
+  }
   if (request.action === 'icons') {
     console.log(JSON.stringify({ result: {} }));
     return;

@@ -25,6 +25,7 @@ import { useSettings } from '../state/SettingsContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { useLeagues } from '../hooks/useLeagues';
 import { useLoginItem } from '../hooks/useLoginItem';
+import { describeLastCheck, useUpdates } from '../hooks/useUpdates';
 import type { HotkeyErrors } from '../native/VLHotkeys';
 import {
   applyHotkeysFromSettings,
@@ -82,6 +83,7 @@ export function SettingsScreen() {
   const { status } = usePermissions();
   const leagues = useLeagues(settings.game);
   const loginItem = useLoginItem();
+  const updates = useUpdates();
   const [recording, setRecording] = useState<HotkeyAction | null>(null);
   const [errors, setErrors] = useState<HotkeyErrors>({});
 
@@ -394,6 +396,60 @@ export function SettingsScreen() {
         {loginItem.error !== null ? (
           <Text style={styles.error}>{loginItem.error}</Text>
         ) : null}
+      </Section>
+
+      <Section title="Updates">
+        <View style={styles.row}>
+          <View style={styles.labelBlock}>
+            <Text style={styles.label}>
+              {updates.status?.updateAvailable
+                ? `ExileWorth ${updates.status.latestVersion} is available`
+                : `ExileWorth ${updates.status?.currentVersion ?? ''}`}
+            </Text>
+            <Text style={styles.hint}>
+              {updates.status === null
+                ? 'Loading…'
+                : !updates.status.configured
+                  ? 'This build was not made for distribution, so it does not update itself.'
+                  : updates.status.checking
+                    ? 'Checking for updates…'
+                    : [
+                        updates.status.updateAvailable
+                          ? `You have ${updates.status.currentVersion}.`
+                          : 'You have the latest version we know of.',
+                        describeLastCheck(updates.status.lastChecked),
+                        updates.status.problem,
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+            </Text>
+          </View>
+          <Pressable
+            style={styles.smallButton}
+            disabled={!updates.status?.configured}
+            onPress={updates.check}
+            accessibilityRole="button"
+          >
+            <Text style={styles.smallButtonText}>
+              {updates.status?.updateAvailable ? 'Update now' : 'Check now'}
+            </Text>
+          </Pressable>
+        </View>
+        <View style={styles.row}>
+          <View style={styles.labelBlock}>
+            <Text style={styles.label}>Check for updates automatically</Text>
+            <Text style={styles.hint}>
+              Looks for a new version when ExileWorth opens and every six hours, and shows
+              it here and in the menu bar without interrupting the game. Updates are
+              signed and notarized, install in place, and keep your settings.
+            </Text>
+          </View>
+          <Switch
+            value={updates.status?.automatic ?? false}
+            disabled={!updates.status?.configured}
+            onValueChange={updates.setAutomatic}
+          />
+        </View>
       </Section>
 
       <Section title="Logging">

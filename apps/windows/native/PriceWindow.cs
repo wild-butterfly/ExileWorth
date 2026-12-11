@@ -28,6 +28,11 @@ internal sealed class PriceWindow : Form
     private readonly Label modifiersHeading = Ui.Eyebrow("Match modifiers");
     private readonly NotifyIcon tray;
     private readonly ContextMenuStrip menu = WindowTheme.Menu();
+    private readonly ToolStripMenuItem updateMenuItem = new("Update ExileWorth") { Visible = false };
+    private readonly ToolStripSeparator updateMenuSeparator = new() { Visible = false };
+    private Control? updateBanner;
+    private string? dismissedUpdate;
+    private readonly bool justUpdated = Environment.GetCommandLineArgs().Skip(1).Contains(UpdateService.UpdatedArgument);
     private readonly Worker worker = new();
     private readonly GamePriceOverlay overlay;
     private Listing[] currentListings = [];
@@ -106,14 +111,21 @@ internal sealed class PriceWindow : Form
         Startup.Repair();
         Controls.Add(pageHost);
         Controls.Add(BuildStartupBanner());
+        Controls.Add(updateBanner = BuildUpdateBanner());
         Controls.Add(BuildRail());
         ShowPage(pricePage);
 
+        updateMenuItem.Click += async (_, _) => { Reveal(); await InstallUpdateAsync(); };
+        menu.Items.Add(updateMenuItem);
+        menu.Items.Add(updateMenuSeparator);
         menu.Items.Add("Open ExileWorth", null, (_, _) => Reveal());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit", null, (_, _) => { quitting = true; Close(); });
         tray = new() { Text = "ExileWorth", Icon = Icon, Visible = true, ContextMenuStrip = menu };
         tray.DoubleClick += (_, _) => Reveal();
+        tray.BalloonTipClicked += (_, _) => { if (pages.Updates.Available is not null) Reveal(); };
+        pages.UpdateRequested += () => _ = InstallUpdateAsync();
+        pages.Updates.Changed += OnUpdatesChanged;
 
         paste.Click += async (_, _) => await RunAsync(async () =>
         {
@@ -462,6 +474,106 @@ internal sealed class PriceWindow : Form
         return host;
     }
 
+    /// <summary>
+    /// Shown across the top of every page while a newer Windows release is
+    /// available, until installed or dismissed with Later (for this launch).
+    /// </summary>
+    private Control BuildUpdateBanner()
+    {
+        int S(int value) => value * DeviceDpi / 96;
+        var host = new Panel
+        {
+            Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            BackColor = WindowTheme.Background, Padding = new Padding(S(24), S(16), S(24), 0), Visible = false,
+        };
+        var card = new Card
+        {
+            Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(S(16), S(12), S(12), S(12)), Margin = Padding.Empty,
+            Edge = WindowTheme.AccentBorder,
+        };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4, Margin = Padding.Empty };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        for (int column = 0; column < 3; column++) layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var text = Ui.Stack();
+        var title = text.Add(Ui.Label("", WindowTheme.Sans(10f, FontStyle.Bold), WindowTheme.Foreground));
+        title.Margin = Padding.Empty;
+        title.Name = "updateTitle";
+        var hint = text.Add(Ui.Label("", WindowTheme.Sans(8.5f), WindowTheme.Muted, wrap: true));
+        hint.Margin = new Padding(0, S(2), S(12), 0);
+        hint.Name = "updateHint";
+        var install = new FlatButton(ButtonKind.Primary, "Update now") { Anchor = AnchorStyles.Right, Name = "updateInstall" };
+        var notes = new FlatButton(ButtonKind.Ghost, "What's new ↗") { Anchor = AnchorStyles.Right, Name = "updateNotes" };
+        var later = new FlatButton(ButtonKind.Ghost, "Later") { Anchor = AnchorStyles.Right, Margin = Padding.Empty, Name = "updateLater" };
+        layout.Controls.Add(text, 0, 0);
+        layout.Controls.Add(install, 1, 0);
+        layout.Controls.Add(notes, 2, 0);
+        layout.Controls.Add(later, 3, 0);
+        card.Controls.Add(layout);
+        host.Controls.Add(card);
+        install.Click += async (_, _) => await InstallUpdateAsync();
+        notes.Click += (_, _) =>
+        {
+            if (pages.Updates.Available is { } release) Process.Start(new ProcessStartInfo(release.PageUrl) { UseShellExecute = true });
+        };
+        later.Click += (_, _) =>
+        {
+            dismissedUpdate = pages.Updates.Available?.Version;
+            // Hide after the click returns; never hide a button's parent inside its handler.
+            BeginInvoke(OnUpdatesChanged);
+        };
+        return host;
+    }
+
+    private void OnUpdatesChanged()
+    {
+        if (IsDisposed || updateBanner is null) return;
+        var updates = pages.Updates;
+        var release = updates.Available;
+        updateMenuItem.Visible = updateMenuSeparator.Visible = release is not null;
+        if (release is not null) updateMenuItem.Text = $"Update to {release.Version}";
+        tray.Text = release is null ? "ExileWorth" : $"ExileWorth · {release.Version} available";
+
+        updateBanner.Visible = release is not null && (updates.Installing || dismissedUpdate != release.Version);
+        if (release is not null)
+        {
+            if (updateBanner.Controls.Find("updateTitle", true).FirstOrDefault() is Label title)
+                title.Text = updates.Installing ? $"Updating to ExileWorth {release.Version}" : $"ExileWorth {release.Version} is available";
+            if (updateBanner.Controls.Find("updateHint", true).FirstOrDefault() is Label hint)
+                hint.Text = updates.Installing ? updates.Progress ?? "Preparing the update…" :
+                    $"You have {Program.Version}. Update now to get the latest fixes: ExileWorth downloads it from GitHub, " +
+                    "checks it, and restarts in about a minute. Your settings stay.";
+            foreach (string name in new[] { "updateInstall", "updateNotes", "updateLater" })
+                if (updateBanner.Controls.Find(name, true).FirstOrDefault() is FlatButton button) button.Enabled = !updates.Installing;
+        }
+
+        // One notification per version, even across restarts.
+        if (release is not null && !updates.Installing && UpdateService.NotifiedVersion != release.Version)
+        {
+            tray.ShowBalloonTip(10_000, $"ExileWorth {release.Version} is available",
+                "Click to open ExileWorth and update. It takes about a minute and keeps your settings.", ToolTipIcon.Info);
+            UpdateService.NotifiedVersion = release.Version;
+        }
+    }
+
+    private async Task InstallUpdateAsync()
+    {
+        if (pages.Updates.Available is not { } release || pages.Updates.Installing) return;
+        try
+        {
+            if (await pages.Updates.InstallAsync(release))
+            {
+                quitting = true;
+                Close();
+            }
+        }
+        catch (UpdateException error)
+        {
+            var answer = MessageBox.Show(this, $"{error.Message}\n\nOpen the download page on GitHub?", "ExileWorth update",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (answer == DialogResult.Yes) Process.Start(new ProcessStartInfo(release.PageUrl) { UseShellExecute = true });
+        }
+    }
+
     private void SavePreferences(DesktopPreferences updated)
     {
         updated.Save();
@@ -500,6 +612,12 @@ internal sealed class PriceWindow : Form
             _ = CurrencyIcons.LoadAsync(pages.Worker, ["chaos", "divine", "alch", "exalted"]);
             await RunAsync(LoadLeaguesAsync);
         });
+        pages.Updates.Start();
+        if (justUpdated)
+        {
+            UpdateService.CleanUpAfterUpdate();
+            tray.ShowBalloonTip(6_000, $"ExileWorth updated to {Program.Version}", "Your settings and shortcut are unchanged.", ToolTipIcon.Info);
+        }
         WindowTheme.ApplyTitleBar(Handle, WindowTheme.Background);
         hotkey = new GameHotkey(Handle, preferences.Shortcut, active =>
         {
@@ -807,6 +925,7 @@ internal sealed class PriceWindow : Form
         if (disposing)
         {
             CurrencyIcons.Changed -= RefreshCurrencyFilter;
+            if (pages is not null) pages.Updates.Changed -= OnUpdatesChanged;
             WindowTheme.ThemeChanged -= OnThemeChanged;
             currencyMenu.Dispose();
             sellersMenu.Dispose();

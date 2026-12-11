@@ -1,0 +1,138 @@
+[
+  {
+    "tag_name": "v0.1.28",
+    "name": "ExileWorth 0.1.28 — Windows seller filter and PoE 1 / PoE 2 switch",
+    "html_url": "https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.28",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-12-11T07:00:15Z",
+    "body": "New: choose which sellers price checks count — Instant Buyout, In Person, or both — from the menu beside the currency fi",
+    "assets": [
+      {
+        "name": "ExileWorth-0.1.28-Windows-x64.zip",
+        "browser_download_url": "https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.28/ExileWorth-0.1.28-Windows-x64.zip",
+        "size": 83341290,
+        "digest": "sha256:6fc992a499972d293682b1c98ca5c9c210d954383bf0bf4028fd5781ac065631"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.1.27",
+    "name": "ExileWorth 0.1.27 — Windows Path of Exile 2 preview",
+    "html_url": "https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.27",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-12-11T06:06:54Z",
+    "body": "New: Path of Exile 2 price checks (preview). Choose the game under Settings → Game. PoE 2 checks use the official PoE 2 ",
+    "assets": [
+      {
+        "name": "ExileWorth-0.1.27-Windows-x64.zip",
+        "browser_download_url": "https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.27/ExileWorth-0.1.27-Windows-x64.zip",
+        "size": 83338234,
+        "digest": "sha256:6d9511d0acf43ab21e150ac6b3b9ed26d14eef6b148602ab465e4340ece674cb"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.1.26",
+    "name": "ExileWorth 0.1.26 — Windows price-check fixes",
+    "html_url": "https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.26",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-11-22T10:28:21Z",
+    "body": "Fixed price checks for tiered Viscera such as Greater Smuggler's Hand.\nFixed cluster jewels whose notable is copied with",
+    "assets": [
+      {
+        "name": "ExileWorth-0.1.26-Windows-x64.zip",
+        "browser_download_url": "https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.26/ExileWorth-0.1.26-Windows-x64.zip",
+        "size": 83334412,
+        "digest": "sha256:12e9a011232379bd12ab28e9e720c841ba05242e70ef4fabe042f30d88e403ba"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.1.25",
+    "name": "ExileWorth 0.1.25 — Windows currency market, Alt shortcut and start with Windows",
+    "html_url": "https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.25",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-11-22T06:45:52Z",
+    "body": "The Currency tab now covers every Currency Exchange item using GGG's completed-trade digests. Choose any currency as the",
+    "assets": [
+      {
+        "name": "ExileWorth-0.1.25-Windows-x64.zip",
+        "browser_download_url": "https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.25/ExileWorth-0.1.25-Windows-x64.zip",
+        "size": 83333737,
+        "digest": "sha256:2dd3ef8ef9245348e1df695672badfddfc3bb71685c6aca8fdb0f91c5c28da67"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.1.24",
+    "name": "ExileWorth 0.1.24 — Windows cluster jewel and price note fixes",
+    "html_url": "https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.24",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-11-22T05:12:49Z",
+    "body": "Cluster jewels no longer fail with \"not supported yet\" on copied explanations such as \"(All Added Passive Skills are Sma",
+    "assets": [
+      {
+        "name": "ExileWorth-0.1.24-Windows-x64.zip",
+        "browser_download_url": "https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.24/ExileWorth-0.1.24-Windows-x64.zip",
+        "size": 83319539,
+        "digest": "sha256:6e6fca7f28ea86bbdf6c3b2415589f370c05b51d4dcd279f1cbf1dd2c92ac397"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.1.15-macos",
+    "name": "ExileWorth 0.1.15 — macOS price-check fixes",
+    "html_url": "https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.15-macos",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-11-22T10:28:27Z",
+    "body": "Fixed price checks for tiered Viscera such as Greater Smuggler's Hand.\nFixed cluster jewels whose notable is copied with",
+    "assets": [
+      {
+        "name": "ExileWorth-0.1.15-macOS.zip",
+        "browser_download_url": "https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.15-macos/ExileWorth-0.1.15-macOS.zip",
+        "size": 11242789,
+        "digest": "sha256:82fe09360385e7d6d5a2f08fe8b176454c9bc0dd4f507f03b83cc43ea13f77f7"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.1.14-macos",
+    "name": "ExileWorth 0.1.14 — macOS currency market and open at login",
+    "html_url": "https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.14-macos",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-11-22T06:45:56Z",
+    "body": "The Currency tab now covers every Currency Exchange item using GGG's completed-trade digests. Choose any currency as the",
+    "assets": [
+      {
+        "name": "ExileWorth-0.1.14-macOS.zip",
+        "browser_download_url": "https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.14-macos/ExileWorth-0.1.14-macOS.zip",
+        "size": 11241699,
+        "digest": "sha256:f67d73b11416900976e546bc36a3aedf72c9821d79523022dbbc80e53bc0bb16"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.1.13-macos",
+    "name": "ExileWorth 0.1.13 — macOS cluster jewel and price note fixes",
+    "html_url": "https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.13-macos",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-11-22T05:12:55Z",
+    "body": "Cluster jewels no longer fail with \"not supported yet\" on copied explanations such as \"(All Added Passive Skills are Sma",
+    "assets": [
+      {
+        "name": "ExileWorth-0.1.13-macOS.zip",
+        "browser_download_url": "https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.13-macos/ExileWorth-0.1.13-macOS.zip",
+        "size": 11216724,
+        "digest": "sha256:1bc01fa0d11350ae27b08f30b8f40a03b9c659f0b48bf43e922d185925c11387"
+      }
+    ]
+  }
+]

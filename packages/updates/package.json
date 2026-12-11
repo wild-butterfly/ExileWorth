@@ -1,0 +1,12 @@
+{
+  "name": "@vaaluation/updates",
+  "version": "0.1.0",
+  "description": "Finds the newest ExileWorth release for one platform on GitHub, with caching and back-off.",
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

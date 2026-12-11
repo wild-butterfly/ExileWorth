@@ -74,6 +74,26 @@ xcodebuild -workspace Vaaluation.xcworkspace -scheme Vaaluation-macOS \
   -configuration Debug -destination 'platform=macOS' build
 ```
 
+## Releases and updates
+
+Windows and Mac have separate version lines and tags: `v0.1.29` (Windows,
+asset `ExileWorth-0.1.29-Windows-x64.zip`) and `v0.1.16-macos` (Mac, asset
+`ExileWorth-0.1.16-macOS.zip`). The apps rely on these names to find their own
+updates (`packages/updates`), so keep them exactly.
+
+- **Windows** checks the GitHub releases API and installs the release ZIP
+  itself, verifying the SHA-256 digest GitHub records for the asset. Publishing
+  the release is all that is needed. The unpacked new version installs itself
+  with `ExileWorth.exe --apply-update <pid> <folder>`; every future version must
+  keep accepting those arguments (CI tests them).
+- **Mac** uses Sparkle. Once per machine, run `bash scripts/sparkle-keys.sh`:
+  it creates the EdDSA signing key in your login Keychain and writes the public
+  key to `Info.plist` (commit that, and back up the private key as the script
+  explains). Raise `CFBundleShortVersionString` and `CFBundleVersion` for each
+  release. `npm run release` then signs the notarized ZIP and adds it to
+  `website/appcast.xml`. Publish the GitHub release first, then push the
+  appcast to main so GitHub Pages serves it.
+
 ## Conventions
 
 - Strict TypeScript; discriminated unions over optional-field bags.

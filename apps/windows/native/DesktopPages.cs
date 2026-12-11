@@ -50,6 +50,9 @@ internal sealed class DesktopPages : IDisposable
     }
 
     public Worker Worker { get; } = new();
+    public UpdateService Updates { get; }
+    /// <summary>The user chose to install the available update; the window downloads it and restarts.</summary>
+    public event Action? UpdateRequested;
     public Control Settings { get; }
     public Control Currency { get; }
     public Control Trades { get; }
@@ -69,6 +72,7 @@ internal sealed class DesktopPages : IDisposable
         // PoE 1 only, so it follows the PoE 1 league whichever game is checked.
         Currency = market = new MarketPage(() => poe1League ?? preferred());
         Trades = BuildTrades();
+        Updates = new UpdateService(Worker, () => current.ChecksForUpdates);
         Settings = BuildSettings();
     }
 
@@ -370,6 +374,41 @@ internal sealed class DesktopPages : IDisposable
             SwitchRow(advancedCopy, "Use advanced item copy",
                 "Uses Ctrl + Alt + C for extra modifier details. This may pin the game’s tooltip if Pin Popups uses Alt.")));
 
+        // Updates.
+        var updateText = Ui.Label("", WindowTheme.Sans(9.5f), WindowTheme.Body, wrap: true);
+        updateText.Margin = new Padding(0, 0, 0, 8);
+        var updateNow = new FlatButton(ButtonKind.Primary, "Update now") { Visible = false };
+        var checkNow = new FlatButton(ButtonKind.Secondary, "Check now");
+        var releaseNotes = new FlatButton(ButtonKind.Ghost, "Release notes ↗");
+        var autoCheck = new Toggle { Checked = current.ChecksForUpdates, AccessibleName = "Check for updates automatically" };
+        void ShowUpdates()
+        {
+            updateText.Text = Updates.Describe();
+            var available = Updates.Available;
+            updateNow.Visible = available is not null;
+            updateNow.Text = available is null ? "Update now" : $"Update to {available.Version}";
+            updateNow.Enabled = !Updates.Installing;
+            checkNow.Enabled = !Updates.Checking && !Updates.Installing;
+        }
+        Updates.Changed += ShowUpdates;
+        updateNow.Click += (_, _) => UpdateRequested?.Invoke();
+        checkNow.Click += async (_, _) => await Updates.CheckAsync(manual: true);
+        releaseNotes.Click += (_, _) => Process.Start(new ProcessStartInfo(
+            Updates.Available?.PageUrl ?? Updates.Status?.Latest?.PageUrl ?? UpdateService.ReleasesPage) { UseShellExecute = true });
+        autoCheck.CheckedChanged += (_, _) =>
+        {
+            Apply(current with { UpdateChecks = autoCheck.Checked });
+            if (autoCheck.Checked) _ = Updates.CheckAsync(manual: false);
+            ShowUpdates();
+        };
+        ShowUpdates();
+        stack.Add(Ui.Section("Updates",
+            $"You have ExileWorth {Program.Version}. Updates come from ExileWorth's GitHub releases. ExileWorth checks each download " +
+            "against the checksum GitHub publishes, replaces its own files, and restarts. Your settings stay.",
+            updateText, Ui.Row(updateNow, checkNow, releaseNotes),
+            SwitchRow(autoCheck, "Check for updates automatically",
+                "Asks GitHub for the newest Windows release when ExileWorth starts and every few hours, and tells you when one is ready. No account or personal data is sent.")));
+
         // Data.
         var folder = new FlatButton(ButtonKind.Secondary, "Open settings folder");
         folder.Click += (_, _) =>
@@ -469,6 +508,7 @@ internal sealed class DesktopPages : IDisposable
 
     public void Dispose()
     {
+        Updates.Dispose();
         Worker.Dispose();
         tradeWorker.Dispose();
         Settings.Dispose();

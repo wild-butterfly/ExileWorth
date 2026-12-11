@@ -8,6 +8,7 @@ Key facts:
 - Windows: Windows 11 x64 (preview), portable ZIP with no installer. Path of Exile 1 and Path of Exile 2, with separate leagues per game.
 - Features: in-game item price checks with editable modifier filters, Currency Exchange prices with 24-hour, 7-day and 30-day history, and a trade whisper overlay (Mac).
 - Prices are asking prices from the official trade site, not completed sales. Currency history uses Grinding Gear Games' completed-trade data.
+- Updates: the apps tell users about new versions and update themselves. Windows (from 0.1.29) checks GitHub releases, shows a notification and banner, and Update now downloads the ZIP, verifies its SHA-256 checksum and restarts; it rolls back if files cannot be replaced. Mac (from 0.1.16) uses Sparkle with signed, notarized updates installed in place. Settings → Updates can check now or turn automatic checks off. Older copies need one manual download. Windows and Mac have separate version numbers and release tags (v0.1.29 for Windows, v0.1.16-macos for Mac).
 - Free, open source, no account required. Not affiliated with Grinding Gear Games.
 
 ## Download
