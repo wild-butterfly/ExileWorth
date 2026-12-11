@@ -17,8 +17,8 @@ ExileWorth was formerly called Vaaluation.
 
 | Platform                            | Build                                                                                                                            | Default price check               | Setup                                                                        |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------- |
-| macOS 14+ · Apple silicon and Intel | [Download for Mac](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.15-macos/ExileWorth-0.1.15-macOS.zip)     | <kbd>Control</kbd> + <kbd>D</kbd> | [Mac setup](https://wild-butterfly.github.io/ExileWorth/guides/install/)     |
-| Windows 11 x64 · Preview            | [Download for Windows](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.28/ExileWorth-0.1.28-Windows-x64.zip) | <kbd>Alt</kbd> + <kbd>D</kbd>     | [Windows setup](https://wild-butterfly.github.io/ExileWorth/guides/windows/) |
+| macOS 14+ · Apple silicon and Intel | [Download for Mac](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.16-macos/ExileWorth-0.1.16-macOS.zip)     | <kbd>Control</kbd> + <kbd>D</kbd> | [Mac setup](https://wild-butterfly.github.io/ExileWorth/guides/install/)     |
+| Windows 11 x64 · Preview            | [Download for Windows](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.29/ExileWorth-0.1.29-Windows-x64.zip) | <kbd>Alt</kbd> + <kbd>D</kbd>     | [Windows setup](https://wild-butterfly.github.io/ExileWorth/guides/windows/) |
 
 ## See it in game
 

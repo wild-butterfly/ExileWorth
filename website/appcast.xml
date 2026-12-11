@@ -5,5 +5,16 @@
     <link>https://wild-butterfly.github.io/ExileWorth/appcast.xml</link>
     <description>Signed, notarized updates for ExileWorth on macOS. Sparkle reads this feed; Windows updates come from GitHub releases.</description>
     <language>en</language>
+    <item>
+      <title>ExileWorth 0.1.16</title>
+      <link>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.16-macos</link>
+      <pubDate>Fri, 11 Dec 2026 10:46:08 GMT</pubDate>
+      <sparkle:version>16</sparkle:version>
+      <sparkle:shortVersionString>0.1.16</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.16-macos</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<p>New: ExileWorth now tells you when an update is ready, with a banner in the window, a card in the sidebar and an arrow on the menu-bar icon. Click Update now to install it in place: ExileWorth checks the download's signature, replaces itself and reopens, and your settings and Accessibility permission stay. Check by hand or turn automatic checks off in Settings → Updates.</p><p>New: Path of Exile 2 price checks (preview), with a PoE 1 / PoE 2 switch on the Price Check page and in Settings, and a seller filter: Instant Buyout, In Person, or both.</p><p>New: clearer Accessibility setup. If System Settings already shows ExileWorth switched on but the app still asks, click Reset Permission and allow it again.</p><p>This is the last version you need to download by hand: from 0.1.16 on, updates come to you inside the app. The Mac default shortcut remains Control + D.</p><p>Signed and notarized. Quit ExileWorth fully before replacing the old installation.</p>]]></description>
+      <enclosure url="https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.16-macos/ExileWorth-0.1.16-macOS.zip" length="12351616" type="application/octet-stream" sparkle:edSignature="5AWdfDeBe9XirGaANiMpu/sFDSHDJgj/QFKbghsxod9fs9JhK77tbDUYaOKj88WMUM99yAAkoAMvie38XzNlDA=="/>
+    </item>
   </channel>
 </rss>
