@@ -101,19 +101,19 @@ internal static class Program
 
                 if (sellersCapture)
                 {
-                    await Until(() => FindButton(overlay, "Trade site ↗")?.Current.IsEnabled == true, "PoE 1 result");
-                    InvokeButton(overlay, "Sellers");
+                    await Until(() => FindButton(overlay, "Trade site")?.Current.IsEnabled == true, "PoE 1 result");
+                    InvokeSellers(overlay);
                     await Task.Delay(500);
                     CaptureOverlay(overlay, args[1]);
-                    InvokeButton(overlay, "Sellers"); // close the menu
+                    InvokeSellers(overlay); // close the menu
                     InvokeButton(overlay, "Path of Exile 2");
                     // The fixture answers this re-check late; wait for it to land.
                     await Task.Delay(4000);
-                    await Until(() => FindButton(overlay, "Trade site ↗")?.Current.IsEnabled == true, "PoE 2 result");
-                    InvokeButton(overlay, "Sellers");
+                    await Until(() => FindButton(overlay, "Trade site")?.Current.IsEnabled == true, "PoE 2 result");
+                    InvokeSellers(overlay);
                     await Task.Delay(500);
                     CaptureOverlay(overlay, args[2]);
-                    InvokeButton(overlay, "Sellers");
+                    InvokeSellers(overlay);
                     InvokeButton(overlay, "Path of Exile 1");
                     await Task.Delay(4000);
                     Console.WriteLine("PASS: Captured the sellers menu on the overlay for PoE 1 and PoE 2.");
@@ -438,6 +438,17 @@ internal static class Program
         AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants, new AndCondition(
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
             new PropertyCondition(AutomationElement.NameProperty, name)));
+
+    /// <summary>The sellers chip is named for its choice, e.g. "Sellers: Instant Buyout".</summary>
+    private static void InvokeSellers(nint window)
+    {
+        var button = AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))
+            .Cast<AutomationElement>()
+            .FirstOrDefault(element => element.Current.Name.StartsWith("Sellers", StringComparison.Ordinal))
+            ?? throw new InvalidOperationException("Missing button: Sellers");
+        ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+    }
 
     private static void InvokeButton(nint window, string name)
     {
