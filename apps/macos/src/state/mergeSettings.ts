@@ -24,6 +24,9 @@ export function settingsFromJSON(json: string | null): AppSettings {
       ...merged,
       game: normalizeGame(merged.game),
       listingStatus: isListingStatus(merged.listingStatus) ? merged.listingStatus : null,
+      poe2ListingStatus: isListingStatus(merged.poe2ListingStatus)
+        ? merged.poe2ListingStatus
+        : null,
     };
   } catch {
     return DEFAULT_SETTINGS;

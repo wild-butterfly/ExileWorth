@@ -48,10 +48,15 @@ export interface AppSettings {
    */
   readonly poe2LeagueId: string | null;
   /**
-   * Which sellers price checks count: Instant Buyout, In Person or both.
-   * Null uses the game's default (Instant Buyout on PoE 2, both on PoE 1).
+   * Which sellers Path of Exile 1 price checks count: Instant Buyout, In
+   * Person or both. Null uses the game's default (both on PoE 1).
    */
   readonly listingStatus: ListingStatus | null;
+  /**
+   * The same choice for Path of Exile 2, kept apart so each game remembers
+   * its own. Null uses the PoE 2 default, Instant Buyout.
+   */
+  readonly poe2ListingStatus: ListingStatus | null;
   readonly copyModifiers: CopyModifiers;
   /**
    * Watch the client log for trade whispers. Off by default: the log also
@@ -87,6 +92,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   leagueId: null,
   poe2LeagueId: null,
   listingStatus: null,
+  poe2ListingStatus: null,
   copyModifiers: 'control-option',
   tradeWhispersEnabled: false,
   showOverlayOnTradeWhisper: true,
@@ -146,11 +152,19 @@ export function leagueChange(
 
 /** The listing filter in effect for the current game. */
 export function effectiveListingStatus(
-  settings: Pick<AppSettings, 'game' | 'listingStatus'>,
+  settings: Pick<AppSettings, 'game' | 'listingStatus' | 'poe2ListingStatus'>,
 ): ListingStatus {
-  return isListingStatus(settings.listingStatus)
-    ? settings.listingStatus
-    : defaultListingStatus(settings.game);
+  const chosen =
+    settings.game === 'poe2' ? settings.poe2ListingStatus : settings.listingStatus;
+  return isListingStatus(chosen) ? chosen : defaultListingStatus(settings.game);
+}
+
+/** The settings change that records a seller filter for one game only. */
+export function listingStatusChange(
+  game: Game,
+  status: ListingStatus,
+): Pick<AppSettings, 'listingStatus'> | Pick<AppSettings, 'poe2ListingStatus'> {
+  return game === 'poe2' ? { poe2ListingStatus: status } : { listingStatus: status };
 }
 
 /** Settings written by older versions have no game; they were PoE 1. */

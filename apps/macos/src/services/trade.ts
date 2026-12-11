@@ -17,7 +17,8 @@ export const USER_AGENT = `ExileWorth/${APP_VERSION} (+${PROJECT_URL})`;
 
 /** One client per game: catalogues, caches and rate limits are separate. */
 const clients = new Map<Game, TradeClient>();
-let historyClient: CurrencyHistoryClient | null = null;
+/** Each game's completed-trade history is a separate GGG feed and cache. */
+const historyClients = new Map<Game, CurrencyHistoryClient>();
 
 /** A fetch that gives up after 15 seconds, so a stalled request never hangs the UI. */
 const timedFetch: FetchLike = async (url, options) => {
@@ -40,31 +41,41 @@ const timedFetch: FetchLike = async (url, options) => {
   }
 };
 
-export function getCurrencyHistoryClient(): CurrencyHistoryClient {
-  historyClient ??= new CurrencyHistoryClient({
-    userAgent: USER_AGENT,
-    fetch: timedFetch,
-  });
-  return historyClient;
+export function getCurrencyHistoryClient(game: Game = 'poe1'): CurrencyHistoryClient {
+  let client = historyClients.get(game);
+  if (client === undefined) {
+    client = new CurrencyHistoryClient({
+      userAgent: USER_AGENT,
+      fetch: timedFetch,
+      game,
+    });
+    historyClients.set(game, client);
+  }
+  return client;
 }
 
-let marketCatalog: Promise<MarketCatalog> | null = null;
+const marketCatalogs = new Map<Game, Promise<MarketCatalog>>();
 
 /**
  * Item names (the community RePoE table, GGG-owned game data downloaded at
- * runtime, never bundled) and GGG's catalogue, loaded once per session.
+ * runtime, never bundled) and GGG's catalogue, loaded once per session for
+ * each game: PoE 2 has its own ids, names and trade catalogue.
  */
-export function getMarketCatalog(): Promise<MarketCatalog> {
-  marketCatalog ??= loadMarketCatalog(
-    timedFetch,
-    USER_AGENT,
-    // Market history is Path of Exile 1 data.
-    getTradeClient('poe1').getStaticData(),
-  ).catch((error: unknown) => {
-    marketCatalog = null;
-    throw error;
-  });
-  return marketCatalog;
+export function getMarketCatalog(game: Game = 'poe1'): Promise<MarketCatalog> {
+  let catalog = marketCatalogs.get(game);
+  if (catalog === undefined) {
+    catalog = loadMarketCatalog(
+      timedFetch,
+      USER_AGENT,
+      getTradeClient(game).getStaticData(),
+      game,
+    ).catch((error: unknown) => {
+      marketCatalogs.delete(game);
+      throw error;
+    });
+    marketCatalogs.set(game, catalog);
+  }
+  return catalog;
 }
 
 export function getTradeClient(game: Game = 'poe1'): TradeClient {

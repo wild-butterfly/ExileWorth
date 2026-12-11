@@ -1,6 +1,7 @@
 import Foundation
 
-/// Tails the Path of Exile client log and reports newly appended lines.
+/// Tails the client log of the chosen game (Path of Exile 1 or 2) and reports
+/// newly appended lines, tagged with that game so the two never mix.
 ///
 /// Privacy: this class only reads and forwards raw lines; deciding what is a
 /// trade whisper (and discarding everything else) happens in TypeScript. It
@@ -8,13 +9,17 @@ import Foundation
 final class GameLogWatcher {
   static let shared = GameLogWatcher()
 
-  /// Locations the macOS client writes its log to, most likely first.
-  private static let candidatePaths: [String] = [
-    "~/Library/Application Support/Path of Exile/Cache/Logs/Client.txt",
-    "~/Library/Application Support/Path of Exile/logs/Client.txt",
-    "~/Library/Application Support/Steam/steamapps/common/Path of Exile/Cache/Logs/Client.txt",
-    "~/Library/Application Support/Steam/steamapps/common/Path of Exile/logs/Client.txt",
-  ]
+  /// Locations each game's macOS client writes its log to, most likely first.
+  /// Path of Exile 2 installs beside PoE 1 in a "Path of Exile 2" folder.
+  static func candidatePaths(for game: String) -> [String] {
+    let folder = game == "poe2" ? "Path of Exile 2" : "Path of Exile"
+    return [
+      "~/Library/Application Support/\(folder)/Cache/Logs/Client.txt",
+      "~/Library/Application Support/\(folder)/logs/Client.txt",
+      "~/Library/Application Support/Steam/steamapps/common/\(folder)/Cache/Logs/Client.txt",
+      "~/Library/Application Support/Steam/steamapps/common/\(folder)/logs/Client.txt",
+    ]
+  }
 
   private var handle: FileHandle?
   private var source: DispatchSourceFileSystemObject?
@@ -22,8 +27,8 @@ final class GameLogWatcher {
   private var partial = ""
   private let queue = DispatchQueue(label: "com.vaaluation.gamelog")
 
-  /// Called on the main queue with each newly appended line.
-  var onLines: (([String]) -> Void)?
+  /// Called on the main queue with newly appended lines and their game.
+  var onLines: (([String], String) -> Void)?
 
   private init() {}
 
@@ -36,7 +41,7 @@ final class GameLogWatcher {
                       options: .regularExpression) != nil
   }
 
-  static func resolveLogPath() -> String? {
+  static func resolveLogPath(for game: String) -> String? {
     // Testing seam: point the watcher at a scratch file so the whole path
     // can be exercised without writing to the game's own log.
     if let override = ProcessInfo.processInfo.environment["VAALUATION_LOG_PATH"],
@@ -44,7 +49,7 @@ final class GameLogWatcher {
     {
       return override
     }
-    if let folder = GameLocator.runningGame()?.bundleURL?.deletingLastPathComponent() {
+    if let folder = GameLocator.runningGame(for: game)?.bundleURL?.deletingLastPathComponent() {
       for relativePath in ["Cache/Logs/Client.txt", "logs/Client.txt"] {
         let path = folder.appendingPathComponent(relativePath).path
         if FileManager.default.isReadableFile(atPath: path) {
@@ -52,7 +57,7 @@ final class GameLogWatcher {
         }
       }
     }
-    return candidatePaths
+    return candidatePaths(for: game)
       .map { ($0 as NSString).expandingTildeInPath }
       .compactMap { path -> (path: String, modified: Date)? in
         guard FileManager.default.isReadableFile(atPath: path),
@@ -65,20 +70,28 @@ final class GameLogWatcher {
   }
 
   private(set) var currentPath: String?
+  /// The game whose log is watched: "poe1" or "poe2".
+  private(set) var game = "poe1"
   var isWatching: Bool { source != nil }
 
+  /// Watches the chosen game's log. Switching games moves to the other log,
+  /// so whispers from one game never reach the other's trade list.
   @discardableResult
-  func start() -> Bool {
-    guard let path = Self.resolveLogPath() else {
+  func start(game: String) -> Bool {
+    guard let path = Self.resolveLogPath(for: game) else {
+      // Never keep tailing the other game's log after a switch.
+      if source != nil && self.game != game { stop() }
       LogStore.shared.append(
         level: "warn",
         scope: "gamelog",
-        message: "Could not find the Path of Exile client log."
+        message: game == "poe2"
+          ? "Could not find the Path of Exile 2 client log."
+          : "Could not find the Path of Exile client log."
       )
       return false
     }
 
-    if source != nil && currentPath == path { return true }
+    if source != nil && currentPath == path && self.game == game { return true }
     guard let handle = FileHandle(forReadingAtPath: path) else {
       LogStore.shared.append(
         level: "warn",
@@ -90,6 +103,7 @@ final class GameLogWatcher {
 
     if source != nil { stop() }
     currentPath = path
+    self.game = game
     self.handle = handle
     // Start at the end: past conversations are not ours to read.
     offset = (try? handle.seekToEnd()) ?? 0
@@ -157,9 +171,10 @@ final class GameLogWatcher {
 
     let complete = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
     guard !complete.isEmpty else { return }
+    let game = self.game
 
     DispatchQueue.main.async { [weak self] in
-      self?.onLines?(complete)
+      self?.onLines?(complete, game)
     }
   }
 }

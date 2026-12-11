@@ -13,10 +13,10 @@ final class VLTradeModule: NSObject {
     rejecter reject: @escaping RCTPromiseRejectBlock
   ) {
     DispatchQueue.main.async {
-      GameLogWatcher.shared.onLines = { lines in
-        VLEventsModule.emitLogLines(lines)
+      GameLogWatcher.shared.onLines = { lines, game in
+        VLEventsModule.emitLogLines(lines, game: game)
       }
-      if GameLogWatcher.shared.start() {
+      if GameLogWatcher.shared.start(game: SettingsStore.shared.game) {
         resolve(GameLogWatcher.shared.currentPath)
       } else {
         reject(
@@ -47,32 +47,37 @@ final class VLTradeModule: NSObject {
 
   /// Trade history is stored locally so it survives a restart. It holds only
   /// recognized trade requests — never other chat — and is never uploaded.
-  private var historyURL: URL {
+  /// Each game keeps its own file; PoE 1 keeps the original one, so history
+  /// recorded before PoE 2 support stays PoE 1 history.
+  static func historyURL(game: String) -> URL {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     let dir = base.appendingPathComponent("Vaaluation", isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    return dir.appendingPathComponent("trade-history.json")
+    return dir.appendingPathComponent(
+      game == "poe2" ? "trade-history-poe2.json" : "trade-history.json")
   }
 
-  @objc(loadHistory:rejecter:)
+  @objc(loadHistory:resolver:rejecter:)
   func loadHistory(
-    _ resolve: @escaping RCTPromiseResolveBlock,
+    _ game: String,
+    resolver resolve: @escaping RCTPromiseResolveBlock,
     rejecter _: @escaping RCTPromiseRejectBlock
   ) {
-    let url = historyURL
+    let url = Self.historyURL(game: game)
     DispatchQueue.global(qos: .utility).async {
       let text = (try? String(contentsOf: url, encoding: .utf8)) ?? nil
       DispatchQueue.main.async { resolve(text) }
     }
   }
 
-  @objc(saveHistory:resolver:rejecter:)
+  @objc(saveHistory:json:resolver:rejecter:)
   func saveHistory(
-    _ json: String,
+    _ game: String,
+    json: String,
     resolver resolve: @escaping RCTPromiseResolveBlock,
     rejecter reject: @escaping RCTPromiseRejectBlock
   ) {
-    let url = historyURL
+    let url = Self.historyURL(game: game)
     DispatchQueue.global(qos: .utility).async {
       do {
         try json.write(to: url, atomically: true, encoding: .utf8)
@@ -88,13 +93,14 @@ final class VLTradeModule: NSObject {
   /// Appends one completed request, keeping the newest first and ignoring a
   /// request already recorded. Done natively so concurrent writes from more
   /// than one window cannot clobber each other.
-  @objc(appendHistory:resolver:rejecter:)
+  @objc(appendHistory:json:resolver:rejecter:)
   func appendHistory(
-    _ json: String,
+    _ game: String,
+    json: String,
     resolver resolve: @escaping RCTPromiseResolveBlock,
     rejecter reject: @escaping RCTPromiseRejectBlock
   ) {
-    let url = historyURL
+    let url = Self.historyURL(game: game)
     DispatchQueue.global(qos: .utility).async {
       guard
         let entryData = json.data(using: .utf8),
@@ -133,26 +139,28 @@ final class VLTradeModule: NSObject {
     }
   }
 
-  @objc(clearHistory:rejecter:)
+  @objc(clearHistory:resolver:rejecter:)
   func clearHistory(
-    _ resolve: @escaping RCTPromiseResolveBlock,
+    _ game: String,
+    resolver resolve: @escaping RCTPromiseResolveBlock,
     rejecter _: @escaping RCTPromiseRejectBlock
   ) {
-    let url = historyURL
+    let url = Self.historyURL(game: game)
     DispatchQueue.global(qos: .utility).async {
       try? FileManager.default.removeItem(at: url)
       DispatchQueue.main.async { resolve(nil) }
     }
   }
 
-  /// Log lines that arrived before React was listening.
-  @objc(drainPendingLines:rejecter:)
+  /// Log lines of one game that arrived before React was listening.
+  @objc(drainPendingLines:resolver:rejecter:)
   func drainPendingLines(
-    _ resolve: @escaping RCTPromiseResolveBlock,
+    _ game: String,
+    resolver resolve: @escaping RCTPromiseResolveBlock,
     rejecter _: @escaping RCTPromiseRejectBlock
   ) {
     DispatchQueue.main.async {
-      resolve(VLEventsModule.drainPendingLines())
+      resolve(VLEventsModule.drainPendingLines(game: game))
     }
   }
 

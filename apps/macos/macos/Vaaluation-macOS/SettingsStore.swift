@@ -41,6 +41,12 @@ final class SettingsStore {
     return object[key] as? String
   }
 
+  /// Which game the user chose: "poe1" (also for settings saved before PoE 2
+  /// support) or "poe2".
+  var game: String {
+    stringField("game") == "poe2" ? "poe2" : "poe1"
+  }
+
   /// Whether the user has opted into watching the client log.
   var tradeWhispersEnabled: Bool {
     boolField("tradeWhispersEnabled")

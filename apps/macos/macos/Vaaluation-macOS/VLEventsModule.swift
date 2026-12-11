@@ -10,7 +10,7 @@ final class VLEventsModule: RCTEventEmitter {
   private static var pendingRoute: String?
   /// Log lines seen before any React root attached. Bounded: this is a live
   /// tail, not a backlog to replay in full.
-  private static var pendingLines: [String] = []
+  private static var pendingLines: [(line: String, game: String)] = []
   private static let maxPendingLines = 200
   private static var pendingShowTrades = false
 
@@ -22,7 +22,10 @@ final class VLEventsModule: RCTEventEmitter {
   override static func requiresMainQueueSetup() -> Bool { false }
 
   override func supportedEvents() -> [String] {
-    ["vl:navigate", "vl:hotkey", "vl:permissions", "vl:item-copied", "vl:overlay", "vl:log-lines", "vl:show-trades", "vl:update-status"]
+    [
+      "vl:navigate", "vl:hotkey", "vl:permissions", "vl:item-copied", "vl:overlay", "vl:log-lines",
+      "vl:show-trades", "vl:update-status", "vl:settings",
+    ]
   }
 
   override func startObserving() {
@@ -75,15 +78,17 @@ final class VLEventsModule: RCTEventEmitter {
 
   /// Raw client-log lines. JS keeps only recognized trade whispers and
   /// discards everything else, so ordinary chat never leaves native memory.
-  static func emitLogLines(_ lines: [String]) {
+  /// Each batch carries its game ("poe1" or "poe2"); JS shows only the
+  /// chosen game's trades.
+  static func emitLogLines(_ lines: [String], game: String) {
     // Always retained, whether or not anyone is listening right now: a window
     // opened a moment later must still see what just arrived.
-    pendingLines.append(contentsOf: lines)
+    pendingLines.append(contentsOf: lines.map { (line: $0, game: game) })
     if pendingLines.count > maxPendingLines {
       pendingLines.removeFirst(pendingLines.count - maxPendingLines)
     }
     guard let instance = shared, instance.hasListeners else { return }
-    instance.sendEvent(withName: "vl:log-lines", body: ["lines": lines])
+    instance.sendEvent(withName: "vl:log-lines", body: ["lines": lines, "game": game])
   }
 
   /// Asks the overlay to bring its Trades tab forward. Also latched, so a
@@ -97,14 +102,21 @@ final class VLEventsModule: RCTEventEmitter {
   /// Recent log lines, kept rather than consumed. Every React root gets the
   /// same view, so a window opened after a line arrived still catches up;
   /// duplicates are filtered by request identity on the JavaScript side.
-  static func drainPendingLines() -> [String] {
-    return pendingLines
+  static func drainPendingLines(game: String) -> [String] {
+    return pendingLines.filter { $0.game == game }.map(\.line)
   }
 
   static func consumePendingShowTrades() -> Bool {
     let value = pendingShowTrades
     pendingShowTrades = false
     return value
+  }
+
+  /// Fired after any window saved settings, so every React root (the desktop
+  /// window and the overlay) follows a change made in the other one.
+  static func emitSettings(json: String) {
+    guard let instance = shared, instance.hasListeners else { return }
+    instance.sendEvent(withName: "vl:settings", body: ["json": json])
   }
 
   /// Fired when permission state may have changed (app became active).

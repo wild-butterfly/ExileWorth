@@ -21,12 +21,15 @@ import type {
 import {
   CHAOS_ID,
   DIVINE_ID,
-  MARKET_CATEGORIES,
+  EXALTED_ID,
   inUnit,
   loadItemHistory,
   loadMarket,
+  marketProfile,
 } from '@vaaluation/trade-client';
-import { resolveLeagueId } from '@vaaluation/shared-types';
+import type { MarketProfile } from '@vaaluation/trade-client';
+import { gameLabel, resolveLeagueId, selectedLeagueId } from '@vaaluation/shared-types';
+import type { Game } from '@vaaluation/shared-types';
 import {
   alpha,
   borders,
@@ -45,15 +48,25 @@ import { useLeagues } from '../hooks/useLeagues';
 import { getCurrencyHistoryClient, getMarketCatalog } from '../services/trade';
 import { HistoryPlot } from '../components/CurrencyHistoryPanel';
 
-const EXALTED_ID = 'Metadata/Items/Currency/CurrencyAddModToRare';
 const MIRROR_ID = 'Metadata/Items/Currency/CurrencyDuplicate';
-const FAVOURITE_UNITS: readonly { id: string; label: string }[] = [
-  { id: 'auto', label: 'Auto (Chaos or Divine)' },
-  { id: CHAOS_ID, label: 'Chaos Orb' },
-  { id: DIVINE_ID, label: 'Divine Orb' },
-  { id: EXALTED_ID, label: 'Exalted Orb' },
-  { id: MIRROR_ID, label: 'Mirror of Kalandra' },
-];
+/** The units offered first, in each game's own order of importance. */
+const FAVOURITE_UNITS: Readonly<Record<Game, readonly { id: string; label: string }[]>> =
+  {
+    poe1: [
+      { id: 'auto', label: 'Auto (Chaos or Divine)' },
+      { id: CHAOS_ID, label: 'Chaos Orb' },
+      { id: DIVINE_ID, label: 'Divine Orb' },
+      { id: EXALTED_ID, label: 'Exalted Orb' },
+      { id: MIRROR_ID, label: 'Mirror of Kalandra' },
+    ],
+    poe2: [
+      { id: 'auto', label: 'Auto (Exalted or Divine)' },
+      { id: EXALTED_ID, label: 'Exalted Orb' },
+      { id: DIVINE_ID, label: 'Divine Orb' },
+      { id: CHAOS_ID, label: 'Chaos Orb' },
+      { id: MIRROR_ID, label: 'Mirror of Kalandra' },
+    ],
+  };
 
 type Sort = 'price' | 'volume' | 'change' | 'name';
 
@@ -78,10 +91,14 @@ export function CurrencyScreen() {
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const { settings } = useSettings();
-  // GGG's completed-trade history is published for Path of Exile 1 only, so
-  // this page always shows PoE 1 leagues, whichever game price checks use.
-  const { leagues } = useLeagues('poe1');
-  const league = resolveLeagueId(leagues, settings.leagueId);
+  // Each game has its own exchange, leagues, items and everyday unit, so the
+  // page follows the game switch and never mixes the two.
+  const game = settings.game;
+  const profile = marketProfile(game);
+  const base = profile.baseId;
+  const favourites = FAVOURITE_UNITS[game];
+  const { leagues } = useLeagues(game);
+  const league = resolveLeagueId(leagues, selectedLeagueId(settings));
 
   const [period, setPeriod] = useState<MarketPeriod>('24h');
   const [unit, setUnit] = useState('auto');
@@ -90,12 +107,29 @@ export function CurrencyScreen() {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('price');
   const [descending, setDescending] = useState(true);
-  const [snapshot, setSnapshot] = useState<MarketSnapshot | null>(null);
-  const [chaosIcon, setChaosIcon] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<MarketSnapshot | null>(null);
+  const [baseIcon, setBaseIcon] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<MarketRow | null>(null);
   const revision = useRef(0);
+  // A snapshot of the other game is never shown, not even for one frame.
+  const snapshot = loaded?.game === game ? loaded : null;
+
+  // Switching games starts the page over: units, categories and the open item
+  // belong to the game they were chosen in.
+  useEffect(() => {
+    revision.current++;
+    setLoaded(null);
+    setBaseIcon(null);
+    setOpen(null);
+    setUnit('auto');
+    setUnitOpen(false);
+    setCategory('All');
+    setQuery('');
+    setError(null);
+    setLoading(false);
+  }, [game]);
 
   const refresh = useCallback(async () => {
     if (league === null) return;
@@ -103,48 +137,49 @@ export function CurrencyScreen() {
     setLoading(true);
     setError(null);
     try {
-      const catalog = await getMarketCatalog();
+      const catalog = await getMarketCatalog(game);
       const result = await loadMarket(
-        getCurrencyHistoryClient(),
+        getCurrencyHistoryClient(game),
         catalog,
         league,
         period,
         () => requested !== revision.current,
       );
       if (requested !== revision.current) return;
-      setSnapshot(result);
-      setChaosIcon(catalog.item(CHAOS_ID).icon);
+      setLoaded(result);
+      setBaseIcon(catalog.item(base).icon);
     } catch (cause: unknown) {
       if (requested === revision.current)
         setError(cause instanceof Error ? cause.message : 'Prices could not be loaded.');
     } finally {
       if (requested === revision.current) setLoading(false);
     }
-  }, [league, period]);
+  }, [game, base, league, period]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  /** Chaos value of every unit; Chaos itself is 1. */
+  /** Base-unit value of every unit (Chaos in PoE 1, Exalted in PoE 2); the base is 1. */
   const rates = useMemo(() => {
-    const map = new Map<string, number>([[CHAOS_ID, 1]]);
+    const map = new Map<string, number>([[base, 1]]);
     for (const row of snapshot?.rows ?? []) map.set(row.item.id, row.chaos);
     return map;
-  }, [snapshot]);
+  }, [snapshot, base]);
   const iconOf = useCallback(
     (id: string) =>
-      id === CHAOS_ID
-        ? chaosIcon
+      id === base
+        ? baseIcon
         : (snapshot?.rows.find((row) => row.item.id === id)?.item.icon ?? null),
-    [snapshot, chaosIcon],
+    [snapshot, baseIcon, base],
   );
   const nameOf = useCallback(
     (id: string) =>
-      id === CHAOS_ID
-        ? 'Chaos Orb'
-        : (snapshot?.rows.find((row) => row.item.id === id)?.item.name ?? 'Chaos Orb'),
-    [snapshot],
+      id === base
+        ? profile.baseName
+        : (snapshot?.rows.find((row) => row.item.id === id)?.item.name ??
+          profile.baseName),
+    [snapshot, base, profile],
   );
 
   const counts = useMemo(() => {
@@ -180,15 +215,15 @@ export function CurrencyScreen() {
         .filter(
           (row) =>
             row.item.category === 'Currency' &&
-            !FAVOURITE_UNITS.some((favourite) => favourite.id === row.item.id),
+            !favourites.some((favourite) => favourite.id === row.item.id),
         )
         .sort((a, b) => a.item.name.localeCompare(b.item.name)),
-    [snapshot],
+    [snapshot, favourites],
   );
   const unitLabel =
     unit === 'auto'
       ? 'Auto'
-      : (FAVOURITE_UNITS.find((entry) => entry.id === unit)?.label ?? nameOf(unit));
+      : (favourites.find((entry) => entry.id === unit)?.label ?? nameOf(unit));
 
   const chooseSort = (next: Sort) => {
     setDescending(next === sort ? !descending : next !== 'name');
@@ -207,13 +242,11 @@ export function CurrencyScreen() {
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={styles.heading}>
-            Currency{settings.game === 'poe2' ? ' · Path of Exile 1 market' : ''}
-          </Text>
+          <Text style={styles.heading}>Currency · {gameLabel(game)}</Text>
           <Text style={styles.meta} numberOfLines={1}>
             {error ??
               (snapshot === null
-                ? 'Loading completed trades from GGG…'
+                ? `Loading ${gameLabel(game)} completed trades from GGG…`
                 : `${snapshot.league} · ${snapshot.rows.length.toLocaleString()} items · completed trades to ${updated}${snapshot.failedHours > 0 ? ` · ${snapshot.failedHours} hour(s) unavailable` : ''}`)}
           </Text>
         </View>
@@ -235,12 +268,12 @@ export function CurrencyScreen() {
           {unitOpen ? (
             <ScrollView style={styles.menu}>
               {[
-                ...FAVOURITE_UNITS,
+                ...favourites,
                 ...otherUnits.map((row) => ({ id: row.item.id, label: row.item.name })),
               ]
                 .filter(
                   (entry) =>
-                    entry.id === 'auto' || entry.id === CHAOS_ID || rates.has(entry.id),
+                    entry.id === 'auto' || entry.id === base || rates.has(entry.id),
                 )
                 .map((entry) => (
                   <Pressable
@@ -303,6 +336,7 @@ export function CurrencyScreen() {
         <MarketDetail
           row={snapshot.rows.find((row) => row.item.id === open.item.id) ?? open}
           league={snapshot.league}
+          profile={profile}
           unit={unit}
           rates={rates}
           iconOf={iconOf}
@@ -316,7 +350,7 @@ export function CurrencyScreen() {
             style={styles.categories}
             contentContainerStyle={styles.categoriesContent}
           >
-            {[{ id: 'All', label: 'All items' }, ...MARKET_CATEGORIES]
+            {[{ id: 'All', label: 'All items' }, ...profile.categories]
               .filter((entry) => entry.id === 'All' || (counts.get(entry.id) ?? 0) > 0)
               .map((entry) => {
                 const active = category === entry.id;
@@ -418,7 +452,8 @@ export function CurrencyScreen() {
                 renderItem={({ item: row }) => (
                   <MarketRowView
                     row={row}
-                    price={inUnit(row.chaos, unit, rates)}
+                    price={inUnit(row.chaos, unit, rates, base)}
+                    baseShort={profile.baseShort}
                     iconOf={iconOf}
                     onPress={() => setOpen(row)}
                     styles={styles}
@@ -430,8 +465,9 @@ export function CurrencyScreen() {
         </View>
       )}
       <Text style={styles.footnote}>
-        Prices are GGG's completed Currency Exchange trades over the last 24 hours,
-        volume-weighted. Item names: RePoE game data. Thinly traded items move more.
+        Prices are GGG's completed {gameLabel(game)} Currency Exchange trades over the
+        last 24 hours, volume-weighted, in {profile.baseName}s unless you choose another
+        unit. Item names: RePoE game data. Thinly traded items move more.
       </Text>
     </View>
   );
@@ -475,12 +511,14 @@ function SortHead({
 function MarketRowView({
   row,
   price,
+  baseShort,
   iconOf,
   onPress,
   styles,
 }: {
   row: MarketRow;
   price: { amount: number; unit: string } | null;
+  baseShort: string;
   iconOf: (id: string) => string | null;
   onPress: () => void;
   styles: Styles;
@@ -508,7 +546,9 @@ function MarketRowView({
         {unitIcon ? (
           <Image source={{ uri: unitIcon }} style={styles.unitIcon} />
         ) : price ? (
-          <Text style={styles.unitText}>{price.unit === DIVINE_ID ? 'div' : 'c'}</Text>
+          <Text style={styles.unitText}>
+            {price.unit === DIVINE_ID ? 'div' : baseShort}
+          </Text>
         ) : null}
       </View>
       <Text style={[styles.volume, styles.colVolume]}>{formatVolume(row.volume)}</Text>
@@ -585,6 +625,7 @@ function Sparkline({
 function MarketDetail({
   row,
   league,
+  profile,
   unit,
   rates,
   iconOf,
@@ -594,6 +635,7 @@ function MarketDetail({
 }: {
   row: MarketRow;
   league: string;
+  profile: MarketProfile;
   unit: string;
   rates: ReadonlyMap<string, number>;
   iconOf: (id: string) => string | null;
@@ -605,17 +647,18 @@ function MarketDetail({
   const [points, setPoints] = useState<ItemHistoryPoint[] | null>(null);
   const [failed, setFailed] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  // The chart needs a fixed unit: Auto resolves to Divine or Chaos for this item.
-  const resolved = inUnit(row.chaos, unit, rates)?.unit ?? CHAOS_ID;
-  const chartUnit = resolved === row.item.id ? CHAOS_ID : resolved;
-  const price = inUnit(row.chaos, chartUnit, rates);
+  const base = profile.baseId;
+  // The chart needs a fixed unit: Auto resolves to Divine or the base unit.
+  const resolved = inUnit(row.chaos, unit, rates, base)?.unit ?? base;
+  const chartUnit = resolved === row.item.id ? base : resolved;
+  const price = inUnit(row.chaos, chartUnit, rates, base);
 
   useEffect(() => {
     let cancelled = false;
     setPoints(null);
     setError(null);
     loadItemHistory(
-      getCurrencyHistoryClient(),
+      getCurrencyHistoryClient(profile.game),
       league,
       row.item.id,
       chartUnit,
@@ -634,11 +677,11 @@ function MarketDetail({
     return () => {
       cancelled = true;
     };
-  }, [league, row.item.id, chartUnit, period]);
+  }, [profile.game, league, row.item.id, chartUnit, period]);
 
   const divine = rates.get(DIVINE_ID);
   const category =
-    MARKET_CATEGORIES.find((entry) => entry.id === row.item.category)?.label ??
+    profile.categories.find((entry) => entry.id === row.item.category)?.label ??
     row.item.category;
   const plotted: HistoryPoint[] = (points ?? []).map((point) => ({
     at: point.at,
@@ -678,7 +721,7 @@ function MarketDetail({
         ) : null}
       </View>
       <Text style={styles.stats}>
-        {formatAmount(row.chaos)} Chaos
+        {formatAmount(row.chaos)} {profile.baseName.replace(' Orb', '')}
         {divine ? ` · ${formatAmount(row.chaos / divine)} Divine` : ''} ·{' '}
         {row.volume.toLocaleString()} traded in 24h · {formatChange(row.change)} over the
         table period

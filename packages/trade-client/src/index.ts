@@ -79,6 +79,7 @@ export {
 } from './priceFilters';
 export {
   CurrencyHistoryClient,
+  historyDigestUrl,
   historyHours,
   parseHistoryDigest,
   historyPoint,
@@ -87,9 +88,15 @@ export type { HistoryPeriod, HistoryPoint, CurrencyHistory } from './history';
 export {
   CHAOS_ID,
   DIVINE_ID,
+  EXALTED_ID,
   MARKET_CATEGORIES,
+  POE1_MARKET,
+  POE2_MARKET,
+  POE2_MARKET_CATEGORIES,
   REPOE_BASE_ITEMS_URL,
+  REPOE_POE2_BASE_ITEMS_URL,
   MarketCatalog,
+  marketProfile,
   inUnit,
   loadItemHistory,
   loadMarket,
@@ -102,6 +109,7 @@ export type {
   ItemHistoryPoint,
   MarketItem,
   MarketPeriod,
+  MarketProfile,
   MarketRow,
   MarketSnapshot,
 } from './market';
