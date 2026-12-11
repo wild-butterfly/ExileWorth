@@ -24,9 +24,12 @@ internal sealed class PriceWindow : Form
     private readonly Worker worker = new();
     private readonly GamePriceOverlay overlay;
     private Listing[] currentListings = [];
-    private readonly string settingsPath = Path.Combine(
+    /// <summary>Each game remembers its own league: PoE 1 keeps the original file.</summary>
+    private static string LeaguePath(string game) => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Vaaluation", "league.txt");
+        "Vaaluation", game == "poe2" ? "league-poe2.txt" : "league.txt");
+    private string settingsPath => LeaguePath(game);
+    private string game = "poe1";
     private DesktopPreferences preferences;
     private readonly DesktopPages pages;
     private readonly Panel pageHost = new() { Dock = DockStyle.Fill, BackColor = WindowTheme.Background };
@@ -57,10 +60,10 @@ internal sealed class PriceWindow : Form
 
     public PriceWindow()
     {
-        try { if (File.Exists(settingsPath)) preferred = File.ReadAllText(settingsPath).Trim(); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-
         preferences = DesktopPreferences.Load();
+        game = preferences.GameId;
+        preferred = ReadLeague(game);
+
         WindowTheme.ApplyTheme(preferences.Theme, notify: false);
         Text = "ExileWorth";
         StartPosition = FormStartPosition.CenterScreen;
@@ -85,7 +88,7 @@ internal sealed class PriceWindow : Form
         listings.RowClicked += (index, _) => CopyWhisper(listings.Listings[index]);
 
         pricePage = BuildPricePage();
-        pages = new DesktopPages(preferences, SavePreferences, () => preferred, SelectLeague, () => preferences);
+        pages = new DesktopPages(preferences, SavePreferences, () => ReadLeague("poe1"), SelectLeague, () => preferences, SelectGame);
         overlay = new GamePriceOverlay((id, selected, minimums) => _ = SelectCurrencyAsync(id, selected, minimums),
             (selected, minimums) => _ = RunAsync(() => CheckAsync(null, currentFilters.Length == 0 ? null : selected, minimums)), () => preferences);
 
@@ -531,6 +534,7 @@ internal sealed class PriceWindow : Form
         string title = itemName ?? (hasItem ? "Unknown item" : "No item checked yet");
         hero.Show(title, exchange is not null ? meta : statusText, typical, total, exchange is not null);
         listings.Exchange = exchange is not null;
+        listings.ExchangeUnit = exchange?.Unit ?? "chaos";
         pricesHeading.Text = exchange is null ? "TRADE LISTINGS" : "EXCHANGE OFFERS";
         modifiersHeading.Text = exchange is null ? "MATCH MODIFIERS" : "EXCHANGE INFO";
         currencyFilter.Visible = exchange is null;
@@ -539,12 +543,13 @@ internal sealed class PriceWindow : Form
         listingHint.Text = currentListings.Any(listing => listing.Whisper is not null)
             ? "Click a listing to copy its whisper." : "";
         if (!ReferenceEquals(listings.Listings, currentListings)) listings.Listings = currentListings;
-        listings.Placeholder = busy ? "Searching…" : exchange?.Item.Id == "chaos" ? "Chaos is the reference currency: 1 Chaos Orb = 1 chaos." : exchange is not null ? "No exchange offers in Chaos. The source remains Exchange; try again later." : hasItem ? "No asking prices matched. Try fewer modifiers or All currencies."
+        listings.Placeholder = busy ? "Searching…" : exchange is not null && exchange.Item.Id == exchange.Unit ? ReferenceText(exchange) : exchange is not null ? $"No exchange offers in {UnitName(exchange.Unit)}. The source remains Exchange; try again later." : hasItem ? "No asking prices matched. Try fewer modifiers or All currencies."
             : "Listings appear here after a price check.";
         if (overlay.Visible)
         {
             overlay.Present(new PriceView(itemName ?? "ExileWorth", meta.Length > 0 ? meta : statusText, currentListings,
-                currentFilters, typical, total, listingCurrency, busy, hasItem, tradeUrl, CooldownSeconds, exchange is not null), statusText, leagueName);
+                currentFilters, typical, total, listingCurrency, busy, hasItem, tradeUrl, CooldownSeconds, exchange is not null,
+                exchange?.Unit ?? "chaos"), statusText, leagueName);
         }
     }
 
@@ -561,7 +566,7 @@ internal sealed class PriceWindow : Form
     {
         statusText = "Loading trade leagues…";
         Render();
-        var data = await worker.SendAsync<LeagueResult>(new { action = "leagues", preferred });
+        var data = await worker.SendAsync<LeagueResult>(new { action = "leagues", preferred, game });
         if (IsDisposed) return;
         SetLeagues(data.Leagues, data.Selected);
         ShowShortcutHint();
@@ -585,7 +590,7 @@ internal sealed class PriceWindow : Form
         currentListings = [];
         statusText = "Checking item or exchange prices…";
         Render();
-        var result = await worker.SendAsync<PriceResult>(new { action = "check", preferred, text, enabled, minimums, currency = listingCurrency });
+        var result = await worker.SendAsync<PriceResult>(new { action = "check", preferred, text, enabled, minimums, currency = listingCurrency, game });
         if (IsDisposed) return;
         SetLeagues(result.Leagues, result.Selected);
         hasItem = true;
@@ -602,13 +607,13 @@ internal sealed class PriceWindow : Form
             tradeUrl = url;
         if (exchange is not null)
         {
-            meta = exchange.PerItemChaos is null ? "Exchange · no offers in Chaos"
+            meta = exchange.PerItemChaos is null ? $"Exchange · no offers in {UnitName(exchange.Unit)}"
                 : exchange.Quantity > 1 && exchange.StackChaos is double stack
-                    ? $"Stack {exchange.Quantity} ≈ {WindowTheme.ExchangeAmount(stack)} chaos" : "Exchange · bulk offers";
+                    ? $"Stack {exchange.Quantity} ≈ {WindowTheme.ExchangeAmount(stack)} {exchange.Unit}" : "Exchange · bulk offers";
             var checkedAt = DateTimeOffset.FromUnixTimeMilliseconds(exchange.UpdatedAt).ToLocalTime();
             statusText = $"Bulk asking rates · {result.Total} offers · checked {checkedAt:HH:mm} · cached up to 5 min. Not live in-game orders.";
-            if (exchange.Item.Id == "chaos") statusText = "Exchange · Chaos is the reference currency: 1 Chaos Orb = 1 chaos.";
-            filters.Placeholder = exchange.Item.Id == "chaos" ? "Chaos is the reference currency: 1 Chaos Orb = 1 chaos."
+            if (exchange.Item.Id == exchange.Unit) statusText = "Exchange · " + ReferenceText(exchange);
+            filters.Placeholder = exchange.Item.Id == exchange.Unit ? ReferenceText(exchange)
                 : $"Bulk Item Exchange asking rates.\nChecked {checkedAt:HH:mm} · cached up to 5 min.\nSellers may require bulk purchases.\nNot live in-game exchange orders.";
             return;
         }
@@ -640,6 +645,8 @@ internal sealed class PriceWindow : Form
         pages.SetLeagues(available, selected);
         var current = available.FirstOrDefault(entry => entry.Id == selected);
         leagueName = current?.Text ?? selected ?? "";
+        // The overlay names the game too, so a PoE 2 price is never mistaken for PoE 1.
+        if (game == "poe2" && leagueName.Length > 0) leagueName = "PoE 2 · " + leagueName;
         league.Text = current is null ? "League ▾" : $"{current.Text}  ▾";
         var items = leagueMenu.Items.OfType<ToolStripMenuItem>().ToArray();
         if (!items.Select(item => (item.Tag as League)?.Id).SequenceEqual(available.Select(entry => (string?)entry.Id)))
@@ -654,6 +661,48 @@ internal sealed class PriceWindow : Form
             items = leagueMenu.Items.OfType<ToolStripMenuItem>().ToArray();
         }
         foreach (var item in items) item.Checked = (item.Tag as League)?.Id == selected;
+    }
+
+    private static string? ReadLeague(string game)
+    {
+        try
+        {
+            string path = LeaguePath(game);
+            if (File.Exists(path)) return File.ReadAllText(path).Trim() is { Length: > 0 } saved ? saved : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        return null;
+    }
+
+    private static string UnitName(string unit) => unit == "exalted" ? "Exalted" : unit == "chaos" ? "Chaos" : unit;
+
+    private static string ReferenceText(ExchangeQuote quote) => quote.Unit == "exalted"
+        ? "Exalted is the reference currency: 1 Exalted Orb = 1 exalted."
+        : "Chaos is the reference currency: 1 Chaos Orb = 1 chaos.";
+
+    /// <summary>
+    /// Switches price checks between Path of Exile 1 and 2. The worker keeps a
+    /// separate client per game, so this only changes which one is asked.
+    /// </summary>
+    private async Task SelectGame(string next)
+    {
+        if (busy || next == game || (next != "poe1" && next != "poe2")) return;
+        try { SavePreferences(preferences with { Game = next }); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { preferences = preferences with { Game = next }; }
+        // The Settings page edits its own copy of the preferences; keep it current
+        // so a later change there does not switch the game back.
+        pages.SyncStartup(preferences);
+        game = next;
+        preferred = ReadLeague(game);
+        exchange = null;
+        typical = null;
+        total = 0;
+        tradeUrl = null;
+        currentListings = [];
+        SetLeagues([], null);
+        await RunAsync(LoadLeaguesAsync);
+        // Price the copied item again on the other game's trade site.
+        if (hasItem && copiedItem is not null) await RunAsync(() => CheckAsync(copiedItem, null));
     }
 
     private async Task SelectLeague(League entry)

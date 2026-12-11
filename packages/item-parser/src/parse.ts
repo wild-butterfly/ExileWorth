@@ -57,6 +57,7 @@ const MOD_SUFFIXES: ReadonlyArray<{ suffix: string; type: ModifierType }> = [
   { suffix: ' (fractured)', type: 'fractured' },
   { suffix: ' (rune)', type: 'rune' },
   { suffix: ' (scourge)', type: 'scourge' },
+  { suffix: ' (desecrated)', type: 'desecrated' },
 ];
 
 /** Section-level flag lines that are not modifiers. */
@@ -66,6 +67,8 @@ const FLAG_LINES = new Set([
   'Mirrored',
   'Split',
   'Fractured Item',
+  // Path of Exile 2
+  'Sanctified',
   ...Object.keys(INFLUENCE_LINES),
 ]);
 
@@ -236,6 +239,30 @@ function parseSocketsValue(value: string): Sockets {
   return { groups, total, maxLinks };
 }
 
+/**
+ * Path of Exile 2 prints requirements on one line:
+ * "Requires: Level 52, 41 Dex, 30 (augmented) Int".
+ */
+function parseRequiresLine(value: string): Requirements {
+  const requirements: { level?: number; str?: number; dex?: number; int?: number } = {};
+  for (const part of value.split(',')) {
+    const text = part.replace(/\(augmented\)|\(unmet\)/g, '').trim();
+    const level = /^Level (\d+)/.exec(text);
+    if (level) {
+      requirements.level = Number(level[1]);
+      continue;
+    }
+    const attribute = /^(\d+)\s+(Str|Dex|Int|Strength|Dexterity|Intelligence)\b/.exec(
+      text,
+    );
+    if (!attribute) continue;
+    const amount = Number(attribute[1]);
+    const key = attribute[2]!.slice(0, 3).toLowerCase() as 'str' | 'dex' | 'int';
+    requirements[key] = amount;
+  }
+  return requirements;
+}
+
 function parseRequirementsSection(lines: readonly string[]): Requirements {
   const requirements: { level?: number; str?: number; dex?: number; int?: number } = {};
   for (const line of lines) {
@@ -336,7 +363,11 @@ function scanSections(
             state.quality = parsePercent(kv.value) ?? undefined;
             break;
           case 'Map Tier':
+          case 'Waystone Tier':
             state.mapTier = parseInteger(kv.value) ?? undefined;
+            break;
+          case 'Requires':
+            state.requirements = parseRequiresLine(kv.value);
             break;
           case 'Level':
             state.gemLevel = parseInteger(kv.value) ?? undefined;
@@ -366,6 +397,7 @@ function scanSections(
             state.attacksPerSecond = parseDecimal(kv.value) ?? undefined;
             break;
           case 'Critical Strike Chance':
+          case 'Critical Hit Chance':
             state.criticalChance = parseDecimal(kv.value) ?? undefined;
             break;
           case 'Physical Damage':
@@ -374,6 +406,16 @@ function scanSections(
           case 'Elemental Damage':
             state.elementalAverage = averageDamage(kv.value) ?? undefined;
             break;
+          // Path of Exile 2 prints each element on its own line; the trade
+          // site's elemental DPS is their sum.
+          case 'Fire Damage':
+          case 'Cold Damage':
+          case 'Lightning Damage': {
+            const average = averageDamage(kv.value);
+            if (average !== null)
+              state.elementalAverage = (state.elementalAverage ?? 0) + average;
+            break;
+          }
           default:
             if (options.collectUnknownModifiers) {
               sectionHadStructure = previousStructure;
@@ -500,7 +542,10 @@ function buildItem(
 ): ParsedItem {
   const isMap =
     header.itemClass === 'Maps' ||
-    rest.some((section) => section.some((line) => line.trim().startsWith('Map Tier: ')));
+    header.itemClass === 'Waystones' ||
+    rest.some((section) =>
+      section.some((line) => /^(?:Map|Waystone) Tier: /.test(line.trim())),
+    );
 
   const state = scanSections(rest, { collectMapProperties: isMap });
 

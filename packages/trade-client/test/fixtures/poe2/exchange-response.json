@@ -1,0 +1,88 @@
+{
+  "id": "H4sIAAAAAAAAA6tWKi5JLCktVrKqVsovKMnMz1OyUkrMq1Sq1VHKSCxLVbKKVkqtSMwpSU1RitVRKk_MKwEJJWck5hcrxdYCAHmY850_AAAA",
+  "complexity": null,
+  "result": {
+    "6ca13c05e553483c55f3446b5b7bc70018726ef97bddfa88b46304": {
+      "id": "d7d1b4a4146ca13c05e553483c55f3446b5b7bc70018726ef97bddfa88b46304",
+      "item": null,
+      "listing": {
+        "indexed": "2025-05-01T09:03:40+00:00",
+        "account": {
+          "name": "Tirao1982#2235",
+          "online": null
+        },
+        "offers": [
+          {
+            "exchange": {
+              "currency": "exalted",
+              "amount": 10,
+              "whisper": "{0} Exalted Orb"
+            },
+            "item": {
+              "currency": "chaos",
+              "amount": 11,
+              "stock": 28,
+              "id": "d7d1b4a4146ca13c05e553483c55f3446b5b7bc70018726ef97bddfa88b46304",
+              "whisper": "{0} Chaos Orb"
+            }
+          }
+        ]
+      }
+    },
+    "8b8fd04948c7f447473968b6e36dfa6dfc38f34c825873b42d38cb": {
+      "id": "0dc153072d8b8fd04948c7f447473968b6e36dfa6dfc38f34c825873b42d38cb",
+      "item": null,
+      "listing": {
+        "indexed": "2025-08-29T22:29:59+00:00",
+        "account": {
+          "name": "Nocte69#9869",
+          "online": null
+        },
+        "offers": [
+          {
+            "exchange": {
+              "currency": "exalted",
+              "amount": 1,
+              "whisper": "{0} Orbe Exaltado"
+            },
+            "item": {
+              "currency": "chaos",
+              "amount": 1,
+              "stock": 1,
+              "id": "0dc153072d8b8fd04948c7f447473968b6e36dfa6dfc38f34c825873b42d38cb",
+              "whisper": "{0} Orbe do Caos"
+            }
+          }
+        ]
+      }
+    },
+    "f8c580169af9b54b118fdf97fac81fae0c6557bd94d0fb2f17c292": {
+      "id": "c233cc30b0f8c580169af9b54b118fdf97fac81fae0c6557bd94d0fb2f17c292",
+      "item": null,
+      "listing": {
+        "indexed": "2025-05-01T08:23:01+00:00",
+        "account": {
+          "name": "guigs199#4239",
+          "online": null
+        },
+        "offers": [
+          {
+            "exchange": {
+              "currency": "exalted",
+              "amount": 1,
+              "whisper": "{0} Exalted Orb"
+            },
+            "item": {
+              "currency": "chaos",
+              "amount": 1,
+              "stock": 2,
+              "id": "c233cc30b0f8c580169af9b54b118fdf97fac81fae0c6557bd94d0fb2f17c292",
+              "whisper": "{0} Chaos Orb"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "total": 935
+}

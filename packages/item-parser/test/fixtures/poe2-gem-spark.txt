@@ -1,0 +1,11 @@
+Item Class: Skill Gems
+Rarity: Gem
+Spark
+--------
+Lightning, Spell, Projectile, Duration
+Level: 19
+Quality: +20%
+--------
+Requires: Level 86, 180 Int
+--------
+Launches a scattering of sparks.

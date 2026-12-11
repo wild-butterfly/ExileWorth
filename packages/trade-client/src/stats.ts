@@ -1,4 +1,4 @@
-import type { Modifier, ModifierType } from '@vaaluation/shared-types';
+import type { Game, Modifier, ModifierType } from '@vaaluation/shared-types';
 import type { TradeStatEntry, TradeStatGroup } from './types';
 
 /**
@@ -17,6 +17,16 @@ const GROUP_FOR_TYPE: Partial<Record<ModifierType, string>> = {
   fractured: 'Fractured',
   rune: 'Rune',
   scourge: 'Scourge',
+  desecrated: 'Desecrated',
+};
+
+/**
+ * Path of Exile 2 renamed some catalogue groups: rune and soul-core lines
+ * ("(rune)" on the item) are listed under "Augment".
+ */
+const POE2_GROUP_FOR_TYPE: Partial<Record<ModifierType, string>> = {
+  ...GROUP_FOR_TYPE,
+  rune: 'Augment',
 };
 
 /**
@@ -47,11 +57,22 @@ export interface StatMatch {
   readonly option?: number;
 }
 
+/**
+ * Path of Exile 2's catalogue drops the sign the item prints: the item reads
+ * "+34 to maximum Life", the catalogue "# to maximum Life".
+ */
+function unsignedForm(key: string): string | null {
+  return /(^|\s)[+-]#/.test(key) ? key.replace(/(^|\s)[+-]#/g, '$1#') : null;
+}
+
 export class StatIndex {
   /** group label → normalized text → entry */
   private readonly byGroup = new Map<string, Map<string, TradeStatEntry>>();
+  /** Which game's catalogue this is; filters built from it follow the game. */
+  readonly game: Game;
 
-  constructor(groups: readonly TradeStatGroup[]) {
+  constructor(groups: readonly TradeStatGroup[], options: { game?: Game } = {}) {
+    this.game = options.game ?? 'poe1';
     for (const group of groups) {
       const index = new Map<string, TradeStatEntry>();
       for (const entry of group.entries) {
@@ -84,7 +105,8 @@ export class StatIndex {
     const key = normalizeStatText(text);
     const values = extractValues(modifier.text);
 
-    const preferred = GROUP_FOR_TYPE[modifier.type];
+    const poe2 = this.game === 'poe2';
+    const preferred = (poe2 ? POE2_GROUP_FOR_TYPE : GROUP_FOR_TYPE)[modifier.type];
     const clusterEnchant =
       /^(?:Adds \d+ Passive Skills|\d+ Added Passive Skills? (?:is a Jewel Socket|are Jewel Sockets)|Added Small Passive Skills grant:)/.test(
         modifier.text,
@@ -95,7 +117,7 @@ export class StatIndex {
       'Pseudo',
     ].filter((label): label is string => label !== undefined);
 
-    const plain = [key, positiveForm(key)].filter(
+    const plain = [key, positiveForm(key), poe2 ? unsignedForm(key) : null].filter(
       (candidate): candidate is string => candidate !== null,
     );
     const keys =

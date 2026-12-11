@@ -634,6 +634,8 @@ internal sealed class ListingView : ScrollList
 
     public bool ShowLevel { get; init; } = true;
     public bool Exchange { get; set; }
+    /// <summary>The currency exchange rows are priced in: chaos on PoE 1, exalted on PoE 2.</summary>
+    public string ExchangeUnit { get; set; } = "chaos";
 
     public IReadOnlyList<Listing> Listings
     {
@@ -663,7 +665,7 @@ internal sealed class ListingView : ScrollList
         var (price, level, account, age) = Columns(new Rectangle(0, 0, Width - this.Px(8), bounds.Height));
         var font = WindowTheme.Mono(7f);
         var flags = TextFormatFlags.VerticalCenter;
-        WindowTheme.Text(g, Exchange ? "CHAOS / EACH" : "PRICE", font, price, WindowTheme.Faint, flags);
+        WindowTheme.Text(g, Exchange ? $"{ExchangeUnit.ToUpperInvariant()} / EACH" : "PRICE", font, price, WindowTheme.Faint, flags);
         if (ShowLevel && !Exchange) WindowTheme.Text(g, "ILVL", font, level, WindowTheme.Faint, flags | TextFormatFlags.Right);
         WindowTheme.Text(g, "ACCOUNT", font, Rectangle.FromLTRB(account.Left + this.Px(11), account.Top, account.Right, account.Bottom), WindowTheme.Faint, flags);
         WindowTheme.Text(g, Exchange ? "STOCK" : "LISTED", font, age, WindowTheme.Faint, flags | TextFormatFlags.Right);
@@ -1384,7 +1386,7 @@ internal sealed class PriceHeader : Control
                 new Point(x + amountSize.Width + this.Px(4), top + amountSize.Height - unitSize.Height - this.Px(1)),
                 WindowTheme.Muted, TextFormatFlags.NoPadding);
             string detail = exchange ? "Exchange · bulk offers" : $"Trade · {total:N0} listing{(total == 1 ? "" : "s")}";
-            if (typical.Chaos is { } chaos) detail = $"{WindowTheme.Amount(chaos)} chaos · " + detail;
+            if (typical.Chaos is { } chaos) detail = $"{WindowTheme.Amount(chaos)} {typical.Base ?? "chaos"} · " + detail;
             var detailFont = DetailFont;
             Size detailSize = TextRenderer.MeasureText(g, detail, detailFont, Size.Empty, TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, detail, detailFont, new Point(right - detailSize.Width, top + amountHeight + this.Px(4)),

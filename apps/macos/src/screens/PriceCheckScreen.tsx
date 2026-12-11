@@ -28,7 +28,7 @@ import {
 import { borders, colors, radii, spacing, surfaces, typography } from '@vaaluation/ui';
 import { useTheme } from '@vaaluation/ui';
 import { useSettings } from '../state/SettingsContext';
-import { resolveLeagueId } from '@vaaluation/shared-types';
+import { resolveLeagueId, selectedLeagueId } from '@vaaluation/shared-types';
 import { useLeagues } from '../hooks/useLeagues';
 import { getTradeClient } from '../services/trade';
 import { onItemCopied } from '../native/VLEvents';
@@ -80,7 +80,8 @@ export function PriceCheckScreen() {
   const cooldown = useTradeCooldown();
   const theme = useTheme();
   const { settings } = useSettings();
-  const { leagues } = useLeagues();
+  const game = settings.game;
+  const { leagues } = useLeagues(game);
   const [text, setText] = useState('');
   const [combined, setCombined] = useState(false);
   const [validMinimums, setValidMinimums] = useState(true);
@@ -91,12 +92,12 @@ export function PriceCheckScreen() {
   const parsed = useMemo(() => parseItemText(text), [text]);
   const item = parsed.ok ? parsed.item : null;
 
-  const league = resolveLeagueId(leagues, settings.leagueId);
+  const league = resolveLeagueId(leagues, selectedLeagueId(settings));
   useEffect(() => {
     searchRevision.current++;
     setState({ status: 'idle' });
     setDirty(false);
-  }, [league]);
+  }, [league, game]);
 
   // A price-check hotkey fills this screen with the copied item.
   useEffect(
@@ -120,7 +121,7 @@ export function PriceCheckScreen() {
       setFilters([]);
       return;
     }
-    getTradeClient()
+    getTradeClient(game)
       .quoteExchangeItem(item, league)
       .then(async (quote) => {
         if (cancelled) return null;
@@ -128,7 +129,7 @@ export function PriceCheckScreen() {
           setState({ status: 'exchange', quote });
           return null;
         }
-        return getTradeClient().getStatIndex();
+        return getTradeClient(game).getStatIndex();
       })
       .then((stats) => {
         if (!cancelled && stats) setFilters(buildPriceFilters(item, stats));
@@ -148,14 +149,14 @@ export function PriceCheckScreen() {
     return () => {
       cancelled = true;
     };
-  }, [item, league, cooldown.start]);
+  }, [item, league, game, cooldown.start]);
 
   const runSearch = useCallback(async () => {
     if (item === null || league === null || cooldown.seconds > 0) return;
     const revision = ++searchRevision.current;
     setState({ status: 'searching' });
     try {
-      const client = getTradeClient();
+      const client = getTradeClient(game);
       const quote = await client.quoteExchangeItem(item, league);
       if (revision !== searchRevision.current) return;
       if (quote) {
@@ -172,7 +173,7 @@ export function PriceCheckScreen() {
         setFilters(applied);
       }
       const baseTypes = await client.getBaseTypeIndex();
-      const query = buildQuery(item, applied, { baseTypes });
+      const query = buildQuery(item, applied, { baseTypes, game });
       const search = await client.search(league, query);
       const results = await client.fetchListings(search.result.slice(0, 10), search.id);
       if (revision !== searchRevision.current) return;
@@ -200,7 +201,7 @@ export function PriceCheckScreen() {
       });
       log('warn', 'trade', message);
     }
-  }, [item, league, filters, cooldown.seconds, cooldown.start]);
+  }, [item, league, game, filters, cooldown.seconds, cooldown.start]);
 
   const editFilters = (next: SelectableFilter[]) => {
     setFilters(next);
@@ -386,7 +387,7 @@ export function PriceCheckScreen() {
                   disabled={dirty}
                   onPress={() => {
                     if (league !== null) {
-                      void Linking.openURL(tradeSearchUrl(league, state.queryId));
+                      void Linking.openURL(tradeSearchUrl(league, state.queryId, game));
                     }
                   }}
                 >
@@ -395,7 +396,7 @@ export function PriceCheckScreen() {
               </View>
               {league !== null && !dirty ? (
                 <Text style={styles.url} selectable>
-                  {tradeSearchUrl(league, state.queryId)}
+                  {tradeSearchUrl(league, state.queryId, game)}
                 </Text>
               ) : null}
             </View>

@@ -8,6 +8,7 @@ import { ExchangePriceCard } from '../src/components/ExchangePriceCard';
 const quote: ExchangeQuote = {
   item: { id: 'betrayal-thread', name: 'Betrayal Thread' },
   source: 'bulk-exchange',
+  unit: 'chaos',
   perItemChaos: 0.0025,
   stackChaos: 0.05,
   quantity: 20,
@@ -47,5 +48,24 @@ describe('Mac exchange quote', () => {
     expect(text()).toContain('No exchange offers in Chaos');
     expect(text()).not.toContain('0 chaos each');
     expect(text()).not.toContain('in stack');
+  });
+  it('prices Path of Exile 2 exchange quotes in exalted orbs', () => {
+    act(() => {
+      tree = renderer.create(
+        <ExchangePriceCard
+          quote={{
+            ...quote,
+            item: { id: 'divine', name: 'Divine Orb' },
+            unit: 'exalted',
+            perItemChaos: 410,
+            stackChaos: 820,
+            quantity: 2,
+          }}
+        />,
+      );
+    });
+    expect(text()).toMatch(/Bulk offers ·\s+Exalted/);
+    expect(text()).toContain('410 exalted each');
+    expect(text()).not.toContain('chaos');
   });
 });

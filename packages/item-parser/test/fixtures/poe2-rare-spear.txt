@@ -1,0 +1,28 @@
+Item Class: Spears
+Rarity: Rare
+Grim Impaler
+Hunting Spear
+--------
+Spear
+Quality: +20% (augmented)
+Physical Damage: 45-84 (augmented)
+Fire Damage: 10-16 (augmented)
+Cold Damage: 4-8
+Critical Hit Chance: 6.50% (augmented)
+Attacks per Second: 1.60 (augmented)
+--------
+Requires: Level 45, 54 (augmented) Str, 54 Dex
+--------
+Sockets: S S 
+--------
+Item Level: 70
+--------
+Grants Skill: Spear Throw
+--------
+10% increased Attack Speed (rune)
+--------
++3 to Level of all Melee Skills
+120% increased Physical Damage
+Adds 10 to 16 Fire Damage
++148 to Accuracy Rating
++25% to Critical Damage Bonus

@@ -35,8 +35,14 @@ internal sealed record Shortcut(uint Modifiers, Keys Key)
 
 internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, string? ThanksMessage = null,
     string[]? QuickReplies = null, string? Theme = null, bool? AdvancedItemCopy = null,
-    bool? StartupPromptAnswered = null, int ShortcutDefaultsVersion = 0)
+    bool? StartupPromptAnswered = null, int ShortcutDefaultsVersion = 0, string? Game = null)
 {
+    /// <summary>"poe1" or "poe2". Settings saved before PoE 2 support have none: PoE 1.</summary>
+    [JsonIgnore]
+    public string GameId => Game == "poe2" ? "poe2" : "poe1";
+
+    public static string GameName(string game) => game == "poe2" ? "Path of Exile 2" : "Path of Exile 1";
+
     public const string DefaultThanks = "Thanks, have a nice day!";
 
     /// <summary>The macOS defaults (packages/shared-types settings).</summary>
@@ -55,9 +61,9 @@ internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, st
         other is not null && Shortcut == other.Shortcut && NearCursor == other.NearCursor &&
         ThanksMessage == other.ThanksMessage && Theme == other.Theme && AdvancedItemCopy == other.AdvancedItemCopy &&
         StartupPromptAnswered == other.StartupPromptAnswered && ShortcutDefaultsVersion == other.ShortcutDefaultsVersion &&
-        Replies.SequenceEqual(other.Replies);
+        GameId == other.GameId && Replies.SequenceEqual(other.Replies);
 
-    public override int GetHashCode() => HashCode.Combine(Shortcut, NearCursor, ThanksMessage, Theme, AdvancedItemCopy, StartupPromptAnswered, ShortcutDefaultsVersion);
+    public override int GetHashCode() => HashCode.Combine(Shortcut, NearCursor, ThanksMessage, Theme, AdvancedItemCopy, StartupPromptAnswered, ShortcutDefaultsVersion, GameId);
     [JsonIgnore]
     public string Thanks => string.IsNullOrWhiteSpace(ThanksMessage) ? DefaultThanks : ThanksMessage.Trim();
 

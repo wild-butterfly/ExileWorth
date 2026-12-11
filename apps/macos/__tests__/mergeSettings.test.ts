@@ -38,4 +38,23 @@ describe('settingsFromJSON', () => {
     const settings = { ...DEFAULT_SETTINGS, onboardingCompleted: true };
     expect(settingsFromJSON(JSON.stringify(settings))).toEqual(settings);
   });
+
+  it('reads settings saved before PoE 2 support as Path of Exile 1', () => {
+    const older = settingsFromJSON(JSON.stringify({ leagueId: 'Covens' }));
+    expect(older.game).toBe('poe1');
+    expect(older.leagueId).toBe('Covens');
+    expect(older.poe2LeagueId).toBeNull();
+  });
+
+  it('persists the PoE 2 choice and its own league, rejecting unknown games', () => {
+    const saved = settingsFromJSON(
+      JSON.stringify({ game: 'poe2', leagueId: 'Covens', poe2LeagueId: 'Standard' }),
+    );
+    expect(saved).toMatchObject({
+      game: 'poe2',
+      leagueId: 'Covens',
+      poe2LeagueId: 'Standard',
+    });
+    expect(settingsFromJSON(JSON.stringify({ game: 'poe3' })).game).toBe('poe1');
+  });
 });

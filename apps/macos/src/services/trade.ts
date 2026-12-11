@@ -4,8 +4,9 @@ import {
   loadMarketCatalog,
 } from '@vaaluation/trade-client';
 import type { FetchLike, MarketCatalog } from '@vaaluation/trade-client';
+import type { Game } from '@vaaluation/shared-types';
 
-export const APP_VERSION = '0.1.15';
+export const APP_VERSION = '0.1.16';
 export const PROJECT_URL = 'https://github.com/wild-butterfly/ExileWorth';
 
 /**
@@ -14,7 +15,8 @@ export const PROJECT_URL = 'https://github.com/wild-butterfly/ExileWorth';
  */
 export const USER_AGENT = `ExileWorth/${APP_VERSION} (+${PROJECT_URL})`;
 
-let client: TradeClient | null = null;
+/** One client per game: catalogues, caches and rate limits are separate. */
+const clients = new Map<Game, TradeClient>();
 let historyClient: CurrencyHistoryClient | null = null;
 
 /** A fetch that gives up after 15 seconds, so a stalled request never hangs the UI. */
@@ -56,7 +58,8 @@ export function getMarketCatalog(): Promise<MarketCatalog> {
   marketCatalog ??= loadMarketCatalog(
     timedFetch,
     USER_AGENT,
-    getTradeClient().getStaticData(),
+    // Market history is Path of Exile 1 data.
+    getTradeClient('poe1').getStaticData(),
   ).catch((error: unknown) => {
     marketCatalog = null;
     throw error;
@@ -64,10 +67,15 @@ export function getMarketCatalog(): Promise<MarketCatalog> {
   return marketCatalog;
 }
 
-export function getTradeClient(): TradeClient {
-  client ??= new TradeClient({
-    fetch: globalThis.fetch as unknown as FetchLike,
-    userAgent: USER_AGENT,
-  });
+export function getTradeClient(game: Game = 'poe1'): TradeClient {
+  let client = clients.get(game);
+  if (client === undefined) {
+    client = new TradeClient({
+      fetch: globalThis.fetch as unknown as FetchLike,
+      userAgent: USER_AGENT,
+      game,
+    });
+    clients.set(game, client);
+  }
   return client;
 }

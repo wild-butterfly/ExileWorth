@@ -1,0 +1,19 @@
+Item Class: Body Armours
+Rarity: Rare
+Doom Shell
+Leather Vest
+--------
+Evasion Rating: 245 (augmented)
+--------
+Requires: Level 33, 25 Dex
+--------
+Sockets: S 
+--------
+Item Level: 45
+--------
++12% to Fire Resistance (rune)
+--------
++55 to maximum Life
+54% increased Evasion Rating
++21 to Evasion Rating
++38 to Spirit

@@ -10,6 +10,12 @@ export interface ExchangeItem {
 export interface ExchangeQuote {
   readonly item: ExchangeItem;
   readonly source: 'bulk-exchange';
+  /**
+   * The currency `perItemChaos` and `stackChaos` are priced in: chaos for
+   * Path of Exile 1, exalted for Path of Exile 2. The field names predate
+   * PoE 2 support and are kept so existing callers keep working.
+   */
+  readonly unit: string;
   readonly perItemChaos: number | null;
   readonly quantity: number;
   readonly stackChaos: number | null;

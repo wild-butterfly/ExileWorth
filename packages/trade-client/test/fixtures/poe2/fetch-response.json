@@ -1,0 +1,290 @@
+{
+  "result": [
+    {
+      "id": "fa5faba63f2708d4d3a32d38f4e8ab6c905ddd09b4aada056dfbb5f8d2b5cb00",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2024-12-20T14:32:26Z",
+        "stash": {
+          "name": "~price 1 exalted",
+          "x": 20,
+          "y": 0
+        },
+        "price": {
+          "type": "~price",
+          "amount": 1,
+          "currency": "exalted"
+        },
+        "account": {
+          "name": "SyndraCC#2517",
+          "online": {
+            "league": "Standard"
+          },
+          "lastCharacterName": "wwwwwqqd",
+          "language": "en_US",
+          "realm": "poe2"
+        },
+        "whisper": "@wwwwwqqd Hi, I would like to buy your Bristleboar Leather Vest listed for 1 exalted in Standard (stash tab \"~price 1 exalted\"; position: left 21, top 1)"
+      },
+      "item": {
+        "realm": "poe2",
+        "verified": true,
+        "w": 2,
+        "h": 3,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL0JyaXN0bGVib2FyIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/a990c318c3/Bristleboar.png",
+        "league": "Standard",
+        "id": "fa5faba63f2708d4d3a32d38f4e8ab6c905ddd09b4aada056dfbb5f8d2b5cb00",
+        "name": "Bristleboar",
+        "typeLine": "Leather Vest",
+        "baseType": "Leather Vest",
+        "rarity": "Unique",
+        "ilvl": 66,
+        "identified": true,
+        "properties": [
+          {
+            "name": "Ezomyte Body Armour",
+            "values": [],
+            "displayMode": 0,
+            "type": 109
+          },
+          {
+            "name": "[Evasion|Evasion Rating]",
+            "values": [["46", 1]],
+            "displayMode": 0,
+            "type": 17
+          }
+        ],
+        "explicitMods": [
+          {
+            "description": "54% increased [Evasion|Evasion] Rating",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_124859000",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "-50",
+                    "max": "-50"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+48 to maximum Life",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3299347043",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "40",
+                    "max": "60"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "Gain 3 [Rage] when [Hit] by an Enemy",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3292710273",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "5",
+                    "max": "5"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "Gain 10 [Rage|Rage] when [Critical|Critically Hit] by an Enemy",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_1466716929",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "10",
+                    "max": "10"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "flavourText": [
+          "When cornered and desperate, look within for the rage to break loose."
+        ],
+        "frameType": 3,
+        "frameTypeId": "Unique",
+        "extended": {
+          "ev": 55,
+          "ev_aug": true,
+          "hashes": {
+            "explicit": [
+              ["explicit.stat_124859000", [0]],
+              ["explicit.stat_3299347043", [1]],
+              ["explicit.stat_3292710273", [2]],
+              ["explicit.stat_1466716929", [3]]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "a4d2280d3e9651c7f5788a7e951749564596f13382652f07794a16d1bf70b495",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2025-01-27T16:04:21Z",
+        "stash": {
+          "name": "~price 1 exalted",
+          "x": 3,
+          "y": 8
+        },
+        "price": {
+          "type": "~price",
+          "amount": 1,
+          "currency": "exalted"
+        },
+        "account": {
+          "name": "\u6797#0370",
+          "online": {
+            "league": "Standard"
+          },
+          "lastCharacterName": "aydhf",
+          "language": "en_US",
+          "realm": "poe2"
+        },
+        "whisper": "@aydhf Hi, I would like to buy your Bristleboar Leather Vest listed for 1 exalted in Standard (stash tab \"~price 1 exalted\"; position: left 4, top 9)"
+      },
+      "item": {
+        "realm": "poe2",
+        "verified": true,
+        "w": 2,
+        "h": 3,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL0JyaXN0bGVib2FyIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/a990c318c3/Bristleboar.png",
+        "league": "Standard",
+        "id": "a4d2280d3e9651c7f5788a7e951749564596f13382652f07794a16d1bf70b495",
+        "name": "Bristleboar",
+        "typeLine": "Leather Vest",
+        "baseType": "Leather Vest",
+        "rarity": "Unique",
+        "ilvl": 79,
+        "identified": true,
+        "properties": [
+          {
+            "name": "Ezomyte Body Armour",
+            "values": [],
+            "displayMode": 0,
+            "type": 109
+          },
+          {
+            "name": "[Evasion|Evasion Rating]",
+            "values": [["15", 1]],
+            "displayMode": 0,
+            "type": 17
+          }
+        ],
+        "explicitMods": [
+          {
+            "description": "50% reduced [Evasion|Evasion] Rating",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_124859000",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "-50",
+                    "max": "-50"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+50 to maximum Life",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3299347043",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "40",
+                    "max": "60"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "4.4 Life Regeneration per second",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3325883026",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "3",
+                    "max": "5"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "Gain 5 [Rage] when [Hit] by an Enemy",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3292710273",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "5",
+                    "max": "5"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "Gain 10 [Rage|Rage] when [Critical|Critically Hit] by an Enemy",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_1466716929",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "10",
+                    "max": "10"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "flavourText": [
+          "When cornered and desperate, look within for the rage to break loose."
+        ],
+        "frameType": 3,
+        "frameTypeId": "Unique",
+        "extended": {
+          "ev": 18,
+          "ev_aug": true,
+          "hashes": {
+            "explicit": [
+              ["explicit.stat_124859000", [0]],
+              ["explicit.stat_3299347043", [1]],
+              ["explicit.stat_3325883026", [4]],
+              ["explicit.stat_3292710273", [2]],
+              ["explicit.stat_1466716929", [3]]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

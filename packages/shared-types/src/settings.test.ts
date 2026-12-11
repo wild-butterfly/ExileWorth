@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, KEY_CODE_D, KEY_CODE_SPACE } from './settings';
+import {
+  DEFAULT_SETTINGS,
+  KEY_CODE_D,
+  KEY_CODE_SPACE,
+  leagueChange,
+  normalizeGame,
+  selectedLeagueId,
+} from './settings';
 
 describe('DEFAULT_SETTINGS', () => {
   it('matches the documented default shortcuts', () => {
@@ -47,5 +54,30 @@ describe('DEFAULT_SETTINGS', () => {
 
   it('round-trips through JSON without loss', () => {
     expect(JSON.parse(JSON.stringify(DEFAULT_SETTINGS))).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe('game setting', () => {
+  it('defaults to Path of Exile 1 with no league for either game', () => {
+    expect(DEFAULT_SETTINGS.game).toBe('poe1');
+    expect(DEFAULT_SETTINGS.poe2LeagueId).toBeNull();
+  });
+
+  it('keeps a separate league per game', () => {
+    const settings = {
+      game: 'poe2' as const,
+      leagueId: 'Covens',
+      poe2LeagueId: 'Hardcore',
+    };
+    expect(selectedLeagueId(settings)).toBe('Hardcore');
+    expect(selectedLeagueId({ ...settings, game: 'poe1' })).toBe('Covens');
+    expect(leagueChange('poe2', 'Standard')).toEqual({ poe2LeagueId: 'Standard' });
+    expect(leagueChange('poe1', 'Standard')).toEqual({ leagueId: 'Standard' });
+  });
+
+  it('reads settings saved before PoE 2 support as PoE 1', () => {
+    expect(normalizeGame(undefined)).toBe('poe1');
+    expect(normalizeGame('poe3')).toBe('poe1');
+    expect(normalizeGame('poe2')).toBe('poe2');
   });
 });

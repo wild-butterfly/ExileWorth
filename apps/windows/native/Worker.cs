@@ -81,8 +81,10 @@ internal record LeagueResult(League[] Leagues, string? Selected);
 internal record PriceResult(League[] Leagues, string Selected, int Total, Listing[] Listings,
     Modifier[] Filters, string TradeUrl, string? ItemName, TypicalPrice? Typical, ExchangeQuote? Exchange = null);
 internal record ExchangeItem(string Id, string Name);
-internal record ExchangeQuote(double? PerItemChaos, double? StackChaos, int Quantity, long UpdatedAt, ExchangeItem Item);
-internal record TypicalPrice(double Amount, string Currency, double? Chaos);
+/// <summary>PerItemChaos and StackChaos are priced in Unit: chaos on PoE 1, exalted on PoE 2.</summary>
+internal record ExchangeQuote(double? PerItemChaos, double? StackChaos, int Quantity, long UpdatedAt, ExchangeItem Item, string Unit = "chaos");
+/// <summary>Chaos is the amount in Base (chaos on PoE 1, exalted on PoE 2) when the headline was restated.</summary>
+internal record TypicalPrice(double Amount, string Currency, double? Chaos, string? Base = null);
 internal record Listing(double Amount, string Currency, string AccountName, int? Ilvl, string Presence,
     string? Indexed = null, string? Whisper = null, double? Stock = null, double? Minimum = null);
 internal record Modifier(string Key, string Label, bool Enabled, double? Value = null, double? Min = null,

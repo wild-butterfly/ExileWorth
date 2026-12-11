@@ -1,0 +1,16 @@
+Item Class: Rings
+Rarity: Rare
+Vortex Loop
+Sapphire Ring
+--------
+Requires: Level 52
+--------
+Item Level: 79
+--------
++25% to Cold Resistance (implicit)
+--------
++152 to Accuracy Rating
++34 to maximum Life
++12% to Fire Resistance
+-5% to Lightning Resistance
++18% to Chaos Resistance (desecrated)

@@ -4,6 +4,8 @@ import type { StatFilter, TradeQuery } from './types';
 import { TradeError } from './types';
 import type { StatIndex } from './stats';
 import type { BaseTypeIndex } from './baseTypes';
+import type { Game } from '@vaaluation/shared-types';
+import { gameProfile } from './game';
 
 /**
  * Builds a trade query from a parsed item.
@@ -85,6 +87,11 @@ const PRESELECT_RULES: readonly PreselectRule[] = [
   { pattern: /to Chaos Resistance/i, weight: 44 },
   { pattern: /to (Fire|Cold|Lightning) Resistance/i, weight: 40 },
   { pattern: /increased Critical Strike Chance/i, weight: 34 },
+  // Path of Exile 2 wording for the same families.
+  { pattern: /to Level of all .*Skills$/i, weight: 100 },
+  { pattern: /to Spirit$/i, weight: 70 },
+  { pattern: /Critical Damage Bonus/i, weight: 66 },
+  { pattern: /increased Critical Hit Chance/i, weight: 34 },
   { pattern: /increased Elemental Damage/i, weight: 32 },
   { pattern: /to maximum Mana/i, weight: 24 },
 ];
@@ -110,6 +117,10 @@ const GLOBAL_ONLY_CLASSES = new Set([
   'utility flasks',
   'charms',
   'tinctures',
+  // Path of Exile 2
+  'relics',
+  'tablet',
+  'tablets',
 ]);
 
 /**
@@ -133,6 +144,11 @@ const PROPERTY_ROWS: ReadonlyArray<{
   { id: 'crit', label: 'Critical Strike Chance', read: (p) => p.criticalChance },
 ];
 
+/** Labels Path of Exile 2 prints differently for the same totals. */
+const POE2_PROPERTY_LABELS: Partial<Record<PropertyFilterId, string>> = {
+  crit: 'Critical Hit Chance',
+};
+
 /**
  * Rows for the item's own totals.
  *
@@ -141,19 +157,21 @@ const PROPERTY_ROWS: ReadonlyArray<{
  * the more useful search, but only they know whether they are pricing the
  * defence or the rolls. Ticking one is a single click either way.
  */
-function propertyFilters(item: ParsedItem): SelectableFilter[] {
+function propertyFilters(item: ParsedItem, game: Game): SelectableFilter[] {
   if (item.kind !== 'equipment') return [];
   const properties = item.properties ?? {};
   return PROPERTY_ROWS.flatMap((row) => {
     const value = row.read(properties);
     if (value === undefined || value <= 0) return [];
+    // PoE 2 has no ward on its trade site.
+    if (game === 'poe2' && row.id === 'ward') return [];
     return [
       {
         key: `property:${row.id}`,
         kind: 'property' as const,
         property: row.id,
         statId: '',
-        label: row.label,
+        label: (game === 'poe2' ? POE2_PROPERTY_LABELS[row.id] : undefined) ?? row.label,
         selected: false,
         value,
         min: value,
@@ -184,7 +202,12 @@ function preselectWeight(modifier: Modifier): number {
  * Turns an item's modifiers into selectable filters. Uniques and currency
  * are identified by name, so their modifiers start unselected.
  */
-export function buildFilters(item: ParsedItem, stats: StatIndex): SelectableFilter[] {
+export function buildFilters(
+  item: ParsedItem,
+  stats: StatIndex,
+  options: { game?: Game } = {},
+): SelectableFilter[] {
+  const game = options.game ?? stats.game;
   if (item.kind !== 'equipment' && item.kind !== 'map' && item.kind !== 'catalogue')
     return [];
 
@@ -244,7 +267,12 @@ export function buildFilters(item: ParsedItem, stats: StatIndex): SelectableFilt
       statId: match.id,
       label: modifier.text,
       value: match.values[0] ?? null,
-      weight: preselectAllowed ? preselectWeight(modifier) : 0,
+      // PoE 2 runes and soul cores are socketed by the player and can be
+      // swapped at will, so they never argue for a search on their own.
+      weight:
+        preselectAllowed && !(game === 'poe2' && modifier.type === 'rune')
+          ? preselectWeight(modifier)
+          : 0,
       ...(match.option !== undefined ? { option: match.option } : {}),
       ...(cluster &&
       /^(?:Adds \d+ Passive Skills|\d+ Added Passive Skills? (?:is a Jewel Socket|are Jewel Sockets))$/.test(
@@ -268,7 +296,7 @@ export function buildFilters(item: ParsedItem, stats: StatIndex): SelectableFilt
   // The item's own totals come first, matching the tooltip: the game prints
   // armour and energy shield above the modifiers that produced them.
   return [
-    ...propertyFilters(item),
+    ...propertyFilters(item, game),
     ...candidates.map((candidate) => {
       const selected =
         catalogueItem ||
@@ -301,6 +329,8 @@ export interface QueryOptions {
    * resolved through this index when available.
    */
   readonly baseTypes?: BaseTypeIndex | undefined;
+  /** Which trade site the query is for. Defaults to Path of Exile 1. */
+  readonly game?: Game;
 }
 
 /**
@@ -371,7 +401,7 @@ export function buildQuery(
   const base = {
     status: { option: onlineOnly ? ('online' as const) : ('any' as const) },
     stats: [{ type: 'and' as const, filters: stats }],
-    ...propertyQuery(filters),
+    ...propertyQuery(filters, options.game ?? 'poe1'),
   };
 
   switch (item.kind) {
@@ -428,11 +458,6 @@ export function buildQuery(
   }
 }
 
-/** The official trade page for a completed search. */
-export function tradeSearchUrl(league: string, queryId: string): string {
-  return `https://www.pathofexile.com/trade/search/${encodeURIComponent(league)}/${encodeURIComponent(queryId)}`;
-}
-
 /**
  * Loosens the search by one step, weakest modifier first.
  *
@@ -479,10 +504,17 @@ export function relaxWeakest(
   );
 }
 
-/** The `armour_filters` and `weapon_filters` groups a query needs, if any. */
-function propertyQuery(filters: readonly SelectableFilter[]): {
+/**
+ * The filter groups a query needs for item totals, if any: `armour_filters`
+ * and `weapon_filters` on PoE 1, a single `equipment_filters` on PoE 2.
+ */
+function propertyQuery(
+  filters: readonly SelectableFilter[],
+  game: Game,
+): {
   filters?: Record<string, unknown>;
 } {
+  const profile = gameProfile(game);
   const armour: Record<string, { min?: number; max?: number }> = {};
   const weapon: Record<string, { min?: number; max?: number }> = {};
 
@@ -499,9 +531,13 @@ function propertyQuery(filters: readonly SelectableFilter[]): {
     group[filter.property] = bound;
   }
 
-  const groups: Record<string, unknown> = {};
-  if (Object.keys(armour).length > 0) groups.armour_filters = { filters: armour };
-  if (Object.keys(weapon).length > 0) groups.weapon_filters = { filters: weapon };
+  const groups: Record<string, { filters: Record<string, unknown> }> = {};
+  const add = (group: string, values: Record<string, unknown>) => {
+    if (Object.keys(values).length === 0) return;
+    groups[group] = { filters: { ...groups[group]?.filters, ...values } };
+  };
+  add(profile.armourFilterGroup, armour);
+  add(profile.weaponFilterGroup, weapon);
   return Object.keys(groups).length > 0 ? { filters: groups } : {};
 }
 

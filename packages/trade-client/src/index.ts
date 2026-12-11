@@ -6,7 +6,16 @@ export {
 } from './exchangeItems';
 export type { ExchangeItem, ExchangeQuote } from './exchangeItems';
 export type { FetchLike, TradeClientOptions } from './client';
-export { buildFilters, buildQuery, relaxWeakest, tradeSearchUrl } from './query';
+export { buildFilters, buildQuery, relaxWeakest } from './query';
+export {
+  POE1,
+  POE2,
+  gameProfile,
+  tradeApiUrls,
+  tradeExchangeUrl,
+  tradeSearchUrl,
+} from './game';
+export type { GameProfile } from './game';
 export type { PropertyFilterId, QueryOptions, SelectableFilter } from './query';
 export { StatIndex, normalizeStatText, extractValues } from './stats';
 export { BaseTypeIndex, parseItemCatalog } from './baseTypes';

@@ -4,8 +4,13 @@ import { formatExchangeAmount, type ExchangeQuote } from '@vaaluation/trade-clie
 import { useTheme, spacing, radii, typography } from '@vaaluation/ui';
 
 /** Exchange quotes never reuse the trade-listing headline or its labels. */
+const UNIT_NAMES: Record<string, string> = { chaos: 'Chaos', exalted: 'Exalted' };
+
 export function ExchangePriceCard({ quote }: { quote: ExchangeQuote }) {
   const theme = useTheme();
+  // Chaos on PoE 1, exalted on PoE 2.
+  const unit = quote.unit;
+  const unitName = UNIT_NAMES[unit] ?? unit;
   return (
     <View style={styles.card}>
       <View style={styles.source}>
@@ -14,21 +19,21 @@ export function ExchangePriceCard({ quote }: { quote: ExchangeQuote }) {
         >
           Exchange
         </Text>
-        <Text style={styles.detail}>Bulk offers · Chaos</Text>
+        <Text style={styles.detail}>Bulk offers · {unitName}</Text>
       </View>
       <Text style={styles.price}>
         {quote.perItemChaos === null
-          ? 'No exchange offers in Chaos'
-          : `${formatExchangeAmount(quote.perItemChaos)} chaos each`}
+          ? `No exchange offers in ${unitName}`
+          : `${formatExchangeAmount(quote.perItemChaos)} ${unit} each`}
       </Text>
       {quote.stackChaos !== null && quote.quantity > 1 ? (
         <Text style={styles.stack}>
-          {quote.quantity} in stack ≈ {formatExchangeAmount(quote.stackChaos)} chaos
+          {quote.quantity} in stack ≈ {formatExchangeAmount(quote.stackChaos)} {unit}
         </Text>
       ) : null}
       <Text style={styles.detail}>
-        {quote.item.id === 'chaos'
-          ? 'Chaos is the reference currency.'
+        {quote.item.id === unit
+          ? `${unitName} is the reference currency.`
           : `${quote.rate?.sampleSize ?? 0} sampled offers · sellers may require bulk purchases.`}
       </Text>
       <Text style={styles.detail}>

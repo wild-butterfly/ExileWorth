@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { resolveLeagueId } from '@vaaluation/shared-types';
+import { resolveLeagueId, selectedLeagueId } from '@vaaluation/shared-types';
 import { useLeagues } from '../hooks/useLeagues';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
@@ -36,8 +36,8 @@ function Shell() {
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const { settings, update } = useSettings();
-  const { leagues, error: leagueError } = useLeagues();
-  const league = resolveLeagueId(leagues, settings.leagueId);
+  const { leagues, error: leagueError } = useLeagues(settings.game);
+  const league = resolveLeagueId(leagues, selectedLeagueId(settings));
   const [tab, setTab] = useState<Tab>('price');
   const [seenCount, setSeenCount] = useState(0);
   /**
@@ -145,6 +145,7 @@ function Shell() {
           <PriceCheckOverlay
             onContentHeight={reportHeight}
             league={league}
+            game={settings.game}
             leagueError={leagueError}
           />
         ) : (

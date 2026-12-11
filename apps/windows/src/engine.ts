@@ -51,7 +51,7 @@ export class PriceCheckEngine {
         total: exchange.offers.length,
         listings: exchange.offers.slice(0, 10).map((offer) => ({
           amount: offer.wantAmount / offer.giveAmount,
-          currency: 'chaos',
+          currency: exchange.unit,
           accountName: offer.accountName,
           presence: 'online' as const,
           stock: offer.stock,
@@ -60,12 +60,18 @@ export class PriceCheckEngine {
         typical:
           exchange.perItemChaos === null
             ? null
-            : { amount: exchange.perItemChaos, currency: 'chaos', chaos: null },
+            : {
+                amount: exchange.perItemChaos,
+                currency: exchange.unit,
+                chaos: null,
+                base: exchange.unit,
+              },
         tradeUrl: exchange.url,
       };
     }
     const stats = await this.client.getStatIndex();
     const baseTypes = await this.client.getBaseTypeIndex();
+    const game = this.client.game;
     if (text !== null || this.filters.length === 0)
       this.filters = windowsFilters(item, stats);
     const requested = enabled === null ? null : new Set(enabled);
@@ -90,7 +96,7 @@ export class PriceCheckEngine {
           : filter,
       );
     const searchListings = () => {
-      const query = buildQuery(item, filters, { baseTypes });
+      const query = buildQuery(item, filters, { baseTypes, game });
       if (currency !== undefined && LISTING_CURRENCIES.has(currency)) {
         return this.client.search(selected, {
           ...query,
@@ -146,38 +152,68 @@ export class PriceCheckEngine {
           exact: exact ?? false,
         }),
       ),
-      tradeUrl: tradeSearchUrl(selected, search.id),
+      tradeUrl: tradeSearchUrl(selected, search.id, game),
     };
   }
 
   /**
-   * The headline price: the median asking price, restated in Divine Orbs when
-   * it is worth at least one. The exchange rate is cached by the client, so
-   * repeated checks do not each spend a request; if it fails, the chaos
-   * figure stands on its own.
+   * The headline price: the median asking price, restated in the largest
+   * currency it is worth at least one of (Divine Orbs on PoE 1; Chaos or
+   * Divine Orbs on PoE 2, where prices are compared in exalted). The exchange
+   * rate is cached by the client, so repeated checks do not each spend a
+   * request; if it fails, the base figure stands on its own.
+   *
+   * `chaos` keeps its historical name: it is the amount in `base`, the game's
+   * everyday unit, shown under a restated headline.
    */
   private async typical(
     league: string,
     listings: ReturnType<typeof toPricedListings>,
-  ): Promise<{ amount: number; currency: string; chaos: number | null } | null> {
+  ): Promise<{
+    amount: number;
+    currency: string;
+    chaos: number | null;
+    base: string;
+  } | null> {
     const spread = distribution(listings);
     if (spread === null) return null;
-    if (spread.currency !== 'chaos') {
-      return { amount: spread.median, currency: spread.currency, chaos: null };
+    const { baseCurrency, quoteCurrencies } = this.client.profile;
+    if (spread.currency !== baseCurrency) {
+      return {
+        amount: spread.median,
+        currency: spread.currency,
+        chaos: null,
+        base: baseCurrency,
+      };
     }
     try {
-      const rates = await this.client.currencyRates(league, ['divine'], 'chaos');
-      const divine = rates.get('divine')?.median ?? 0;
-      if (divine > 0 && spread.median >= divine) {
+      const rates = await this.client.currencyRates(
+        league,
+        quoteCurrencies,
+        baseCurrency,
+      );
+      let best: { currency: string; rate: number } | null = null;
+      for (const currency of quoteCurrencies) {
+        const rate = rates.get(currency)?.median ?? 0;
+        if (rate > 0 && spread.median >= rate && rate > (best?.rate ?? 0))
+          best = { currency, rate };
+      }
+      if (best !== null) {
         return {
-          amount: spread.median / divine,
-          currency: 'divine',
+          amount: spread.median / best.rate,
+          currency: best.currency,
           chaos: spread.median,
+          base: baseCurrency,
         };
       }
     } catch {
       // A convenience, not the answer.
     }
-    return { amount: spread.median, currency: 'chaos', chaos: null };
+    return {
+      amount: spread.median,
+      currency: baseCurrency,
+      chaos: null,
+      base: baseCurrency,
+    };
   }
 }

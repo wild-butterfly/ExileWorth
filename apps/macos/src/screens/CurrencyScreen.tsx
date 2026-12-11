@@ -78,7 +78,9 @@ export function CurrencyScreen() {
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const { settings } = useSettings();
-  const { leagues } = useLeagues();
+  // GGG's completed-trade history is published for Path of Exile 1 only, so
+  // this page always shows PoE 1 leagues, whichever game price checks use.
+  const { leagues } = useLeagues('poe1');
   const league = resolveLeagueId(leagues, settings.leagueId);
 
   const [period, setPeriod] = useState<MarketPeriod>('24h');
@@ -205,7 +207,9 @@ export function CurrencyScreen() {
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={styles.heading}>Currency</Text>
+          <Text style={styles.heading}>
+            Currency{settings.game === 'poe2' ? ' · Path of Exile 1 market' : ''}
+          </Text>
           <Text style={styles.meta} numberOfLines={1}>
             {error ??
               (snapshot === null
