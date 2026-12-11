@@ -104,7 +104,8 @@ internal sealed class PriceWindow : Form
         overlay = new GamePriceOverlay((id, selected, minimums) => _ = SelectCurrencyAsync(id, selected, minimums),
             (selected, minimums) => _ = RunAsync(() => CheckAsync(null, currentFilters.Length == 0 ? null : selected, minimums)), () => preferences,
             (id, selected, minimums) => _ = SelectStatusAsync(id, selected, minimums),
-            id => _ = SelectGame(id));
+            id => _ = SelectGame(id),
+            entry => _ = SelectLeague(entry));
 
         // Docking runs last-added first: the rail takes the left edge, the
         // banner the top of what remains, and the page fills the rest.
@@ -825,6 +826,7 @@ internal sealed class PriceWindow : Form
     private void SetLeagues(League[] available, string? selected)
     {
         pages.SetLeagues(available, selected);
+        overlay.SetLeagues(available, selected);
         var current = available.FirstOrDefault(entry => entry.Id == selected);
         leagueName = current?.Text ?? selected ?? "";
         league.Text = current is null ? "League ▾" : $"{current.Text}  ▾";

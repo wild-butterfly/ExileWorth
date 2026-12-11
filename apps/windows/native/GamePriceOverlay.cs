@@ -25,6 +25,7 @@ internal sealed class GamePriceOverlay : Form
     public bool HasKeyboardFocus => IsHandleCreated && GetForegroundWindow() == Handle;
 
     private readonly Func<DesktopPreferences> preferences;
+    private readonly Action<League> selectLeague;
     private readonly Worker tradeWorker = new();
     private readonly FlatButton priceTab = new(ButtonKind.Tab, "Price") { TabStop = false };
     private readonly FlatButton tradeTab = new(ButtonKind.Tab, "Trades") { TabStop = false };
@@ -33,11 +34,12 @@ internal sealed class GamePriceOverlay : Form
         new(ButtonKind.Chip, "PoE 1") { TabStop = false, Tag = "poe1", AccessibleName = "Path of Exile 1" },
         new(ButtonKind.Chip, "PoE 2") { TabStop = false, Tag = "poe2", AccessibleName = "Path of Exile 2" },
     ];
-    private readonly Label league = new()
+    /// <summary>The league, as a dropdown: pick another without opening Settings.</summary>
+    private readonly FlatButton league = new(ButtonKind.Chip, "League  ▾")
     {
-        AutoSize = true, Font = WindowTheme.Mono(7.5f), ForeColor = WindowTheme.Dim,
-        Anchor = AnchorStyles.Right, UseMnemonic = false, Margin = new Padding(0, 0, 6, 0),
+        TabStop = false, AccessibleName = "Trade league", Anchor = AnchorStyles.Right, Margin = new Padding(0, 0, 6, 0),
     };
+
     private readonly PriceHeader header = new(compact: true) { Dock = DockStyle.Fill, BackColor = WindowTheme.Overlay };
     private readonly ModifierView modifiers = new(compact: true) { Dock = DockStyle.Fill, BackColor = WindowTheme.Overlay };
     private readonly ListingView listings = new(compact: true)
@@ -49,7 +51,13 @@ internal sealed class GamePriceOverlay : Form
     private readonly CurrencyPicker picker = new();
     private readonly FlatButton preset = new(ButtonKind.Chip, "Exact  ▾") { TabStop = false };
     private readonly PresetPicker presetPicker = new();
-    private readonly StatusPicker statusPicker = new();
+    private readonly OptionPicker statusPicker = new("Sellers")
+    {
+        Options = DesktopPreferences.ListingStatuses.Select(option => (option.Label, option.Id)).ToArray(),
+    };
+    private readonly OptionPicker leaguePicker = new("Trade league", 190);
+    private string? selectedLeague;
+    private League[] availableLeagues = [];
     private readonly FlatButton sellers = new(ButtonKind.Chip, "Instant  ▾") { TabStop = false, AccessibleName = "Sellers" };
     private string selectedStatus = "securable";
     private readonly FlatButton combinedResistance = new(ButtonKind.Chip, "Total res") { TabStop = false, Visible = false };
@@ -169,8 +177,10 @@ internal sealed class GamePriceOverlay : Form
     }
 
     public GamePriceOverlay(Action<string?, string[], Dictionary<string, double>> selectCurrency, Action<string[], Dictionary<string, double>> runSearch, Func<DesktopPreferences> preferences,
-        Action<string, string[], Dictionary<string, double>> selectStatus, Action<string> selectGame)
+        Action<string, string[], Dictionary<string, double>> selectStatus, Action<string> selectGame,
+        Action<League> selectLeague)
     {
+        this.selectLeague = selectLeague;
         this.preferences = preferences;
         Text = "ExileWorth Price Overlay";
         AccessibleName = Text;
@@ -223,7 +233,20 @@ internal sealed class GamePriceOverlay : Form
             using var line = new Pen(WindowTheme.Hairline);
             e.Graphics.DrawLine(line, 0, strip.Height - 1, strip.Width, strip.Height - 1);
         };
-        foreach (var handle in new Control[] { strip, mark, league }) EnableDrag(handle);
+        foreach (var handle in new Control[] { strip, mark }) EnableDrag(handle);
+        league.Click += (_, _) =>
+        {
+            if (game != 0) SetForegroundWindow(game);
+            if (availableLeagues.Length == 0) return;
+            picker.Visible = presetPicker.Visible = statusPicker.Visible = false;
+            var corner = PointToClient(league.Parent!.PointToScreen(new Point(league.Right, league.Bottom + S(2))));
+            leaguePicker.Toggle(new Point(Math.Max(S(4), corner.X - S(190)), corner.Y), selectedLeague ?? "");
+        };
+        leaguePicker.Chosen += id =>
+        {
+            var entry = availableLeagues.FirstOrDefault(option => option.Id == id);
+            if (entry is not null) selectLeague(entry);
+        };
         close.Click += (_, _) => Hide();
         priceTab.Click += (_, _) => ShowTrades(false);
         tradeTab.Click += async (_, _) =>
@@ -271,7 +294,7 @@ internal sealed class GamePriceOverlay : Form
         tip.SetToolTip(tradeSite, "Open this search on pathofexile.com");
         currency.Click += (_, _) =>
         {
-            presetPicker.Visible = statusPicker.Visible = false;
+            presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false;
             var below = PointToClient(currency.Parent!.PointToScreen(new Point(currency.Left, currency.Bottom + S(4))));
             picker.Toggle(below, selectedCurrency);
         };
@@ -363,14 +386,16 @@ internal sealed class GamePriceOverlay : Form
         root.Controls.Add(body, 0, 1);
         Controls.Add(presetPicker);
         Controls.Add(statusPicker);
+        Controls.Add(leaguePicker);
         Controls.Add(picker);
         Controls.Add(root);
         picker.BringToFront();
         presetPicker.BringToFront();
         statusPicker.BringToFront();
+        leaguePicker.BringToFront();
         // Any click outside the dropdown closes it.
         foreach (var control in new Control[] { strip, header, toolbar, modifiers, listings, trades, status, search, tradeSite, combinedResistance, sellers })
-            control.MouseDown += (_, _) => { picker.Visible = false; presetPicker.Visible = statusPicker.Visible = false; };
+            control.MouseDown += (_, _) => { picker.Visible = false; presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false; };
         ClientSize = new Size(S(430), S(430));
         ShowTrades(false);
         CurrencyIcons.Changed += ShowCurrency;
@@ -440,7 +465,7 @@ internal sealed class GamePriceOverlay : Form
         game = target;
         ShowTrades(false);
         picker.Visible = false;
-        presetPicker.Visible = statusPicker.Visible = false;
+        presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false;
         if (Visible) return;
         Point cursor = Cursor.Position;
         Rectangle area = Screen.FromHandle(target).WorkingArea;
@@ -454,6 +479,17 @@ internal sealed class GamePriceOverlay : Form
         Show();
     }
 
+    /// <summary>The leagues the dropdown offers, with the chosen one ticked.</summary>
+    public void SetLeagues(League[] available, string? selected)
+    {
+        availableLeagues = available;
+        selectedLeague = selected;
+        leaguePicker.Options = available.Select(entry => (entry.Text, entry.Id)).ToArray();
+        if (available.Length == 0) leaguePicker.Visible = false;
+        var current = available.FirstOrDefault(entry => entry.Id == selected);
+        if (current is not null) league.Text = $"{current.Text}  ▾";
+    }
+
     public void Present(PriceView view, string message, string? leagueName)
     {
         busy = view.Busy;
@@ -463,7 +499,8 @@ internal sealed class GamePriceOverlay : Form
         listings.Exchange = view.Exchange;
         listings.ExchangeUnit = view.ExchangeUnit;
         if (priceLayout.RowStyles[0].Height != header.MeasuredHeight) priceLayout.RowStyles[0].Height = header.MeasuredHeight;
-        league.Text = leagueName ?? "";
+        league.Text = string.IsNullOrEmpty(leagueName) ? "League  ▾" : $"{leagueName}  ▾";
+        league.Enabled = !view.Busy;
         if (!ReferenceEquals(listings.Listings, view.Listings)) listings.Listings = view.Listings;
         listings.Placeholder = view.Busy ? "Searching…" : message;
         // Keep unsearched ticks until a new result replaces the modifiers.
@@ -483,7 +520,7 @@ internal sealed class GamePriceOverlay : Form
         UpdateSearch();
         modifiers.Enabled = !view.Busy;
         preset.Enabled = combinedResistance.Enabled = !view.Busy;
-        if (view.Busy) presetPicker.Visible = statusPicker.Visible = false;
+        if (view.Busy) presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false;
         currency.Visible = sellers.Visible = !view.Exchange;
         currency.Enabled = sellers.Enabled = !view.Busy && cooldownSeconds == 0;
         selectedCurrency = view.Currency;
@@ -531,7 +568,7 @@ internal sealed class GamePriceOverlay : Form
         pricePage.Visible = !show;
         tradePage.Visible = show;
         picker.Visible = false;
-        presetPicker.Visible = statusPicker.Visible = false;
+        presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false;
     }
 
     private async Task SendAsync(string command, string description)
