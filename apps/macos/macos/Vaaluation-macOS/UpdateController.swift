@@ -11,7 +11,7 @@ import Sparkle
 /// public key built into the app (`SUPublicEDKey`), then replaces the app in
 /// place and relaunches it.
 ///
-/// Scheduled checks run every six hours while the app is open
+/// Scheduled checks run every hour while the app is open
 /// (`SUScheduledCheckInterval`). They never pop a window over the game:
 /// a found update is shown as a banner in the ExileWorth window and in the
 /// menu-bar menu ("gentle reminders"), and Sparkle's own window appears only
@@ -68,7 +68,7 @@ final class UpdateController: NSObject {
         level: "info", scope: "updates", message: "Updates are off in this build (no signing key)")
       return
     }
-    // The scheduled check only runs when six hours have passed, so look once
+    // The scheduled check only runs when an hour has passed, so look once
     // shortly after launch, quietly, to show an update found last time.
     DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
       self?.checkQuietly()

@@ -94,6 +94,20 @@ internal sealed class GamePriceOverlay : Form
     /// and Escape in the game, and only the close button puts it away.
     /// </summary>
     private bool pinned;
+    /// <summary>The root layout; its second row is the "update ready" bar, zero high while there is none.</summary>
+    private TableLayoutPanel? overlayRoot;
+    private readonly Label updateText = new()
+    {
+        Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false, AutoEllipsis = true,
+        BackColor = Color.Transparent,
+    };
+    private string? updateVersion;
+    private string? laterVersion;
+
+    /// <summary>Raised by the in-game "Update now" button.</summary>
+    public event Action? UpdateRequested;
+
+    private int UpdateBarHeight => updateVersion is not null && updateVersion != laterVersion ? this.Px(30) : 0;
     /// <summary>Where the player last dragged the pinned panel; it reopens there.</summary>
     private Point? pinnedSpot;
     private MouseHook? mouseCallback;
@@ -395,14 +409,36 @@ internal sealed class GamePriceOverlay : Form
         tradeLayout.Controls.Add(Footer(tradeStatus), 0, 2);
         tradePage.Controls.Add(tradeLayout);
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
+        // "Update ready" bar under the tabs: players live in this panel, so fixes reach them the same day.
+        var updateNow = new FlatButton(ButtonKind.Primary, "Update now") { TabStop = false, Anchor = AnchorStyles.Right, Margin = new Padding(S(6), 0, 0, 0) };
+        var later = new FlatButton(ButtonKind.Ghost, "Later") { TabStop = false, Anchor = AnchorStyles.Right, Margin = new Padding(S(4), 0, 0, 0) };
+        updateNow.Click += (_, _) => UpdateRequested?.Invoke();
+        later.Click += (_, _) => { laterVersion = updateVersion; LayoutUpdateBar(); };
+        updateText.Font = WindowTheme.Sans(8.5f, FontStyle.Bold);
+        updateText.ForeColor = WindowTheme.AccentSoftText;
+        var updateBar = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, BackColor = WindowTheme.AccentFill,
+            Padding = new Padding(S(12), S(2), S(8), S(2)), Margin = Padding.Empty,
+        };
+        updateBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        updateBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        updateBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        updateBar.Controls.Add(updateText, 0, 0);
+        updateBar.Controls.Add(updateNow, 1, 0);
+        updateBar.Controls.Add(later, 2, 0);
+
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, S(38)));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var body = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
         body.Controls.AddRange([pricePage, tradePage]);
         root.Controls.Add(strip, 0, 0);
-        root.Controls.Add(body, 0, 1);
+        root.Controls.Add(updateBar, 0, 1);
+        root.Controls.Add(body, 0, 2);
+        overlayRoot = root;
         Controls.Add(presetPicker);
         Controls.Add(statusPicker);
         Controls.Add(leaguePicker);
@@ -538,6 +574,21 @@ internal sealed class GamePriceOverlay : Form
         else if (!gameInFront && Visible) Hide();
     }
 
+    /// <summary>Shows "ExileWorth X is ready" with Update now, or hides it when there is no newer version.</summary>
+    public void ShowUpdate(string? version, bool installing)
+    {
+        updateVersion = version;
+        updateText.Text = version is null ? "" : installing ? $"Updating to ExileWorth {version}…" : $"ExileWorth {version} is ready, with fixes";
+        LayoutUpdateBar();
+    }
+
+    private void LayoutUpdateBar()
+    {
+        if (overlayRoot is null) return;
+        overlayRoot.RowStyles[1].Height = UpdateBarHeight;
+        FitToTrades();
+    }
+
     /// <summary>Marks the game the app is pricing for; called whenever it changes, anywhere.</summary>
     public void ShowGame(string id)
     {
@@ -629,6 +680,8 @@ internal sealed class GamePriceOverlay : Form
 
     /// <summary>The Price tab's size; the Trades tab is only as tall as its whispers.</summary>
     private Size FullSize => new(this.Px(430), this.Px(430));
+    /// <summary>The Price tab's size, with room for the update bar when it shows.</summary>
+    private Size PriceSize => new(FullSize.Width, FullSize.Height + UpdateBarHeight);
 
     /// <summary>
     /// Sizes the Trades tab to its rows, so one buy request is a short strip of buttons instead of half
@@ -636,16 +689,20 @@ internal sealed class GamePriceOverlay : Form
     /// </summary>
     private void FitToTrades()
     {
-        if (!tradePage.Visible) return;
-        int chrome = this.Px(38) + this.Px(30) + this.Px(24) + this.Px(8);
-        int height = Math.Clamp(chrome + Math.Max(trades.ContentHeight, this.Px(40)), this.Px(160), FullSize.Height);
+        if (!tradePage.Visible)
+        {
+            if (overlayRoot is not null && ClientSize != PriceSize) ClientSize = PriceSize;
+            return;
+        }
+        int chrome = this.Px(38) + UpdateBarHeight + this.Px(30) + this.Px(24) + this.Px(8);
+        int height = Math.Clamp(chrome + Math.Max(trades.ContentHeight, this.Px(40)), this.Px(160), FullSize.Height + UpdateBarHeight);
         if (ClientSize.Height != height) ClientSize = new Size(FullSize.Width, height);
     }
 
     private void ShowTrades(bool show)
     {
         if (show) { tradePage.Visible = true; FitToTrades(); }
-        else if (ClientSize != FullSize) ClientSize = FullSize;
+        else if (ClientSize != PriceSize) ClientSize = PriceSize;
         priceTab.Selected = !show;
         tradeTab.Selected = show;
         pricePage.Visible = !show;
