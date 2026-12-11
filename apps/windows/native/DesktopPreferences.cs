@@ -36,8 +36,12 @@ internal sealed record Shortcut(uint Modifiers, Keys Key)
 internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, string? ThanksMessage = null,
     string[]? QuickReplies = null, string? Theme = null, bool? AdvancedItemCopy = null,
     bool? StartupPromptAnswered = null, int ShortcutDefaultsVersion = 0, string? Game = null,
-    string? ListingStatus = null, bool? UpdateChecks = null)
+    string? ListingStatus = null, bool? UpdateChecks = null, bool? TradePopup = null)
 {
+    /// <summary>A buy request opens the Trades panel in game unless turned off in Settings.</summary>
+    [JsonIgnore]
+    public bool OpensTradesOnWhisper => TradePopup != false;
+
     /// <summary>Automatic update checks are on unless turned off in Settings.</summary>
     [JsonIgnore]
     public bool ChecksForUpdates => UpdateChecks != false;

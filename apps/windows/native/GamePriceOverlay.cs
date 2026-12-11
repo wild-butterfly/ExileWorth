@@ -89,6 +89,13 @@ internal sealed class GamePriceOverlay : Form
     private bool loadingTrades, sending, busy, hasItem;
     private int cooldownSeconds;
     private Point? drag;
+    /// <summary>
+    /// Set when a buy request opened the panel: it then stays up through clicks
+    /// and Escape in the game, and only the close button puts it away.
+    /// </summary>
+    private bool pinned;
+    /// <summary>Where the player last dragged the pinned panel; it reopens there.</summary>
+    private Point? pinnedSpot;
     private MouseHook? mouseCallback;
     private nint mouseHook;
     private MouseHook? keyboardCallback;
@@ -123,14 +130,14 @@ internal sealed class GamePriceOverlay : Form
             var point = new NativePoint(Marshal.ReadInt32(data), Marshal.ReadInt32(data, sizeof(int)));
             nint target = WindowFromPhysicalPoint(point);
             bool inside = target != 0 && GetAncestor(target, 2) == Handle; // GA_ROOT
-            if (!inside) BeginInvoke(() => { if (Visible) Hide(); });
+            if (!inside && !pinned) BeginInvoke(() => { if (Visible && !pinned) Hide(); });
         }
         return CallNextHookEx(0, code, message, data);
     }
 
     private nint ObserveEscape(int code, nint message, nint data)
     {
-        if (code >= 0 && message == 0x0100 && Marshal.ReadInt32(data) == (int)Keys.Escape && IsHandleCreated && !(HasKeyboardFocus && modifiers.Editing))
+        if (code >= 0 && message == 0x0100 && Marshal.ReadInt32(data) == (int)Keys.Escape && IsHandleCreated && !pinned && !(HasKeyboardFocus && modifiers.Editing))
             BeginInvoke(() => { if (Visible) Hide(); });
         return CallNextHookEx(0, code, message, data);
     }
@@ -140,7 +147,7 @@ internal sealed class GamePriceOverlay : Form
         base.OnDeactivate(e);
         if (IsHandleCreated) BeginInvoke(() =>
         {
-            if (Visible && !HasKeyboardFocus && GameHotkey.ForegroundGame() == 0) Hide();
+            if (Visible && !pinned && !HasKeyboardFocus && GameHotkey.ForegroundGame() == 0) Hide();
         });
     }
 
@@ -247,7 +254,11 @@ internal sealed class GamePriceOverlay : Form
             var entry = availableLeagues.FirstOrDefault(option => option.Id == id);
             if (entry is not null) selectLeague(entry);
         };
-        close.Click += (_, _) => Hide();
+        close.Click += (_, _) =>
+        {
+            pinned = false;
+            Hide();
+        };
         priceTab.Click += (_, _) => ShowTrades(false);
         tradeTab.Click += async (_, _) =>
         {
@@ -457,7 +468,11 @@ internal sealed class GamePriceOverlay : Form
     {
         handle.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) drag = Cursor.Position - (Size)Location; };
         handle.MouseMove += (_, _) => { if (drag is { } start) Location = Cursor.Position - (Size)start; };
-        handle.MouseUp += (_, _) => drag = null;
+        handle.MouseUp += (_, _) =>
+        {
+            drag = null;
+            if (pinned) pinnedSpot = Location;
+        };
     }
 
     public void Open(nint target, bool nearCursor)
@@ -477,6 +492,42 @@ internal sealed class GamePriceOverlay : Form
             Math.Clamp(x, area.Left, Math.Max(area.Left, area.Right - Width)),
             Math.Clamp(y, area.Top, Math.Max(area.Top, area.Bottom - Height)));
         Show();
+    }
+
+    /// <summary>
+    /// Opens the Trades tab for a new buy request and keeps it open: clicks in
+    /// the game no longer close it, so it survives a boss fight. It sits in the
+    /// top-right corner of the game's screen, or where the player last dragged it.
+    /// </summary>
+    public void OpenTrades(nint target)
+    {
+        if (target != 0) game = target;
+        picker.Visible = false;
+        presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false;
+        ShowTrades(true);
+        if (!Visible)
+        {
+            Rectangle area = (game != 0 ? Screen.FromHandle(game) : Screen.PrimaryScreen!).WorkingArea;
+            Point spot = pinnedSpot ?? new Point(area.Right - Width - 12, area.Top + 12);
+            Location = new Point(
+                Math.Clamp(spot.X, area.Left, Math.Max(area.Left, area.Right - Width)),
+                Math.Clamp(spot.Y, area.Top, Math.Max(area.Top, area.Bottom - Height)));
+        }
+        pinned = true;
+        if (GameHotkey.ForegroundGame() != 0 || HasKeyboardFocus) Show();
+        _ = LoadTradesAsync();
+    }
+
+    /// <summary>
+    /// Keeps a pinned panel with the game: out of the way while another app is
+    /// in front, and back as soon as the game is.
+    /// </summary>
+    public void FollowGame()
+    {
+        if (!pinned || IsDisposed) return;
+        bool gameInFront = GameHotkey.ForegroundGame() != 0 || HasKeyboardFocus;
+        if (gameInFront && !Visible) Show();
+        else if (!gameInFront && Visible) Hide();
     }
 
     /// <summary>The leagues the dropdown offers, with the chosen one ticked.</summary>

@@ -105,6 +105,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows sellers captures failed' }
           dotnet run --project apps/windows/test/desktop/DesktopTest.csproj -- --sellers poe1 "$appDir/ExileWorth.exe" "$PWD/dist/windows-sellers-poe1.png"
           if ($LASTEXITCODE -ne 0) { throw 'Windows sellers captures failed' }
+          dotnet run --project apps/windows/test/desktop/DesktopTest.csproj -- --trades "$appDir/ExileWorth.exe" "$PWD/dist/windows-trades-popup.png"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows trade whisper popup test failed' }
           dotnet run --project apps/windows/test/desktop/DesktopTest.csproj -- --update "$appDir/ExileWorth.exe" "$PWD/dist/windows-update-banner.png"
           if ($LASTEXITCODE -ne 0) { throw 'Windows update banner test failed' }
       - uses: actions/upload-artifact@v4
@@ -124,6 +126,7 @@ jobs:
             dist/windows-exchange-desktop.png
             dist/windows-sellers-poe1.png
             dist/windows-sellers-poe2.png
+            dist/windows-trades-popup.png
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: failure()

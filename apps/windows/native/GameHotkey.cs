@@ -110,6 +110,24 @@ internal sealed class GameHotkey : IDisposable
         return null;
     }
 
+    /// <summary>The main window of a running game, or 0, for sending trade commands to it.</summary>
+    public static nint FindGameWindow()
+    {
+        nint front = ForegroundGame();
+        if (front != 0) return front;
+        foreach (string name in GameProcesses)
+        {
+            foreach (var process in Process.GetProcessesByName(name))
+            {
+                using (process)
+                {
+                    if (process.MainWindowHandle != 0) return process.MainWindowHandle;
+                }
+            }
+        }
+        return 0;
+    }
+
     private static string? LogBeside(Process process)
     {
         string? folder = Path.GetDirectoryName(process.MainModule?.FileName);

@@ -20,6 +20,9 @@ internal static class Program
             Environment.ExitCode = UpdateBanner(args[1], args[2]).GetAwaiter().GetResult();
             return;
         }
+        // A new buy whisper in Client.txt must open the Trades panel and keep it open: --trades <exe> <png>.
+        bool tradesPopup = args.Length > 0 && args[0] == "--trades";
+        if (tradesPopup) args = args.Skip(1).ToArray();
         bool exchangeCapture = args.Length > 0 && args[0] == "--exchange";
         if (exchangeCapture) args = args.Skip(1).ToArray();
         // Captures the overlay's sellers menu open for one game: --sellers poe1|poe2 <exe> <png>.
@@ -84,6 +87,37 @@ internal static class Program
                 SendChord(Keys.D);
                 await Task.Delay(750);
                 Assert(copies == 0 && !IsTopmost(desktop), "Shortcut ran outside the game.");
+
+                if (tradesPopup)
+                {
+                    Foreground(game.Handle);
+                    await Until(() => GetForegroundWindow() == game.Handle, "game focus");
+                    // The whisper already in the log is old: it must not open anything.
+                    await Task.Delay(2500);
+                    Assert(FindAppWindow(app.Id, desktop) == 0, "An old whisper in the log opened the overlay.");
+                    File.AppendAllText(Path.Combine(logFolder, "Client.txt"),
+                        "\r\n2026/11/15 21:05:00 123457 cffb0716 [INFO Client 1234] @From FixtureBuyer: Hi, I would like to buy your Goldrim listed for 1 chaos in Covens (stash tab \"~price 1 chaos\"; position: left 1, top 1)\r\n");
+                    await Until(() => (overlay = FindAppWindow(app.Id, desktop)) != 0 && IsTopmost(overlay), "Trades panel opened by a buy whisper");
+                    Assert(GetForegroundWindow() == game.Handle, "The Trades panel took focus from the game.");
+                    await Until(() => FindButton(overlay, "Trades") is not null, "Trades tab");
+                    await Task.Delay(1200); // Let the trade list load.
+                    // A click in the game and Escape (closing game panels) must not put it away.
+                    Click(GameBackground(game.Handle));
+                    await Task.Delay(800);
+                    Assert(IsWindowVisible(overlay), "A click in the game closed the pinned Trades panel.");
+                    SendKey(Keys.Escape, 0); SendKey(Keys.Escape, 2);
+                    await Task.Delay(800);
+                    Assert(IsWindowVisible(overlay), "Escape closed the pinned Trades panel.");
+                    Assert(GetForegroundWindow() == game.Handle, "The pinned Trades panel took focus from the game.");
+                    if (args.Length > 1) CaptureOverlay(overlay, args[1]);
+                    InvokeButton(overlay, "Hide overlay");
+                    await Until(() => !IsWindowVisible(overlay), "close button hides the Trades panel");
+                    // Once closed it is an ordinary overlay again: it stays hidden.
+                    await Task.Delay(1500);
+                    Assert(!IsWindowVisible(overlay), "The closed Trades panel came back by itself.");
+                    Console.WriteLine("PASS: A buy whisper opened the Trades panel, which stayed through game clicks and Escape until closed.");
+                    return;
+                }
 
                 if (!exchangeCapture && !sellersCapture) {
                 InvokeButton(desktop, "Settings");
