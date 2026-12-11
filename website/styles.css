@@ -1070,3 +1070,32 @@ kbd + kbd {
   font-size: 0.9rem;
   opacity: 0.8;
 }
+
+.support-list {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  list-style: none;
+  max-width: 960px;
+  margin: 1.5rem auto 0;
+  padding: 0;
+}
+
+.support-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: center;
+  text-align: center;
+}
+
+.support-list span {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.support-share {
+  margin-top: 1.5rem;
+  text-align: center;
+  color: var(--muted);
+}

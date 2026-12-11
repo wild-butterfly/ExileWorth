@@ -1,5 +1,12 @@
 # ExileWorth
 
+[![Latest release](https://img.shields.io/github/v/release/wild-butterfly/ExileWorth?label=release&color=c91d35)](https://github.com/wild-butterfly/ExileWorth/releases)
+[![Downloads](https://img.shields.io/github/downloads/wild-butterfly/ExileWorth/total?color=d5ad6d)](https://github.com/wild-butterfly/ExileWorth/releases)
+[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-151013)](#download)
+[![Games](https://img.shields.io/badge/Path%20of%20Exile-1%20%26%202-151013)](#frequently-asked-questions)
+[![License: MIT](https://img.shields.io/github/license/wild-butterfly/ExileWorth?color=151013)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/wild-butterfly/ExileWorth?style=social)](https://github.com/wild-butterfly/ExileWorth/stargazers)
+
 **ExileWorth is a free, open-source Path of Exile price checker and trade overlay for macOS and Windows, supporting Path of Exile 1 and, on Windows, Path of Exile 2.** Hover over an item to compare live asking prices from the official trade service. Filter listings by item modifiers, check currency exchange rates, and respond to trade whispers from the game overlay.
 
 ExileWorth was formerly called Vaaluation.
@@ -12,8 +19,6 @@ ExileWorth was formerly called Vaaluation.
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------- |
 | macOS 14+ · Apple silicon and Intel | [Download for Mac](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.15-macos/ExileWorth-0.1.15-macOS.zip)     | <kbd>Control</kbd> + <kbd>D</kbd> | [Mac setup](https://wild-butterfly.github.io/ExileWorth/guides/install/)     |
 | Windows 11 x64 · Preview            | [Download for Windows](https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.28/ExileWorth-0.1.28-Windows-x64.zip) | <kbd>Alt</kbd> + <kbd>D</kbd>     | [Windows setup](https://wild-butterfly.github.io/ExileWorth/guides/windows/) |
-
-Select **Covens** for Covens of Umbra.
 
 ## See it in game
 
@@ -31,7 +36,7 @@ _The Trades screenshot shows a simulated whisper._
 
 ![ExileWorth for Windows showing the Price Check screen and the Trades, Currency, and Settings tabs](docs/screenshots/windows-desktop.png)
 
-_Windows 0.1.17 running with sample Divine Orb listings in a [Windows CI run](https://github.com/wild-butterfly/ExileWorth/actions/runs/43709975867)._
+_The Windows app with sample Divine Orb listings, captured in a [Windows CI run](https://github.com/wild-butterfly/ExileWorth/actions/runs/43709975867)._
 
 ## Features
 
@@ -65,6 +70,15 @@ Price Check compares current asking prices on the official Path of Exile trade s
 No account or telemetry. Item text is parsed locally, and price searches use the official trade API. Trade watching is optional and starts off by default. When enabled, the chat log is read locally and trade buttons send one command per press.
 
 Read the [privacy statement](docs/PRIVACY.md) for details.
+
+## Support ExileWorth
+
+ExileWorth is free, with no ads, accounts or paid features, and it stays that way. If it saves you time in your maps:
+
+- ⭐ **[Star this repository](https://github.com/wild-butterfly/ExileWorth)**: stars help other players find ExileWorth.
+- 👋 **[Follow wild-butterfly](https://github.com/wild-butterfly)** for new releases and tools.
+- 🐞 **[Report a bug or suggest a feature](https://github.com/wild-butterfly/ExileWorth/issues/new/choose)**: feedback decides what gets built next.
+- 💬 **Tell your guild or party.** Sharing is the biggest help of all.
 
 ## Development
 
