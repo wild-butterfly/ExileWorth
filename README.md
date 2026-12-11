@@ -1,7 +1,7 @@
 # ExileWorth
 
-[![Latest release](https://img.shields.io/github/v/release/wild-butterfly/ExileWorth?label=release&color=c91d35)](https://github.com/wild-butterfly/ExileWorth/releases)
-[![Downloads](https://img.shields.io/github/downloads/wild-butterfly/ExileWorth/total?color=d5ad6d)](https://github.com/wild-butterfly/ExileWorth/releases)
+[![Latest release](https://img.shields.io/github/v/release/wild-butterfly/ExileWorth?label=release&color=c91d35&cacheSeconds=3600)](https://github.com/wild-butterfly/ExileWorth/releases)
+[![Downloads](https://img.shields.io/github/downloads/wild-butterfly/ExileWorth/total?color=d5ad6d&cacheSeconds=3600)](https://github.com/wild-butterfly/ExileWorth/releases)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-151013)](#download)
 [![Games](https://img.shields.io/badge/Path%20of%20Exile-1%20%26%202-151013)](#frequently-asked-questions)
 [![License: MIT](https://img.shields.io/github/license/wild-butterfly/ExileWorth?color=151013)](LICENSE)
