@@ -20,7 +20,12 @@ export async function loadSettings(): Promise<AppSettings> {
 }
 
 export async function saveSettings(settings: AppSettings): Promise<void> {
-  await native.setSettings(JSON.stringify(settings));
+  await saveSettingsJSON(JSON.stringify(settings));
+}
+
+/** Saves an already serialized settings blob; every window then hears of it. */
+export async function saveSettingsJSON(json: string): Promise<void> {
+  await native.setSettings(json);
 }
 
 export function getOpenAtLogin(): Promise<LoginItemStatus> {

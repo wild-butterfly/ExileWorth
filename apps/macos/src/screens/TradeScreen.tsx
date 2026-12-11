@@ -10,6 +10,7 @@ import {
   tradeCommand,
   whisperCommand,
 } from '@vaaluation/trade-whispers';
+import { gameLabel } from '@vaaluation/shared-types';
 import { colors, radii, spacing, typography } from '@vaaluation/ui';
 import { useSettings } from '../state/SettingsContext';
 import { useTradeRequests } from '../hooks/useTradeRequests';
@@ -27,7 +28,8 @@ function ageOf(iso: string): string {
 export function TradeScreen({ onHistory }: { onHistory: () => void }) {
   const { settings, update } = useSettings();
   const enabled = settings.tradeWhispersEnabled;
-  const { requests, error, watching, markDone, clear } = useTradeRequests(enabled);
+  const game = settings.game;
+  const { requests, error, watching, markDone, clear } = useTradeRequests(enabled, game);
   const [lastError, setLastError] = useState<string | null>(null);
   const [replyFor, setReplyFor] = useState<string | null>(null);
 
@@ -45,11 +47,11 @@ export function TradeScreen({ onHistory }: { onHistory: () => void }) {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
-          <Text style={styles.heading}>Trade Requests</Text>
+          <Text style={styles.heading}>Trade Requests · {gameLabel(game)}</Text>
           <Text style={styles.hint}>
             {enabled
               ? watching
-                ? 'Watching the client log for trade whispers.'
+                ? `Watching the ${gameLabel(game)} client log for trade whispers.`
                 : 'Starting…'
               : 'Turn on to see incoming trade whispers.'}
           </Text>

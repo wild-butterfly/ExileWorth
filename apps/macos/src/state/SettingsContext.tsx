@@ -4,11 +4,14 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import type { AppSettings } from '@vaaluation/shared-types';
 import { DEFAULT_SETTINGS } from '@vaaluation/shared-types';
-import { loadSettings, saveSettings } from '../native/VLSettings';
+import { loadSettings, saveSettingsJSON } from '../native/VLSettings';
+import { onSettingsChanged } from '../native/VLEvents';
+import { settingsFromJSON } from './mergeSettings';
 import { log } from '../native/VLLog';
 
 interface SettingsContextValue {
@@ -22,6 +25,8 @@ const SettingsContext = createContext<SettingsContextValue | null>(null);
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [loaded, setLoaded] = useState(false);
+  /** What this window saved recently, so its own echo is not applied again. */
+  const sent = useRef<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,10 +48,24 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Another window (the overlay or the desktop window) saved settings: take
+  // them, so the game, league and every other choice match everywhere.
+  useEffect(
+    () =>
+      onSettingsChanged((json) => {
+        if (sent.current.includes(json)) return;
+        setSettings(settingsFromJSON(json));
+        setLoaded(true);
+      }),
+    [],
+  );
+
   const update = useCallback((partial: Partial<AppSettings>) => {
     setSettings((current) => {
       const next = { ...current, ...partial };
-      saveSettings(next).catch(() => {
+      const json = JSON.stringify(next);
+      sent.current = [...sent.current.slice(-9), json];
+      saveSettingsJSON(json).catch(() => {
         log('error', 'settings', 'Failed to persist settings');
       });
       return next;

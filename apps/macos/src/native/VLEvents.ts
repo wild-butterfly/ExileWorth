@@ -89,3 +89,16 @@ export function onPermissionsChanged(
   });
   return () => subscription.remove();
 }
+
+/**
+ * Fired with the saved settings JSON whenever any window saves settings, so
+ * the desktop window and the overlay (separate React roots) stay in step: a
+ * game switch in one refreshes every page of the other right away.
+ */
+export function onSettingsChanged(handler: (json: string) => void): () => void {
+  const subscription = emitter.addListener('vl:settings', (payload: unknown) => {
+    const json = (payload as { json?: unknown } | null)?.json;
+    if (typeof json === 'string') handler(json);
+  });
+  return () => subscription.remove();
+}

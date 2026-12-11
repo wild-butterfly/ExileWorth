@@ -64,8 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // The log watcher belongs to the app, not to a React view. Driving it
     // from component lifecycle meant either window unmounting stopped it for
     // both, so whispers silently went unwatched.
-    GameLogWatcher.shared.onLines = { [weak self] lines in
-      VLEventsModule.emitLogLines(lines)
+    GameLogWatcher.shared.onLines = { [weak self] lines, game in
+      VLEventsModule.emitLogLines(lines, game: game)
       guard lines.contains(where: GameLogWatcher.looksLikeTradeWhisper) else { return }
       LogStore.shared.append(
         level: "info",
@@ -155,11 +155,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  /// Starts or stops log watching to match the persisted setting. Safe to
-  /// call repeatedly; starting an already-running watcher is a no-op.
+  /// Starts or stops log watching to match the persisted settings, on the
+  /// chosen game's log. Safe to call repeatedly; starting an already-running
+  /// watcher on the same log is a no-op, and a game switch moves logs.
   static func syncLogWatcher() {
     if SettingsStore.shared.tradeWhispersEnabled {
-      GameLogWatcher.shared.start()
+      GameLogWatcher.shared.start(game: SettingsStore.shared.game)
     } else {
       GameLogWatcher.shared.stop()
     }

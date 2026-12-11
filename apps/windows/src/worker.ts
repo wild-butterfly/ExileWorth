@@ -5,10 +5,10 @@ import {
   TradeClient,
   CurrencyHistoryClient,
   TradeError,
-  CHAOS_ID,
   loadItemHistory,
   loadMarket,
   loadMarketCatalog,
+  marketProfile,
   type MarketCatalog,
   type MarketPeriod,
   type HistoryPeriod,
@@ -35,34 +35,50 @@ function tradeClient(game: Game) {
     game,
   });
 }
-// One client and engine per game: catalogues, caches and the copied item are
-// separate. The Currency page's completed-trade history is PoE 1 data, so it
-// always uses the PoE 1 client.
-const client = tradeClient('poe1');
+// One client, engine, market history and catalogue per game: leagues,
+// catalogues, caches, completed-trade history and the copied item are all
+// separate, so the two games never mix.
+const clients: Record<Game, TradeClient> = {
+  poe1: tradeClient('poe1'),
+  poe2: tradeClient('poe2'),
+};
+const client = clients.poe1;
 const engines: Record<Game, PriceCheckEngine> = {
-  poe1: new PriceCheckEngine(client),
-  poe2: new PriceCheckEngine(tradeClient('poe2')),
+  poe1: new PriceCheckEngine(clients.poe1),
+  poe2: new PriceCheckEngine(clients.poe2),
 };
 const engine = engines.poe1;
 /** Requests from older app builds carry no game; they are PoE 1. */
-const engineFor = (game: unknown) => engines[isGame(game) ? game : 'poe1'];
-const historyClient = new CurrencyHistoryClient({
-  userAgent: 'ExileWorth/0.1.28 (+https://github.com/wild-butterfly/ExileWorth)',
-  fetch: (url, options) =>
-    fetch(url, { ...options, signal: AbortSignal.timeout(15_000) }),
-});
-// Item names (RePoE, GGG-owned game data) and GGG's catalogue load once per
-// worker, only when the Currency page asks for them.
-let catalog: Promise<MarketCatalog> | null = null;
-function marketCatalog(): Promise<MarketCatalog> {
-  catalog ??= loadMarketCatalog(
-    (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(20_000) }),
-    'ExileWorth/0.1.28 (+https://github.com/wild-butterfly/ExileWorth)',
-    client.getStaticData(),
-  ).catch((error: unknown) => {
-    catalog = null;
-    throw error;
+const gameOf = (game: unknown): Game => (isGame(game) ? game : 'poe1');
+const engineFor = (game: unknown) => engines[gameOf(game)];
+const historyClient = (game: Game) =>
+  new CurrencyHistoryClient({
+    userAgent: 'ExileWorth/0.1.28 (+https://github.com/wild-butterfly/ExileWorth)',
+    fetch: (url, options) =>
+      fetch(url, { ...options, signal: AbortSignal.timeout(15_000) }),
+    game,
   });
+const histories: Record<Game, CurrencyHistoryClient> = {
+  poe1: historyClient('poe1'),
+  poe2: historyClient('poe2'),
+};
+// Item names (RePoE, GGG-owned game data) and GGG's catalogue load once per
+// worker and game, only when the Currency page asks for them.
+const catalogs = new Map<Game, Promise<MarketCatalog>>();
+function marketCatalog(game: Game): Promise<MarketCatalog> {
+  let catalog = catalogs.get(game);
+  if (catalog === undefined) {
+    catalog = loadMarketCatalog(
+      (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(20_000) }),
+      'ExileWorth/0.1.28 (+https://github.com/wild-butterfly/ExileWorth)',
+      clients[game].getStaticData(),
+      game,
+    ).catch((error: unknown) => {
+      catalogs.delete(game);
+      throw error;
+    });
+    catalogs.set(game, catalog);
+  }
   return catalog;
 }
 const isPeriod = (value: unknown): value is MarketPeriod =>
@@ -124,20 +140,29 @@ async function run() {
         status?: unknown;
       };
       if (request.action === 'market') {
-        const { selected } = await engine.leagues(request.preferred);
+        // The Currency page follows the game switch: its leagues, items,
+        // completed-trade history and base unit are the chosen game's.
+        const game = gameOf(request.game);
+        const { selected } = await engines[game].leagues(request.preferred);
         if (!selected) throw new Error('No PC trade league is available.');
         const period = request.period ?? '24h';
         if (!isPeriod(period)) throw new Error('Unsupported market period.');
-        const items = await marketCatalog();
-        const snapshot = await loadMarket(historyClient, items, selected, period);
+        const items = await marketCatalog(game);
+        const snapshot = await loadMarket(histories[game], items, selected, period);
+        const profile = marketProfile(game);
         process.stdout.write(
           JSON.stringify({
             result: {
+              game,
               league: snapshot.league,
               period: snapshot.period,
               latestHour: snapshot.latestHour,
               failedHours: snapshot.failedHours,
-              chaosIcon: items.item(CHAOS_ID).icon,
+              baseId: profile.baseId,
+              baseName: profile.baseName,
+              baseShort: profile.baseShort,
+              baseIcon: items.item(profile.baseId).icon,
+              categories: profile.categories,
               rows: snapshot.rows.map((row) => ({
                 id: row.item.id,
                 name: row.item.name,
@@ -154,7 +179,8 @@ async function run() {
         continue;
       }
       if (request.action === 'itemHistory') {
-        const { selected } = await engine.leagues(request.preferred);
+        const game = gameOf(request.game);
+        const { selected } = await engines[game].leagues(request.preferred);
         if (!selected) throw new Error('No PC trade league is available.');
         const period = request.period ?? '7d';
         if (!isPeriod(period)) throw new Error('Unsupported history period.');
@@ -163,7 +189,7 @@ async function run() {
         process.stdout.write(
           JSON.stringify({
             result: await loadItemHistory(
-              historyClient,
+              histories[game],
               selected,
               request.item,
               request.unit,
@@ -193,7 +219,7 @@ async function run() {
           throw new Error('Unsupported history period.');
         process.stdout.write(
           JSON.stringify({
-            result: await historyClient.history(selected, give, want, period),
+            result: await histories.poe1.history(selected, give, want, period),
           }) + '\n',
         );
         continue;

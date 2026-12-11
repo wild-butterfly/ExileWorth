@@ -51,7 +51,7 @@ function Shell() {
    */
   const [pinned, setPinned] = useState(false);
 
-  const trades = useTradeRequests(settings.tradeWhispersEnabled);
+  const trades = useTradeRequests(settings.tradeWhispersEnabled, settings.game);
 
   // A price check always brings the price tab forward — that is what the
   // shortcut was pressed for.

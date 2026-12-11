@@ -95,7 +95,8 @@ internal sealed class PriceWindow : Form
         listings.RowClicked += (index, _) => CopyWhisper(listings.Listings[index]);
 
         pricePage = BuildPricePage();
-        pages = new DesktopPages(preferences, SavePreferences, () => ReadLeague("poe1"), SelectLeague, () => preferences, SelectGame);
+        pages = new DesktopPages(preferences, SavePreferences, () => ReadLeague(game), SelectLeague, () => preferences, SelectGame,
+            id => SelectStatusAsync(id));
         overlay = new GamePriceOverlay((id, selected, minimums) => _ = SelectCurrencyAsync(id, selected, minimums),
             (selected, minimums) => _ = RunAsync(() => CheckAsync(null, currentFilters.Length == 0 ? null : selected, minimums)), () => preferences,
             (id, selected, minimums) => _ = SelectStatusAsync(id, selected, minimums),
@@ -358,8 +359,11 @@ internal sealed class PriceWindow : Form
     private async Task SelectStatusAsync(string id, string[]? selected = null, Dictionary<string, double>? minimums = null)
     {
         if (busy || ListingStatus == id) return;
-        try { SavePreferences(preferences with { ListingStatus = id }); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { preferences = preferences with { ListingStatus = id }; }
+        // Each game keeps its own seller filter.
+        try { SavePreferences(preferences.WithStatus(game, id)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { preferences = preferences.WithStatus(game, id); }
+        pages.SyncStartup(preferences);
+        pages.SyncStatus(game, ListingStatus);
         RefreshSellersFilter();
         if (hasItem && exchange is null) await RunAsync(() => CheckAsync(null, selected ?? filters.Selected, minimums ?? filters.Minimums));
         else Render();

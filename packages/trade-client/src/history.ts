@@ -1,3 +1,4 @@
+import type { Game } from '@vaaluation/shared-types';
 import type { FetchLike } from './client';
 import { CURRENCY_METADATA } from './currencyMetadata';
 
@@ -93,13 +94,34 @@ export function historyPoint(
   };
 }
 
-/** Public, account-free GGG history. Completed digests are shared across pairs and bounded in memory. */
+/**
+ * GGG's hourly digest of completed Currency Exchange trades. Path of Exile 2
+ * has its own feed under `/poe2/` (verified 2026-12-11: same JSON shape, its
+ * own leagues and item ids), so the two games' histories never mix.
+ */
+export function historyDigestUrl(hour: number, game: Game = 'poe1'): string {
+  return `https://web.poecdn.com/api/currency-exchange/${game === 'poe2' ? 'poe2/' : ''}${hour / 1000}`;
+}
+
+/**
+ * Public, account-free GGG history for one game. Completed digests are shared
+ * across pairs and bounded in memory; use one client per game.
+ */
 export class CurrencyHistoryClient {
   private readonly cache = new Map<number, Market[]>();
   private readonly pending = new Map<number, Promise<Market[]>>();
+  /** Which game's exchange this client reads. */
+  readonly game: Game;
   constructor(
-    private readonly options: { fetch: FetchLike; userAgent: string; now?: () => number },
-  ) {}
+    private readonly options: {
+      fetch: FetchLike;
+      userAgent: string;
+      now?: () => number;
+      game?: Game;
+    },
+  ) {
+    this.game = options.game ?? 'poe1';
+  }
 
   private digest(hour: number): Promise<Market[]> {
     const cached = this.cache.get(hour);
@@ -107,10 +129,9 @@ export class CurrencyHistoryClient {
     const pending = this.pending.get(hour);
     if (pending) return pending;
     const request = (async () => {
-      const response = await this.options.fetch(
-        `https://web.poecdn.com/api/currency-exchange/${hour / 1000}`,
-        { headers: { 'User-Agent': this.options.userAgent, Accept: 'application/json' } },
-      );
+      const response = await this.options.fetch(historyDigestUrl(hour, this.game), {
+        headers: { 'User-Agent': this.options.userAgent, Accept: 'application/json' },
+      });
       if (!response.ok)
         throw new Error(`Exchange history unavailable (${response.status}).`);
       const body: unknown = JSON.parse(await response.text());

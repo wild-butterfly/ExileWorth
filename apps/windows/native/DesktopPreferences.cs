@@ -36,7 +36,7 @@ internal sealed record Shortcut(uint Modifiers, Keys Key)
 internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, string? ThanksMessage = null,
     string[]? QuickReplies = null, string? Theme = null, bool? AdvancedItemCopy = null,
     bool? StartupPromptAnswered = null, int ShortcutDefaultsVersion = 0, string? Game = null,
-    string? ListingStatus = null)
+    string? ListingStatus = null, string? Poe2ListingStatus = null)
 {
     /// <summary>
     /// Which sellers price checks count, as the trade site's status option: "securable" (Instant Buyout),
@@ -50,9 +50,19 @@ internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, st
         ("Instant Buyout and In Person", "available", "Both"),
     ];
 
-    /// <summary>The chosen seller filter, else the game's default: Instant Buyout on PoE 2, both on PoE 1.</summary>
-    public string StatusFor(string game) =>
-        ListingStatuses.Any(entry => entry.Id == ListingStatus) ? ListingStatus! : game == "poe2" ? "securable" : "available";
+    /// <summary>
+    /// The seller filter chosen for one game, else that game's default: Instant Buyout on PoE 2, both on
+    /// PoE 1. Each game keeps its own choice; <see cref="ListingStatus"/> is PoE 1's, as it always was.
+    /// </summary>
+    public string StatusFor(string game)
+    {
+        string? chosen = game == "poe2" ? Poe2ListingStatus : ListingStatus;
+        return ListingStatuses.Any(entry => entry.Id == chosen) ? chosen! : game == "poe2" ? "securable" : "available";
+    }
+
+    /// <summary>Records a seller filter for one game only.</summary>
+    public DesktopPreferences WithStatus(string game, string status) =>
+        game == "poe2" ? this with { Poe2ListingStatus = status } : this with { ListingStatus = status };
 
     /// <summary>"poe1" or "poe2". Settings saved before PoE 2 support have none: PoE 1.</summary>
     [JsonIgnore]
@@ -78,9 +88,10 @@ internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, st
         other is not null && Shortcut == other.Shortcut && NearCursor == other.NearCursor &&
         ThanksMessage == other.ThanksMessage && Theme == other.Theme && AdvancedItemCopy == other.AdvancedItemCopy &&
         StartupPromptAnswered == other.StartupPromptAnswered && ShortcutDefaultsVersion == other.ShortcutDefaultsVersion &&
-        GameId == other.GameId && ListingStatus == other.ListingStatus && Replies.SequenceEqual(other.Replies);
+        GameId == other.GameId && ListingStatus == other.ListingStatus && Poe2ListingStatus == other.Poe2ListingStatus &&
+        Replies.SequenceEqual(other.Replies);
 
-    public override int GetHashCode() => HashCode.Combine(HashCode.Combine(Shortcut, NearCursor, ThanksMessage, Theme, AdvancedItemCopy, StartupPromptAnswered, ShortcutDefaultsVersion, GameId), ListingStatus);
+    public override int GetHashCode() => HashCode.Combine(HashCode.Combine(Shortcut, NearCursor, ThanksMessage, Theme, AdvancedItemCopy, StartupPromptAnswered, ShortcutDefaultsVersion, GameId), ListingStatus, Poe2ListingStatus);
     [JsonIgnore]
     public string Thanks => string.IsNullOrWhiteSpace(ThanksMessage) ? DefaultThanks : ThanksMessage.Trim();
 

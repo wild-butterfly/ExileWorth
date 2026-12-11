@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { Game } from '@vaaluation/shared-types';
 import type { TradeRequest } from '@vaaluation/trade-whispers';
 import { describeRequest, parseTradeWhisper } from '@vaaluation/trade-whispers';
 import { appendTradeHistory, drainPendingLogLines, onLogLines } from '../native/VLTrade';
@@ -14,13 +15,14 @@ export interface TrackedRequest {
 const MAX_REQUESTS = 40;
 
 /**
- * Watches the client log for trade whispers.
+ * Watches the client log of one game for trade whispers.
  *
  * Only lines the whisper parser recognizes as trade requests are retained;
  * every other line — ordinary conversation included — is dropped immediately
- * and never stored or logged.
+ * and never stored or logged. Lines from the other game's log are ignored,
+ * and switching games starts the list over from that game's recent lines.
  */
-export function useTradeRequests(enabled: boolean) {
+export function useTradeRequests(enabled: boolean, game: Game) {
   const [requests, setRequests] = useState<TrackedRequest[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [watching, setWatching] = useState(false);
@@ -35,6 +37,7 @@ export function useTradeRequests(enabled: boolean) {
     }
     setWatching(true);
     setError(null);
+    setRequests([]);
 
     const ingest = (lines: readonly string[]) => {
       const found: TrackedRequest[] = [];
@@ -62,37 +65,43 @@ export function useTradeRequests(enabled: boolean) {
 
     // Anything that arrived before this root was ready, first.
     let cancelled = false;
-    drainPendingLogLines()
+    drainPendingLogLines(game)
       .then((lines) => {
         if (!cancelled && lines.length > 0) ingest(lines);
       })
       .catch(() => {});
 
-    const unsubscribe = onLogLines(ingest);
+    const unsubscribe = onLogLines((lines, from) => {
+      if (from === game) ingest(lines);
+    });
     return () => {
       cancelled = true;
       unsubscribe();
     };
-  }, [enabled]);
+  }, [enabled, game]);
 
   /**
    * Completing a request records it and takes it off the incoming list.
    * Leaving handled requests in place made the list grow without bound and
    * gave no signal about what still needed attention.
    */
-  const markDone = useCallback((id: string) => {
-    setRequests((current) => {
-      const entry = current.find((candidate) => candidate.id === id);
-      if (entry !== undefined) {
-        appendTradeHistory({
-          id: entry.id,
-          request: entry.request,
-          completedAt: new Date().toISOString(),
-        }).catch(() => {});
-      }
-      return current.filter((candidate) => candidate.id !== id);
-    });
-  }, []);
+  const markDone = useCallback(
+    (id: string) => {
+      setRequests((current) => {
+        const entry = current.find((candidate) => candidate.id === id);
+        if (entry !== undefined) {
+          appendTradeHistory(game, {
+            id: entry.id,
+            request: entry.request,
+            completedAt: new Date().toISOString(),
+            game,
+          }).catch(() => {});
+        }
+        return current.filter((candidate) => candidate.id !== id);
+      });
+    },
+    [game],
+  );
 
   const dismiss = useCallback((id: string) => {
     setRequests((current) => current.filter((entry) => entry.id !== id));
