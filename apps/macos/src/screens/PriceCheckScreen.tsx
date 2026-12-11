@@ -238,10 +238,6 @@ export function PriceCheckScreen() {
             selected={league}
             onChange={(id) => update(leagueChange(game, id))}
           />
-          <SellersMenu
-            status={listingStatus}
-            onChange={(status) => update({ listingStatus: status })}
-          />
         </View>
       </View>
 
@@ -298,7 +294,7 @@ export function PriceCheckScreen() {
             </View>
           ) : null}
 
-          <View style={styles.row}>
+          <View style={[styles.row, styles.searchRow]}>
             <Pressable
               style={[styles.button, styles.primaryButton]}
               onPress={() => {
@@ -321,6 +317,13 @@ export function PriceCheckScreen() {
                       : 'Search'}
               </Text>
             </Pressable>
+            {/* Beside Search, as in the game window, so it is seen before searching. */}
+            <SellersMenu
+              status={listingStatus}
+              onChange={(status) => update({ listingStatus: status })}
+              size="page"
+              disabled={state.status === 'searching'}
+            />
             <PriceFilterActions
               filters={filters}
               onChange={editFilters}
@@ -512,6 +515,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     marginBottom: spacing.md,
   },
+  // Above the results, so the sellers menu opens over them.
+  searchRow: { zIndex: 10, alignItems: 'center' },
   button: {
     backgroundColor: 'rgba(255,255,255,0.07)',
     borderColor: borders.glass,
