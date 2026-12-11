@@ -352,6 +352,13 @@ export function SettingsScreen() {
             })}
           </View>
         )}
+        {leagues.leagues.length > 0 &&
+        leagues.leagues.every((entry) => entry.fallback === true) ? (
+          <Text style={styles.hint}>
+            The trade site is not listing leagues right now, so only the permanent ones
+            are shown. A new league appears here once it is listed.
+          </Text>
+        ) : null}
         <Text style={styles.hint}>
           Leagues load from the trade site, so a new league appears here as soon as GGG
           opens it, with no update needed. Until you pick one, the newest trade league is
