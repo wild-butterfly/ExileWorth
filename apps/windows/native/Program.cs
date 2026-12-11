@@ -6,6 +6,9 @@ internal static class Program
 {
     public static string Version => Application.ProductVersion.Split('+')[0];
 
+    /// <summary>Passed by the Steam launch option (Settings → Startup) together with <c>--tray</c>.</summary>
+    public const string WithGameArgument = "--with-game";
+
     [STAThread]
     private static void Main(string[] args)
     {
@@ -25,6 +28,9 @@ internal static class Program
         }
 
         using var singleInstance = new Mutex(true, "Local\\Vaaluation.Windows", out bool first);
+        // Steam's launch option starts ExileWorth with every Play: when it is already open, step aside
+        // silently instead of showing a dialog in front of the game.
+        if (!first && args.Contains(WithGameArgument)) return;
         if (!first && !ReplaceOlderInstance(singleInstance)) return;
         ApplicationConfiguration.Initialize();
         Application.Run(new PriceWindow());

@@ -369,8 +369,25 @@ internal sealed class DesktopPages : IDisposable
                 ShowFeedback("Windows did not allow changing the startup setting.", error: true);
             }
         };
+        var steamCopy = new FlatButton(ButtonKind.Secondary, "Copy Steam launch option");
+        steamCopy.Click += (_, _) =>
+        {
+            try
+            {
+                Clipboard.SetText(SteamLaunchOption(Application.ExecutablePath));
+                ShowFeedback("Copied. In Steam: right-click Path of Exile → Properties → Launch Options, and paste.");
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                ShowFeedback("Windows did not allow copying. Try again.", error: true);
+            }
+        };
         stack.Add(Ui.Section("Startup", null,
-            SwitchRow(startup, "Start with Windows", "Opens quietly in the notification area when you sign in, so the shortcut is ready whenever Path of Exile is in front.")));
+            SwitchRow(startup, "Start with Windows", "Opens quietly in the notification area when you sign in, so the shortcut is ready whenever Path of Exile is in front."),
+            Ui.Label("Start with the game instead (Steam): copy this launch option and paste it in Steam under Path of Exile " +
+                "(or Path of Exile 2) → Properties → Launch Options. Pressing Play then opens ExileWorth too, and you can turn " +
+                "Start with Windows off.", WindowTheme.Sans(8.5f), WindowTheme.Dim, wrap: true),
+            steamCopy));
 
         var advancedCopy = new Toggle { Checked = current.AdvancedItemCopy == true, AccessibleName = "Use advanced item copy" };
         advancedCopy.CheckedChanged += (_, _) => Apply(current with { AdvancedItemCopy = advancedCopy.Checked });
@@ -461,6 +478,13 @@ internal sealed class DesktopPages : IDisposable
         row.Controls.Add(Ui.Label(detail, WindowTheme.Sans(8.5f), WindowTheme.Dim, wrap: true), 1, 1);
         return row;
     }
+
+    /// <summary>
+    /// The Steam launch option that opens ExileWorth with the game: Steam runs it through cmd, which starts
+    /// ExileWorth in the tray without waiting for it and then runs the game (<c>%command%</c>). When
+    /// ExileWorth is already open, the second copy exits silently (<see cref="Program.WithGameArgument"/>).
+    /// </summary>
+    internal static string SteamLaunchOption(string exePath) => $"cmd /c start \"\" \"{exePath}\" --tray {Program.WithGameArgument} & %command%";
 
     private void Apply(DesktopPreferences next, Action? then = null)
     {
