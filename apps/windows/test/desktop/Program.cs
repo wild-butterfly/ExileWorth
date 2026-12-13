@@ -409,14 +409,20 @@ internal static class Program
                 await Until(() => FindButton(overlay, "Search")?.Current.IsEnabled == true, "cooldown expiry");
                 Assert(copies == 4, "Reopening the countdown copied a new item.");
                 SendChord(Keys.D);
-                await Until(() => copies == 5 && FindButton(overlay, "Trade site")?.Current.IsEnabled == true,
+                await Until(() => copies == 5 && IsWindowVisible(overlay) && FindButton(overlay, "Trade site")?.Current.IsEnabled == true,
                     "normal lookup after cooldown");
                 Console.WriteLine("PASS: shortcut showed cooldown and recovered without an extra copy.");
                 Console.WriteLine("PASS: compact overlay kept game focus and hid after switching away.");
-                InvokeButton(overlay, "Path of Exile 2");
-                await Until(() => FindButton(overlay, "Sellers: Instant Buyout") != null &&
-                    FindButton(overlay, "Trade site")?.Current.IsEnabled == false &&
-                    FindButton(overlay, "Search")?.Current.IsEnabled == false, "clear previous game's price and filters");
+                var switchBounds = FindButton(overlay, "Path of Exile 2")!.Current.BoundingRectangle;
+                Click(new Point((int)(switchBounds.Left + switchBounds.Width / 2),
+                    (int)(switchBounds.Top + switchBounds.Height / 2)));
+                await Until(() => IsWindowVisible(overlay) && FindButton(overlay, "Sellers: Instant Buyout") != null,
+                    "visible PoE 2 overlay after clicking its selector");
+                await Until(() => FindButton(overlay, "Path of Exile 2")?.Current.IsEnabled == true,
+                    "PoE 2 league loaded");
+                Assert(FindButton(overlay, "Trade site")?.Current.IsEnabled == false &&
+                    FindButton(overlay, "Search")?.Current.IsEnabled == false, "Previous game's item still active.");
+                Assert(GetForegroundWindow() == game.Handle, "Game switch stole focus.");
                 InvokeButton(overlay, "Hide overlay");
                 Foreground(desktop);
                 await Until(() => FindButton(desktop, "Sellers: Instant Buyout") != null, "overlay to desktop Price Check");

@@ -666,7 +666,13 @@ internal sealed class PriceWindow : Form
         {
             if (active == 0)
             {
-                if (!overlay.HasKeyboardFocus) overlay.Hide();
+                // A non-activating overlay click can briefly leave Windows
+                // without a foreground window. Recheck after focus settles.
+                BeginInvoke(() =>
+                {
+                    if (!IsDisposed && !overlay.HasKeyboardFocus && GameHotkey.ForegroundGame() == 0)
+                        overlay.Hide();
+                });
                 return;
             }
             overlay.FollowGame();

@@ -253,7 +253,7 @@ internal sealed class GamePriceOverlay : Form
             button.Margin = new Padding(0, 0, S(3), 0);
             button.Click += (_, _) =>
             {
-                if (game != 0) SetForegroundWindow(game);
+                if (HasKeyboardFocus && game != 0) SetForegroundWindow(game);
                 selectGame(id);
             };
             strip.Controls.Add(button, 4 + i, 0);
