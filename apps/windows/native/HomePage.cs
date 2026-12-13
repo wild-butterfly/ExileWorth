@@ -231,20 +231,30 @@ internal sealed class HomePage : Panel
     }
     private static string Age(long stamp) => Now - stamp < 60000 ? "Checked just now" : $"Checked {Time((Now - stamp) / 1000)} ago";
 
-    private static void AddSellers(FlowLayoutPanel row, Func<string, Task> change)
+    private static void AddSellers(FlatButton button, Func<string, Task> change)
     {
+        var menu = WindowTheme.Menu();
+        button.Disposed += (_, _) => menu.Dispose();
         foreach (var (_, id, label) in DesktopPreferences.ListingStatuses)
         {
-            var button = new FlatButton(ButtonKind.Chip, label) { Tag = id, AccessibleName = "Sellers · " + label };
-            button.Click += async (_, _) => { if (!button.Selected) await change(id); };
-            row.Controls.Add(button);
+            var option = new ToolStripMenuItem(label) { Tag = id };
+            option.Click += async (_, _) => { if (!option.Checked) await change(id); };
+            menu.Items.Add(option);
         }
+        button.Click += (_, _) =>
+        {
+            foreach (ToolStripMenuItem option in menu.Items)
+                option.Checked = Equals(button.Tag, option.Tag);
+            menu.Show(button, new Point(0, button.Height + 3));
+        };
     }
 
-    private static void SelectSeller(FlowLayoutPanel row, WatchItem item)
+    private static void SelectSeller(FlatButton button, WatchItem item)
     {
-        foreach (FlatButton button in row.Controls)
-            button.Selected = item.SellerStatus == (string?)button.Tag;
+        var label = DesktopPreferences.ListingStatuses.FirstOrDefault(entry => entry.Id == item.SellerStatus).Short;
+        button.Tag = item.SellerStatus;
+        button.Text = (label ?? "Sellers") + " ▾";
+        button.AccessibleName = label == null ? "Sellers" : "Sellers: " + label;
     }
 
     private void RenderList()
@@ -282,7 +292,7 @@ internal sealed class HomePage : Panel
             refresh.Click += async (_, _) => await RefreshItem(item, false);
             var edit = new FlatButton(ButtonKind.Chip, "Edit") { Enabled = !pending };
             edit.Click += (_, _) => Edit(item);
-            var sellers = Ui.Row();
+            var sellers = new FlatButton(ButtonKind.Chip);
             AddSellers(sellers, status => RefreshItem(item, false, status));
             SelectSeller(sellers, item);
             line.Add(Pair(sellers, Ui.Row(refresh, edit)));
@@ -420,7 +430,7 @@ internal sealed class HomePage : Panel
             var link = Field(body, "Full trade search URL · Ctrl+V", draft?.Url ?? "");
             var price = body.Add(Detail(""));
             var details = body.Add(Ui.Stack());
-            var sellers = details.Add(Ui.Row());
+            var sellers = details.Add(new FlatButton(ButtonKind.Chip));
             var name = Field(details, "Search name", "");
             var target = Field(details, "Optional buy target · leave blank for prices only", "");
             var error = body.Add(Detail(""));

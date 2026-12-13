@@ -117,7 +117,12 @@ it('renders empty activity, saves a checked item and restores the thumbnail by l
   });
   expect(readWatch('poe2', league)[0].target).toBe(8);
   await act(async () => {
-    tree.root.findByProps({ accessibilityLabel: 'Sellers · Instant' }).props.onPress();
+    tree.root
+      .findByProps({ accessibilityLabel: 'Seller filter: Sellers. Change' })
+      .props.onPress();
+  });
+  await act(async () => {
+    tree.root.findByProps({ accessibilityLabel: 'Instant' }).props.onPress();
   });
   expect(readWatch('poe2', league)[0]).toMatchObject({
     sellerStatus: 'securable',
@@ -125,6 +130,7 @@ it('renders empty activity, saves a checked item and restores the thumbnail by l
     target: 8,
   });
   expect(text()).toContain('Lowest listed');
+  expect(text()).toContain('Instant ▾');
   expect(readWatch('poe1', league)).toEqual([]);
   await act(async () => {
     tree.unmount();

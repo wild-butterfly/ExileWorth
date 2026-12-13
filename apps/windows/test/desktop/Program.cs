@@ -498,7 +498,11 @@ internal static class Program
                     await Until(() => FindButton(dialog, "Save") != null, "watch price preview");
                     InvokeButton(dialog, "Save");
                     await Until(() => FindButton(desktop, "Edit") != null, "watchlist row");
-                    InvokeButton(desktop, "Sellers · Instant");
+                    InvokeButton(desktop, "Sellers: Both");
+                    await Task.Delay(300);
+                    SendKey(Keys.Down, 0); SendKey(Keys.Down, 2);
+                    SendKey(Keys.Enter, 0); SendKey(Keys.Enter, 2);
+                    await Until(() => FindButton(desktop, "Sellers: Instant") != null, "watchlist seller dropdown");
                     await Until(() => AutomationElement.FromHandle(desktop).FindFirst(TreeScope.Descendants,
                         new PropertyCondition(AutomationElement.NameProperty, "155 divine")) != null, "Instant watchlist price");
                     await Task.Delay(400);

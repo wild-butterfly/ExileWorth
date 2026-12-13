@@ -15,9 +15,11 @@ import {
   resolveLeagueId,
   selectedLeagueId,
   LISTING_STATUSES,
+  isListingStatus,
   type ListingStatus,
   type Game,
 } from '@vaaluation/shared-types';
+import { ChoiceMenu } from '../components/ChoiceMenu';
 import { shortListingStatus } from '../components/SellersMenu';
 import { GameSwitch } from '../components/GameSwitch';
 import { LeaguePicker } from '../components/LeaguePicker';
@@ -124,25 +126,21 @@ function WatchSellers({
   disabled: boolean;
   change: (status: ListingStatus) => void;
 }) {
+  const selected = isListingStatus(item.sellerStatus) ? item.sellerStatus : null;
   return (
-    <View style={{ flexDirection: 'row', gap: 3 }}>
-      {LISTING_STATUSES.map((status) => {
-        const selected = item.sellerStatus === status;
-        const label = shortListingStatus(status);
-        return (
-          <Pressable
-            key={status}
-            accessibilityRole="button"
-            accessibilityLabel={'Sellers · ' + label}
-            accessibilityState={{ selected, disabled }}
-            disabled={disabled || selected}
-            onPress={() => change(status)}
-            style={[s.button, { paddingHorizontal: 5 }, selected && s.primary]}
-          >
-            <Text style={s.action}>{label}</Text>
-          </Pressable>
-        );
-      })}
+    <View style={{ alignSelf: 'flex-start', zIndex: 10 }}>
+      <ChoiceMenu
+        name="Seller filter"
+        menuMinWidth={110}
+        label={selected ? shortListingStatus(selected) : 'Sellers'}
+        choices={LISTING_STATUSES.map((id) => ({ id, label: shortListingStatus(id) }))}
+        selected={selected}
+        onChange={(id) => {
+          if (isListingStatus(id)) change(id);
+        }}
+        opensUp
+        disabled={disabled}
+      />
     </View>
   );
 }
