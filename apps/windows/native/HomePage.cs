@@ -24,6 +24,8 @@ internal sealed class HomePage : Panel
     private string? league;
     private List<WatchItem> items = [];
     private bool pending, editing, dirty;
+    public bool Editing => editing;
+    public event Action? EditorClosed;
     private long next, lastSave;
     private readonly Dictionary<string, long> attempts = [];
     private readonly Action<string, string> notify;
@@ -507,7 +509,7 @@ internal sealed class HomePage : Panel
             };
             form.ShowDialog(this);
         }
-        finally { editing = false; }
+        finally { editing = false; EditorClosed?.Invoke(); }
     }
 
     protected override void Dispose(bool disposing)

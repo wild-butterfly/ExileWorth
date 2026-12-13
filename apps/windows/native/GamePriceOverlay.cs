@@ -578,6 +578,7 @@ internal sealed class GamePriceOverlay : Form
     {
         if (IsDisposed) return;
         nint target = GameHotkey.ForegroundGame();
+        if (target != 0) game = target;
         launcher.Follow(!Visible && !pinned ? target : 0);
         if (!pinned) return;
         bool gameInFront = target != 0 || HasKeyboardFocus;

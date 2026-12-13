@@ -70,7 +70,8 @@ internal sealed class PriceWindow : Form
     private ExchangeQuote? exchange;
     private int total;
     private Uri? tradeUrl;
-    private bool quitting, busy, hasItem;
+    private bool quitting, busy, hasItem, leaguesDeferred;
+    private string? pendingGame;
     // Started from the Windows Run key: live in the tray until opened.
     private bool startHidden = Environment.GetCommandLineArgs().Skip(1)
         .Contains("--tray", StringComparer.OrdinalIgnoreCase);
@@ -124,6 +125,7 @@ internal sealed class PriceWindow : Form
         Controls.Add(updateBanner = BuildUpdateBanner());
         home = new HomePage(worker, SelectGame, leagueMenu, () => !busy && CooldownSeconds == 0, NotifyTarget);
         home.SelectScope(game, null, "");
+        home.EditorClosed += ApplyPendingGame;
         tradeWatcher = new TradeWatcher(() => preferences.OpensTradesOnWhisper, () => game, () => pages.SelectedLeague);
         tradeWatcher.LogRead += home.Clock.Receive;
         pages.Handled += home.Handled;
@@ -173,7 +175,11 @@ internal sealed class PriceWindow : Form
         gameWatch.Start();
         cooldownTimer.Tick += (_, _) =>
         {
-            if (CooldownSeconds == 0) cooldownTimer.Stop();
+            if (CooldownSeconds == 0)
+            {
+                cooldownTimer.Stop();
+                if (leaguesDeferred && !busy) _ = RunAsync(LoadLeaguesAsync);
+            }
             SetControlsEnabled();
             Render();
         };
@@ -655,7 +661,13 @@ internal sealed class PriceWindow : Form
         WindowTheme.ApplyTitleBar(Handle, WindowTheme.Background);
         hotkey = new GameHotkey(Handle, preferences.Shortcut, active =>
         {
-            if (!active && overlay is { HasKeyboardFocus: false }) overlay.Hide();
+            if (active == 0)
+            {
+                if (!overlay.HasKeyboardFocus) overlay.Hide();
+                return;
+            }
+            overlay.FollowGame();
+            if (GameHotkey.DetectGame(active) is { } detected) _ = SelectGame(detected);
         });
     }
 
@@ -673,6 +685,12 @@ internal sealed class PriceWindow : Form
             nint game = GameHotkey.ForegroundGame();
             if (game != 0)
             {
+                // The shortcut can beat the foreground notification.
+                if (GameHotkey.DetectGame(game) is { } detected && detected != this.game)
+                {
+                    _ = SelectGame(detected);
+                    if (detected != this.game) { base.WndProc(ref m); return; }
+                }
                 // Reopen a dismissed panel without copying a new item or queuing
                 // another request while the current check or rate limit is active.
                 if (busy || CooldownSeconds > 0)
@@ -743,10 +761,16 @@ internal sealed class PriceWindow : Form
             busy = false;
             if (!IsDisposed)
             {
+                ApplyPendingGame();
                 SetControlsEnabled();
                 Render();
             }
         }
+    }
+
+    private void ApplyPendingGame()
+    {
+        if (pendingGame is { } next && !IsDisposed) _ = SelectGame(next);
     }
 
     private void SetControlsEnabled()
@@ -797,6 +821,7 @@ internal sealed class PriceWindow : Form
 
     private async Task LoadLeaguesAsync()
     {
+        leaguesDeferred = false;
         statusText = "Loading trade leagues…";
         Render();
         var data = await worker.SendAsync<LeagueResult>(new { action = "leagues", preferred, game });
@@ -922,7 +947,12 @@ internal sealed class PriceWindow : Form
     /// </summary>
     private async Task SelectGame(string next)
     {
-        if (busy || CooldownSeconds > 0 || next == game || (next != "poe1" && next != "poe2")) return;
+        if (next is not ("poe1" or "poe2")) return;
+        // Keep in-flight results and an open watchlist editor in their original scope.
+        // Only the most recent choice matters when they finish.
+        pendingGame = next == game ? null : next;
+        if (pendingGame is null || busy || home.Editing) return;
+        pendingGame = null;
         try { SavePreferences(preferences with { Game = next }); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { preferences = preferences with { Game = next }; }
         // The Settings page edits its own copy of the preferences; keep it current
@@ -934,15 +964,28 @@ internal sealed class PriceWindow : Form
         pages.SyncGame(game);
         RefreshSellersFilter();
         preferred = ReadLeague(game);
+        // Never submit a copied item or its filters to the other game's API.
+        copiedItem = itemName = listingCurrency = null;
+        hasItem = false;
+        meta = "";
+        draft = null;
+        currentFilters = [];
+        filters.SetItems([]);
+        RefreshCurrencyFilter();
         exchange = null;
         typical = null;
         total = 0;
         tradeUrl = null;
         currentListings = [];
         SetLeagues([], null);
+        if (CooldownSeconds > 0)
+        {
+            leaguesDeferred = true;
+            SetControlsEnabled();
+            Render();
+            return;
+        }
         await RunAsync(LoadLeaguesAsync);
-        // Price the copied item again on the other game's trade site.
-        if (hasItem && copiedItem is not null) await RunAsync(() => CheckAsync(copiedItem, null));
     }
 
     private async Task SelectLeague(League entry)

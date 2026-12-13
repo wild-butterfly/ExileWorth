@@ -9,6 +9,11 @@ internal static class Program
     private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        if (args is ["--focus-fixture"])
+        {
+            Application.Run(new Form { Text = "Game focus fixture" });
+            return;
+        }
         VerifyShortcutDefaults();
         if (args.Length >= 3 && args[0] == "--capture")
         {
@@ -227,7 +232,23 @@ internal static class Program
                 await Until(() => FindButton(desktop, "+ Add item")?.Current.IsEnabled == true, "Home watchlist");
                 InvokeButton(desktop, "PoE 2");
                 await Until(() => FindButton(desktop, "Conquerors of Wraeclast ▾") != null, "PoE 2 Home league");
-                InvokeButton(desktop, "PoE 1");
+                InvokeButton(desktop, "Price Check");
+                await Until(() => FindButton(desktop, "Sellers: Instant Buyout") != null, "Home to PoE 2 Price Check");
+                InvokeButton(desktop, "Path of Exile 1");
+                await Until(() => FindButton(desktop, "Trade league")?.Current.IsEnabled == true &&
+                    FindButton(desktop, "Sellers: Instant Buyout and In Person") != null, "Price Check switch");
+                InvokeButton(desktop, "Settings");
+                await Until(() => FindButton(desktop, "Covens") != null, "Price Check to PoE 1 Settings");
+                InvokeButton(desktop, "Path of Exile 2");
+                await Until(() => FindButton(desktop, "Conquerors of Wraeclast") != null, "PoE 2 Settings league");
+                InvokeButton(desktop, "Trades");
+                await Until(() => HasLabel(desktop, "Trades · Path of Exile 2 · Conquerors of Wraeclast"), "Settings to Trades");
+                InvokeButton(desktop, "Home");
+                await Until(() => FindButton(desktop, "Conquerors of Wraeclast ▾") != null, "Settings to Home");
+                await VerifyForegroundSwitches(desktop);
+                InvokeButton(desktop, "Currency");
+                await Until(() => HasLabel(desktop, "Currency · Path of Exile 1"), "automatic switch to Currency");
+                InvokeButton(desktop, "Home");
                 await Until(() => FindButton(desktop, "Covens ▾") != null, "PoE 1 Home league");
                 Console.WriteLine("PASS: Home opens with a watchlist and follows both games.");
                 InvokeButton(desktop, "Settings");
@@ -641,6 +662,40 @@ internal static class Program
         AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants, new AndCondition(
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
             new PropertyCondition(AutomationElement.NameProperty, name)));
+
+    private static bool HasLabel(nint window, string text) =>
+        AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.NameProperty, text)) != null;
+
+    private static async Task VerifyForegroundSwitches(nint desktop)
+    {
+        // Same executable name for both installations. Close each client before
+        // launching the next one, with the desktop still on the Home page.
+        foreach (int version in new[] { 1, 2, 1 })
+        {
+            string folder = Path.Combine(AppContext.BaseDirectory, version == 1 ? "Path of Exile" : "Path of Exile 2");
+            Directory.CreateDirectory(folder);
+            foreach (string file in Directory.GetFiles(AppContext.BaseDirectory, "PathOfExile_x64.*"))
+                File.Copy(file, Path.Combine(folder, Path.GetFileName(file)), true);
+            string league = version == 1 ? "Covens" : "Conquerors of Wraeclast";
+            using var client = Process.Start(Path.Combine(folder, "PathOfExile_x64.exe"), "--focus-fixture")!;
+            try
+            {
+                await Until(() => FindAppWindow(client.Id) != 0, "game fixture launch");
+                var handle = FindAppWindow(client.Id);
+                Foreground(handle);
+                await Until(() => GetForegroundWindow() == handle &&
+                    FindButton(desktop, league + " ▾") != null, $"automatic PoE {version} selection");
+                PostMessageW(handle, 0x0010, 0, 0);
+                await Until(() => client.HasExited, "game fixture exit");
+                Foreground(desktop);
+                await Until(() => GetForegroundWindow() == desktop && FindButton(desktop, league + " ▾") != null,
+                    "keep the last game when no client is active");
+            }
+            finally { if (!client.HasExited) client.Kill(); }
+        }
+        Console.WriteLine("PASS: Windows foreground detection followed PoE 1 → PoE 2 → PoE 1 across client exits.");
+    }
 
     private static void VerifyOverlayHeader(nint overlay, string game)
     {
