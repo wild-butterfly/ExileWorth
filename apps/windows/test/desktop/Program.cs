@@ -484,7 +484,9 @@ internal static class Program
                 {
                     InvokeButton(desktop, "PoE 2");
                     await Until(() => FindButton(desktop, "Conquerors of Wraeclast ▾") != null, "PoE 2 Home");
-                    InvokeButton(desktop, "+ Add item");
+                    // InvokePattern blocks until a modal dialog closes. Click as a user would.
+                    var add = FindButton(desktop, "+ Add item")!.Current.BoundingRectangle;
+                    Click(new Point((int)(add.Left + add.Width / 2), (int)(add.Top + add.Height / 2)));
                     nint dialog = 0;
                     await Until(() => (dialog = FindAppWindow(app.Id, desktop)) != 0 &&
                         FindButton(dialog, "Check price") != null, "Watchlist editor");

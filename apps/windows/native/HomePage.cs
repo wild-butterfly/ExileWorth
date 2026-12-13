@@ -89,6 +89,11 @@ internal sealed class HomePage : Panel
         watchCard.MinimumSize = areaCard.MinimumSize = new Size(0, this.Px(154));
         watchCard.SizeChanged += (_, _) => FitLabels(watchCard);
         areaCard.SizeChanged += (_, _) => FitLabels(areaCard);
+        columns.Layout += (_, _) =>
+        {
+            int height = Math.Max(watchCard.Bottom, areaCard.Bottom) + this.Px(12);
+            if (columns.MinimumSize.Height != height) columns.MinimumSize = new Size(0, height);
+        };
         stack.Add(columns);
         stack.Add(Detail("Activity across all leagues today · Watchlist for the selected league"));
         Controls.Add(stack);
@@ -136,6 +141,10 @@ internal sealed class HomePage : Panel
         columns.SuspendLayout();
         columns.Controls.Clear();
         columns.ColumnStyles.Clear();
+        columns.RowStyles.Clear();
+        columns.RowCount = wide ? 1 : 2;
+        columns.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        if (!wide) columns.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         columns.ColumnCount = wide ? 2 : 1;
         columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, wide ? 58 : 100));
         if (wide) columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
