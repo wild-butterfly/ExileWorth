@@ -35,7 +35,7 @@ it('imports the full PoE 2 Mageblood search without a name or target', async () 
     query: {
       name: 'Mageblood',
       type: 'Utility Belt',
-      status: { option: 'any' },
+      status: { option: 'available' },
       stats: [{ type: 'and', filters: [] }],
     },
     sort: { price: 'asc' },
@@ -50,3 +50,34 @@ it('imports the full PoE 2 Mageblood search without a name or target', async () 
   mockFetch.mockResolvedValueOnce([]);
   await expect(watchSearch('poe2', league, result)).rejects.toThrow('No priced listings');
 });
+
+it.each(['online', 'securable', 'available'] as const)(
+  'applies %s to a saved query and clears empty prices',
+  async (sellerStatus) => {
+    const query = {
+      query: { status: { option: 'any' as const }, type: 'Belt', stats: [] },
+      sort: { price: 'asc' as const },
+    };
+    mockSearch.mockResolvedValueOnce({ id: 'filtered', result: [] });
+    const result = await watchSearch('poe1', 'Standard', {
+      ...item,
+      url: 'https://www.pathofexile.com/trade/search/Standard/original',
+      price: 100,
+      target: 90,
+      query,
+      sellerStatus,
+    });
+    expect(mockSearch).toHaveBeenLastCalledWith('Standard', {
+      query: { ...query.query, status: { option: sellerStatus } },
+      sort: { price: 'asc' },
+    });
+    expect(result.price).toBeUndefined();
+    expect(result).toMatchObject({
+      sellerStatus,
+      query,
+      target: 90,
+      resultUrl: 'https://www.pathofexile.com/trade/search/Standard/filtered',
+    });
+    expect(query.query.status.option).toBe('any');
+  },
+);

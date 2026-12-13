@@ -231,6 +231,22 @@ internal sealed class HomePage : Panel
     }
     private static string Age(long stamp) => Now - stamp < 60000 ? "Checked just now" : $"Checked {Time((Now - stamp) / 1000)} ago";
 
+    private static void AddSellers(FlowLayoutPanel row, Func<string, Task> change)
+    {
+        foreach (var (_, id, label) in DesktopPreferences.ListingStatuses)
+        {
+            var button = new FlatButton(ButtonKind.Chip, label) { Tag = id, AccessibleName = "Sellers · " + label };
+            button.Click += async (_, _) => { if (!button.Selected) await change(id); };
+            row.Controls.Add(button);
+        }
+    }
+
+    private static void SelectSeller(FlowLayoutPanel row, WatchItem item)
+    {
+        foreach (FlatButton button in row.Controls)
+            button.Selected = item.SellerStatus == (string?)button.Tag;
+    }
+
     private void RenderList()
     {
         add.Enabled = league != null && !pending;
@@ -247,17 +263,17 @@ internal sealed class HomePage : Panel
             var name = Ui.Label(item.Name + " ↗", WindowTheme.Sans(10, FontStyle.Bold), WindowTheme.Foreground);
             name.MaximumSize = new Size(this.Px(160), 0);
             name.Cursor = Cursors.Hand;
-            name.Click += (_, _) => Open(item.Url);
+            name.Click += (_, _) => Open(item.ResultUrl ?? item.Url);
             var details = Ui.Stack();
             details.Add(name);
             var age = details.Add(Detail(Age(item.Checked)));
             age.Tag = item.Checked;
             ages.Add(age);
-            var price = Ui.Label($"{item.Price} {item.Currency}", WindowTheme.Sans(11, FontStyle.Bold),
+            var price = Ui.Label(item.Price == null ? "—" : $"{item.Price} {item.Currency}", WindowTheme.Sans(11, FontStyle.Bold),
                 item.Hit ? WindowTheme.UpText : Color.FromArgb(242, 207, 149));
             var quote = Ui.Stack();
             quote.Add(price);
-            quote.Add(Detail("First ask"));
+            quote.Add(Detail(item.Price == null ? "No listings" : "Lowest listed"));
             var line = Ui.Stack();
             line.Margin = new Padding(0, 12, 0, 4);
             line.Add(Pair(Ui.Row(picture, details), quote));
@@ -266,7 +282,10 @@ internal sealed class HomePage : Panel
             refresh.Click += async (_, _) => await RefreshItem(item, false);
             var edit = new FlatButton(ButtonKind.Chip, "Edit") { Enabled = !pending };
             edit.Click += (_, _) => Edit(item);
-            line.Add(Ui.Row(refresh, edit));
+            var sellers = Ui.Row();
+            AddSellers(sellers, status => RefreshItem(item, false, status));
+            SelectSeller(sellers, item);
+            line.Add(Pair(sellers, Ui.Row(refresh, edit)));
             rows.Add(line);
         }
         if (items.Count > 0) rows.Add(Detail("Auto-refresh · About every 5 min · Selected league"));
@@ -318,10 +337,10 @@ internal sealed class HomePage : Panel
         }
     }
 
-    private async Task RefreshItem(WatchItem item, bool background)
+    private async Task RefreshItem(WatchItem item, bool background, string? status = null)
     {
         if (pending || editing) return;
-        var result = await Lookup(item, background);
+        var result = await Lookup(status == null ? item : item with { SellerStatus = status }, background);
         if (result != null && items.Contains(item)) Store(result);
     }
 
@@ -329,7 +348,7 @@ internal sealed class HomePage : Panel
     {
         int index = items.FindIndex(i => i.Url == item.Url);
         var old = index < 0 ? null : items[index];
-        bool sent = old?.Alerted == true && old.Target == item.Target && old.TargetCurrency == item.TargetCurrency;
+        bool sent = old?.Alerted == true && old.SellerStatus == item.SellerStatus && old.Target == item.Target && old.TargetCurrency == item.TargetCurrency;
         bool fresh = Now - item.Checked < 60000;
         if (item.Hit && fresh && !sent)
             notify(item.Name + " reached your target", $"{league} · {item.Price} {item.Currency} (target {item.Target})");
@@ -401,6 +420,7 @@ internal sealed class HomePage : Panel
             var link = Field(body, "Full trade search URL · Ctrl+V", draft?.Url ?? "");
             var price = body.Add(Detail(""));
             var details = body.Add(Ui.Stack());
+            var sellers = details.Add(Ui.Row());
             var name = Field(details, "Search name", "");
             var target = Field(details, "Optional buy target · leave blank for prices only", "");
             var error = body.Add(Detail(""));
@@ -411,6 +431,24 @@ internal sealed class HomePage : Panel
             form.CancelButton = cancel;
             form.AcceptButton = save;
             WatchItem? current = null;
+            async Task ChangeSeller(string status)
+            {
+                if (pending || current == null) return;
+                sellers.Enabled = save.Enabled = false;
+                var result = await Lookup(current with { SellerStatus = status }, false);
+                if (form.IsDisposed || !form.Visible) return;
+                sellers.Enabled = save.Enabled = true;
+                error.Text = result == null ? message.Text : "";
+                if (result != null) ShowPrice(result);
+            }
+            void ShowPrice(WatchItem value)
+            {
+                current = value;
+                SelectSeller(sellers, value);
+                var quote = value.Price == null ? "No listings" : $"Lowest listed · {value.Price} {value.Currency}";
+                var currency = items.Find(i => i.Url == value.Url)?.TargetCurrency ?? value.Currency;
+                price.Text = $"{quote}    Target currency · {currency}";
+            }
             void Display(WatchItem? value)
             {
                 current = value;
@@ -421,9 +459,10 @@ internal sealed class HomePage : Panel
                 remove.Visible = old != null;
                 name.Text = old?.Name ?? value.Name;
                 target.Text = old?.Target?.ToString() ?? "";
-                price.Text = $"First ask · {value.Price} {value.Currency}    Target currency · {old?.TargetCurrency ?? value.Currency}";
+                ShowPrice(value);
                 save.AccessibleName = save.Text = "Save";
             }
+            AddSellers(sellers, ChangeSeller);
             Display(draft);
             save.Click += async (_, _) =>
             {

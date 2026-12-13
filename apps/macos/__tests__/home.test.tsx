@@ -1,6 +1,14 @@
 jest.mock('react-native/Libraries/Settings/Settings', () => ({
   default: { get: jest.fn(), set: jest.fn() },
 }));
+jest.mock('../src/services/watchSearch', () => ({
+  watchSearch: async (_game: string, _league: string, item: object) => ({
+    ...item,
+    price: 15,
+    checked: Date.now(),
+    firstAsk: true,
+  }),
+}));
 import React from 'react';
 import { Settings, Text, TextInput, Image } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
@@ -108,6 +116,15 @@ it('renders empty activity, saves a checked item and restores the thumbnail by l
     tree.root.findByProps({ label: 'Save' }).props.press();
   });
   expect(readWatch('poe2', league)[0].target).toBe(8);
+  await act(async () => {
+    tree.root.findByProps({ accessibilityLabel: 'Sellers · Instant' }).props.onPress();
+  });
+  expect(readWatch('poe2', league)[0]).toMatchObject({
+    sellerStatus: 'securable',
+    price: 15,
+    target: 8,
+  });
+  expect(text()).toContain('Lowest listed');
   expect(readWatch('poe1', league)).toEqual([]);
   await act(async () => {
     tree.unmount();

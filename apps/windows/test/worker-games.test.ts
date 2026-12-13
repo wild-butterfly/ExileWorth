@@ -19,11 +19,11 @@ const STUB = `
 const seen = [];
 process.on('exit', () => process.stderr.write('URLS ' + JSON.stringify(seen) + '\\n'));
 const json = (body) => ({ ok: true, status: 200, headers: new Headers(), text: async () => JSON.stringify(body), json: async () => body });
-globalThis.fetch = async (url) => {
+globalThis.fetch = async (url, options) => {
   url = String(url);
   seen.push(url);
   const poe2 = url.includes('/trade2/') || url.includes('/poe2/');
-  if (url.includes('/search/')) return json({id:'test', result:['first','second'], total:2});
+  if (url.includes('/search/')) return json({id:JSON.parse(options.body).query.status.option, result:['first','second'], total:2});
   if (url.includes('/fetch/')) return json({result:['second','first'].map((id,index) => ({
     id, listing:{price:{amount:index?10:20,currency:poe2?'exalted':'chaos'},account:{name:'A'}},
     item:{icon:'/gen/image/'+id+'.png'}
@@ -120,6 +120,17 @@ describe('Windows worker keeps each game apart', () => {
           icon: 'https://web.poecdn.com/gen/image/first.png',
         },
       });
+      for (const sellerStatus of ['securable', 'online', 'available']) {
+        const response = await ask({ ...request, watch: { ...watch, sellerStatus } });
+        expect(response.result).toMatchObject({
+          item: {
+            url,
+            sellerStatus,
+            resultUrl: expect.stringMatching('/' + sellerStatus + '$'),
+            price: 10,
+          },
+        });
+      }
       expect(urls).toHaveLength(2);
       expect(
         urls.every((u) => u.includes(game === 'poe1' ? '/api/trade/' : '/api/trade2/')),

@@ -1,10 +1,12 @@
-import type { Game } from '@vaaluation/shared-types';
+import { isListingStatus, type ListingStatus, type Game } from '@vaaluation/shared-types';
 import type { TradeQuery } from './types';
 import type { TradeClient } from './client';
 import { tradeSearchUrl } from './game';
 
 export interface WatchItem {
   url: string;
+  sellerStatus?: ListingStatus;
+  resultUrl?: string;
   name: string;
   icon?: string | undefined;
   price?: number;
@@ -82,15 +84,45 @@ export async function lookupWatch(
   if (!url)
     throw new Error('Copy the full search address for the selected game and league.');
   const token = url.slice(url.lastIndexOf('/') + 1);
-  const query =
+  const source =
     item.query ??
     (token.startsWith('H4sI') ? shareQuery(await decodeSearch(token)) : null);
-  if (!query)
+  if (!source)
     throw new Error(
       'This short link contains no filters. Use the full trade search URL or Watch item in Price Check.',
     );
 
+  const option = item.sellerStatus ?? source.query.status.option;
+  const sellerStatus = isListingStatus(option)
+    ? option
+    : option === 'onlineleague'
+      ? 'online'
+      : 'available';
+  const query: TradeQuery = {
+    query: { ...source.query, status: { option: sellerStatus } },
+    sort: { price: 'asc' },
+  };
   const search = await client.search(league, query);
+  // Keep the original URL as the watch key even when the filtered search ID changes.
+  const resultUrl = tradeSearchUrl(league, search.id, game);
+  if (!search.result.length) {
+    const empty = {
+      ...item,
+      url,
+      resultUrl,
+      sellerStatus,
+      checked: Date.now(),
+      firstAsk: true,
+      name:
+        item.name.trim() ||
+        query.query.name ||
+        query.query.type ||
+        query.query.term ||
+        'Trade search',
+    };
+    delete empty.price;
+    return empty;
+  }
   const listings = await client.fetchListings(search.result.slice(0, 10), search.id);
   const first = firstAsk(search.result, listings);
   const price = first?.listing.price;
@@ -109,6 +141,8 @@ export async function lookupWatch(
   return {
     ...item,
     url,
+    resultUrl,
+    sellerStatus,
     name: item.name.trim() || name || 'Trade search',
     icon: itemIcon(first.item.icon) ?? item.icon,
     currency: price.currency,

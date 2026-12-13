@@ -6,7 +6,8 @@ using System.Text.RegularExpressions;
 namespace ExileWorth.Windows;
 
 internal record WatchItem(string Url, string Name, string Currency, double? Price = null, string? Icon = null,
-    JsonElement? Query = null, long Checked = 0, double? Target = null, string? TargetCurrency = null, bool Alerted = false)
+    JsonElement? Query = null, long Checked = 0, double? Target = null, string? TargetCurrency = null, bool Alerted = false,
+    string? SellerStatus = null, string? ResultUrl = null)
 {
     public bool Hit => Target is > 0 && Currency == TargetCurrency && Price <= Target;
 }

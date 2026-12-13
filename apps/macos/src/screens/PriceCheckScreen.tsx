@@ -221,6 +221,7 @@ export function PriceCheckScreen({
       const watch: WatchItem = {
         url: tradeSearchUrl(league, search.id, game),
         query,
+        sellerStatus: listingStatus,
         name: itemTitle(item),
         checked: Date.now(),
         currency: first?.listing.price?.currency ?? 'divine',
@@ -230,7 +231,11 @@ export function PriceCheckScreen({
       };
       const saved = readWatch(game, league);
       const prior = saved.find((w) => w.url === watch.url);
-      if (prior && watch.price !== undefined) {
+      if (
+        prior &&
+        (!prior.sellerStatus || prior.sellerStatus === listingStatus) &&
+        watch.price !== undefined
+      ) {
         saveWatch(
           game,
           league,
@@ -239,6 +244,7 @@ export function PriceCheckScreen({
               ? {
                   ...w,
                   query,
+                  sellerStatus: listingStatus,
                   firstAsk: true,
                   targetCurrency: w.targetCurrency ?? (w.target ? w.currency : undefined),
                   currency: watch.currency,

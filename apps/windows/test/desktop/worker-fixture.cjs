@@ -97,7 +97,8 @@ lines.on('line', (line) => {
           item: {
             ...request.watch,
             name: 'Mageblood',
-            price: 139,
+            sellerStatus: request.watch.sellerStatus ?? 'available',
+            price: request.watch.sellerStatus === 'securable' ? 155 : 139,
             currency: 'divine',
             checked: Date.now(),
           },

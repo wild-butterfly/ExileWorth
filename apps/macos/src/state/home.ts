@@ -46,6 +46,7 @@ export function saveWatch(game: Game, league: string, items: WatchItem[]) {
     const old = previous.find((i) => i.url === item.url);
     const same =
       old?.target === item.target &&
+      old.sellerStatus === item.sellerStatus &&
       (old.targetCurrency ?? old.currency) === (item.targetCurrency ?? item.currency);
     const hit = atTarget(item);
     const fresh = item.checked !== undefined && Date.now() - item.checked < 60000;

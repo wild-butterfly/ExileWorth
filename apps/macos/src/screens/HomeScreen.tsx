@@ -14,8 +14,11 @@ import {
   leagueChange,
   resolveLeagueId,
   selectedLeagueId,
+  LISTING_STATUSES,
+  type ListingStatus,
   type Game,
 } from '@vaaluation/shared-types';
+import { shortListingStatus } from '../components/SellersMenu';
 import { GameSwitch } from '../components/GameSwitch';
 import { LeaguePicker } from '../components/LeaguePicker';
 import { useSettings } from '../state/SettingsContext';
@@ -112,6 +115,38 @@ function checkedLabel(timestamp: number) {
   return 'Checked ' + new Date(timestamp).toLocaleDateString();
 }
 
+function WatchSellers({
+  item,
+  disabled,
+  change,
+}: {
+  item: WatchItem;
+  disabled: boolean;
+  change: (status: ListingStatus) => void;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 3 }}>
+      {LISTING_STATUSES.map((status) => {
+        const selected = item.sellerStatus === status;
+        const label = shortListingStatus(status);
+        return (
+          <Pressable
+            key={status}
+            accessibilityRole="button"
+            accessibilityLabel={'Sellers · ' + label}
+            accessibilityState={{ selected, disabled }}
+            disabled={disabled || selected}
+            onPress={() => change(status)}
+            style={[s.button, { paddingHorizontal: 5 }, selected && s.primary]}
+          >
+            <Text style={s.action}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function Watchlist({
   game,
   league,
@@ -160,7 +195,9 @@ function Watchlist({
       if (revision.current !== id) return;
       if (refresh)
         commit(readWatch(game, league).map((i) => (i.url === item.url ? next : i)));
-      else {
+      else if (item.checked) {
+        edit((prev) => (prev ? { ...next, name: prev.name } : prev));
+      } else {
         const prior = readWatch(game, league).find((i) => i.url === next.url);
         const merged = prior
           ? {
@@ -230,9 +267,13 @@ function Watchlist({
     const current = readWatch(game, league);
     const old = current.find((i) => i.url === url);
     const entry = {
-      ...old,
+      ...(editing.checked ? {} : old),
       ...editing,
-      ...(old && (old.checked ?? 0) > (editing.checked ?? 0) ? old : {}),
+      ...(old &&
+      old.sellerStatus === editing.sellerStatus &&
+      (old.checked ?? 0) > (editing.checked ?? 0)
+        ? old
+        : {}),
       url,
       name: editing.name.trim() || old?.name || 'Saved search',
       target: newTarget,
@@ -276,11 +317,17 @@ function Watchlist({
               <View style={s.column}>
                 <Text style={s.body}>{editing.name}</Text>
                 <Text style={s.small}>
-                  {editing.firstAsk ? 'First asking price' : 'Median asking price'}
+                  {editing.price === undefined
+                    ? 'No listings'
+                    : editing.firstAsk
+                      ? 'Lowest listed'
+                      : 'Median asking price'}
                 </Text>
               </View>
               <Text style={s.body}>
-                {editing.price ?? '—'} {editing.currency}
+                {editing.price === undefined
+                  ? '—'
+                  : editing.price + ' ' + editing.currency}
               </Text>
             </View>
           ) : null}
@@ -301,6 +348,13 @@ function Watchlist({
               />
               {refreshable(editing) && (
                 <>
+                  <WatchSellers
+                    item={editing}
+                    disabled={busy || !!cooldown.seconds}
+                    change={(sellerStatus) =>
+                      void lookup({ ...editing, sellerStatus }, false)
+                    }
+                  />
                   <Text style={s.small}>
                     Optional buy target · {editing.targetCurrency ?? editing.currency}
                   </Text>
@@ -343,44 +397,61 @@ function Watchlist({
         </View>
       ) : (
         items.map((item) => (
-          <View key={item.url} style={[s.row, s.divider]}>
-            <Thumbnail key={item.icon} icon={item.icon} />
-            <View style={s.column}>
-              <Pressable
-                accessibilityRole="link"
-                onPress={() =>
-                  void Linking.openURL(item.url).catch(() =>
-                    fail('Could not open the trade site.'),
-                  )
-                }
-              >
-                <Text style={s.body} numberOfLines={2}>
-                  {item.name} ↗
-                </Text>
-              </Pressable>
-              <Text style={s.small}>
-                {item.checked ? checkedLabel(item.checked) : 'Saved search'}
-              </Text>
-            </View>
-            <View style={s.priceColumn}>
-              <Text style={[s.price, atTarget(item) && s.green]}>
-                {item.price === undefined ? '—' : item.price + ' ' + item.currency}
-              </Text>
-              <Text style={s.small}>
-                {item.firstAsk ? 'First ask' : item.checked ? 'Median' : 'Link only'}
-              </Text>
-              {item.target !== undefined && (
+          <View key={item.url} style={[s.group, s.divider]}>
+            <View style={s.row}>
+              <Thumbnail key={item.icon} icon={item.icon} />
+              <View style={s.column}>
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() =>
+                    void Linking.openURL(
+                      tradeLink(item.resultUrl ?? '', game, league) ?? item.url,
+                    ).catch(() => fail('Could not open the trade site.'))
+                  }
+                >
+                  <Text style={s.body} numberOfLines={2}>
+                    {item.name} ↗
+                  </Text>
+                </Pressable>
                 <Text style={s.small}>
-                  {atTarget(item) ? '✓ Met' : 'Target'} {item.target}{' '}
-                  {item.targetCurrency ?? item.currency}
+                  {item.checked ? checkedLabel(item.checked) : 'Saved search'}
                 </Text>
-              )}
+              </View>
+              <View style={s.priceColumn}>
+                <Text style={[s.price, atTarget(item) && s.green]}>
+                  {item.price === undefined ? '—' : item.price + ' ' + item.currency}
+                </Text>
+                <Text style={s.small}>
+                  {item.firstAsk
+                    ? item.price === undefined
+                      ? 'No listings'
+                      : 'Lowest listed'
+                    : item.checked
+                      ? 'Median'
+                      : 'Link only'}
+                </Text>
+                {item.target !== undefined && (
+                  <Text style={s.small}>
+                    {atTarget(item) ? '✓ Met' : 'Target'} {item.target}{' '}
+                    {item.targetCurrency ?? item.currency}
+                  </Text>
+                )}
+              </View>
             </View>
-            <View style={{ gap: 4 }}>
-              {!busy && !cooldown.seconds && refreshable(item) && (
-                <Button label="Refresh" press={() => void lookup(item, true)} />
+            <View style={[s.row, { flexWrap: 'wrap' }]}>
+              {refreshable(item) && (
+                <WatchSellers
+                  item={item}
+                  disabled={busy || !!cooldown.seconds}
+                  change={(sellerStatus) => void lookup({ ...item, sellerStatus }, true)}
+                />
               )}
-              <Button label="Edit" press={() => begin(item)} />
+              <View style={{ flexDirection: 'row', gap: 4 }}>
+                {!busy && !cooldown.seconds && refreshable(item) && (
+                  <Button label="Refresh" press={() => void lookup(item, true)} />
+                )}
+                <Button label="Edit" press={() => begin(item)} />
+              </View>
             </View>
           </View>
         ))

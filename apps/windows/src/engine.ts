@@ -175,6 +175,7 @@ export class PriceCheckEngine {
         name: item.name || first.item.baseType || first.item.typeLine,
         icon: itemIcon(first.item.icon),
         query,
+        sellerStatus: listingStatus,
         price: first.listing.price?.amount,
         currency: first.listing.price?.currency,
         checked: Date.now(),
