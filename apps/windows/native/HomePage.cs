@@ -84,6 +84,11 @@ internal sealed class HomePage : Panel
         message.Visible = false;
         message.TextChanged += (_, _) => message.Visible = message.Text.Length > 0;
         areaCard = Ui.Section("Time by map", null, maps, Detail("Foreground time includes towns and campaign areas."));
+        // WinForms measures percentage columns before wrapping child labels.
+        // Reserve space for the empty state, then grow to the measured contents.
+        watchCard.MinimumSize = areaCard.MinimumSize = new Size(0, this.Px(154));
+        watchCard.SizeChanged += (_, _) => FitLabels(watchCard);
+        areaCard.SizeChanged += (_, _) => FitLabels(areaCard);
         stack.Add(columns);
         stack.Add(Detail("Activity across all leagues today · Watchlist for the selected league"));
         Controls.Add(stack);
@@ -103,6 +108,25 @@ internal sealed class HomePage : Panel
         foreach (var control in body) content.Add(control);
         card.Controls.Add(content);
         return card;
+    }
+
+    private void FitLabels(Card card)
+    {
+        int width = card.ClientSize.Width - card.Padding.Horizontal - this.Px(10);
+        if (width < this.Px(160)) return;
+        void Fit(Control parent)
+        {
+            foreach (Control control in parent.Controls)
+            {
+                if (control is Label label && label.MaximumSize.Width != 0)
+                {
+                    int max = label.Cursor == Cursors.Hand ? this.Px(140) : parent.Parent == maps ? width - this.Px(74) : width;
+                    if (label.MaximumSize.Width != max) label.MaximumSize = new Size(max, 0);
+                }
+                else if (control.HasChildren) Fit(control);
+            }
+        }
+        Fit(card);
     }
 
     private void ArrangeCards()
@@ -186,6 +210,7 @@ internal sealed class HomePage : Panel
         if (ordered.Length == 0) maps.Add(Detail("No areas recorded today. Enter an area with the game in front to start tracking."));
         foreach (var (name, seconds) in ordered)
             maps.Add(Pair(Detail(name), Detail(Time(seconds))));
+        FitLabels(areaCard);
         maps.ResumeLayout();
     }
 
@@ -236,6 +261,7 @@ internal sealed class HomePage : Panel
             rows.Add(line);
         }
         if (items.Count > 0) rows.Add(Detail("Auto-refresh · About every 5 min · Selected league"));
+        FitLabels(watchCard);
         rows.ResumeLayout();
         ImagesChanged();
     }

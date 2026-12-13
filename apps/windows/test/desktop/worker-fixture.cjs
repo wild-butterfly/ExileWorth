@@ -90,6 +90,22 @@ lines.on('line', (line) => {
   ) {
     writeFileSync(process.env.EXILEWORTH_TEST_FILTERS, 'verified');
   }
+  if (request.action === 'watch') {
+    console.log(
+      JSON.stringify({
+        result: {
+          item: {
+            ...request.watch,
+            name: 'Mageblood',
+            price: 139,
+            currency: 'divine',
+            checked: Date.now(),
+          },
+        },
+      }),
+    );
+    return;
+  }
   if (request.action === 'leagues') {
     console.log(JSON.stringify({ result: { leagues, selected } }));
   } else if (request.action === 'trades') {

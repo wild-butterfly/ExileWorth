@@ -478,6 +478,30 @@ internal static class Program
             Console.WriteLine($"Captured {exe} to {path}.");
             if (pages.Length > 0)
             {
+                // Only the branch capture runs with our current fixture worker.
+                // Exercise the real editor without making any live trade requests.
+                if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+                {
+                    InvokeButton(desktop, "PoE 2");
+                    await Until(() => FindButton(desktop, "Conquerors of Wraeclast ▾") != null, "PoE 2 Home");
+                    InvokeButton(desktop, "+ Add item");
+                    nint dialog = 0;
+                    await Until(() => (dialog = FindAppWindow(app.Id, desktop)) != 0 &&
+                        FindButton(dialog, "Check price") != null, "Watchlist editor");
+                    var input = AutomationElement.FromHandle(dialog).FindFirst(TreeScope.Descendants,
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit));
+                    ((ValuePattern)input.GetCurrentPattern(ValuePattern.Pattern)).SetValue(
+                        "https://pathofexile2.com/trade/search/poe2/Conquerors%20of%20Wraeclast/H4sIFixture");
+                    InvokeButton(dialog, "Check price");
+                    await Until(() => FindButton(dialog, "Save") != null, "watch price preview");
+                    InvokeButton(dialog, "Save");
+                    await Until(() => FindButton(desktop, "Edit") != null, "watchlist row");
+                    await Task.Delay(400);
+                    CaptureOverlay(desktop, Path.Combine(Path.GetDirectoryName(path)!, "watchlist.png"));
+                    InvokeButton(desktop, "PoE 1");
+                    await Until(() => FindButton(desktop, "Covens ▾") != null &&
+                        FindButton(desktop, "Edit") == null, "separate PoE 1 watchlist");
+                }
                 InvokeButton(desktop, "Currency");
                 await Task.Delay(3000);
                 CaptureOverlay(desktop, pages[0]);
