@@ -77,10 +77,12 @@ internal sealed class HomePage : Panel
             group.Add(captions[i]);
             stats.Controls.Add(group, i, 0);
         }
-        stack.Add(Ui.Section("Today’s activity", null, date, stats));
+        stack.Add(Section("Today’s activity", date, stats));
         add.Click += (_, _) => Edit(null);
         rows.Dock = maps.Dock = DockStyle.Top;
-        watchCard = Ui.Section("Watchlist", null, add, message, rows);
+        watchCard = Section("Watchlist", add, message, rows);
+        message.Visible = false;
+        message.TextChanged += (_, _) => message.Visible = message.Text.Length > 0;
         areaCard = Ui.Section("Time by map", null, maps, Detail("Foreground time includes towns and campaign areas."));
         stack.Add(columns);
         stack.Add(Detail("Activity across all leagues today · Watchlist for the selected league"));
@@ -90,9 +92,22 @@ internal sealed class HomePage : Panel
         CurrencyIcons.Changed += ImagesChanged;
     }
 
+    private static Card Section(string title, Control action, params Control[] body)
+    {
+        var card = new Card { Dock = DockStyle.Top, AutoSize = true };
+        var content = Ui.Stack();
+        content.Dock = DockStyle.Top;
+        var heading = Ui.Label(title, WindowTheme.Sans(10.5f, FontStyle.Bold), WindowTheme.Foreground);
+        heading.Anchor = AnchorStyles.Left;
+        content.Add(Pair(heading, action)).Margin = new Padding(0, 0, 0, 10);
+        foreach (var control in body) content.Add(control);
+        card.Controls.Add(content);
+        return card;
+    }
+
     private void ArrangeCards()
     {
-        bool wide = ClientSize.Width >= this.Px(735);
+        bool wide = ClientSize.Width >= this.Px(660);
         if (columns.Controls.Count != 0 && wide == (columns.ColumnCount == 2)) return;
         columns.SuspendLayout();
         columns.Controls.Clear();
@@ -260,7 +275,11 @@ internal sealed class HomePage : Panel
         {
             pending = false;
             next = Math.Max(next, Now + 30000);
-            if (!IsDisposed) add.Enabled = league != null;
+            if (!IsDisposed)
+            {
+                add.Enabled = league != null;
+                if (scope != items) RenderList();
+            }
         }
     }
 

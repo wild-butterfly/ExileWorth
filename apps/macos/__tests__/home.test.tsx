@@ -83,6 +83,10 @@ it('renders empty activity, saves a checked item and restores the thumbnail by l
       <HomeScreen
         draft={{
           url,
+          query: {
+            query: { status: { option: 'any' }, type: 'Emerald', stats: [] },
+            sort: { price: 'asc' },
+          },
           checked: 1234,
           price: 10,
           currency: 'divine',

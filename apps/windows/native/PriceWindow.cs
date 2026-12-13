@@ -922,7 +922,7 @@ internal sealed class PriceWindow : Form
     /// </summary>
     private async Task SelectGame(string next)
     {
-        if (busy || next == game || (next != "poe1" && next != "poe2")) return;
+        if (busy || CooldownSeconds > 0 || next == game || (next != "poe1" && next != "poe2")) return;
         try { SavePreferences(preferences with { Game = next }); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { preferences = preferences with { Game = next }; }
         // The Settings page edits its own copy of the preferences; keep it current
@@ -947,7 +947,7 @@ internal sealed class PriceWindow : Form
 
     private async Task SelectLeague(League entry)
     {
-        if (busy) return;
+        if (busy || CooldownSeconds > 0) return;
         preferred = entry.Id;
         try
         {
