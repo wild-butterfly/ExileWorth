@@ -1,8 +1,7 @@
 # ExileWorth for Windows (preview)
 
 This portable x64 build is for Windows 11 and the English **Path of Exile 1**
-client, with a **Path of Exile 2** preview: choose the game under **Settings →
-Game**. Each game keeps its own trade league, and PoE 2 prices are shown in
+client, with a **Path of Exile 2** preview. Each game keeps its own trade league, and PoE 2 prices are shown in
 Exalted Orbs. It includes its runtimes. Extract the entire ZIP into a folder and run
 `ExileWorth.exe` from that folder. This preview is unsigned.
 
@@ -38,9 +37,13 @@ to the notification area; use the tray menu to reopen it or quit.
 **Currency** prices every Currency Exchange item from GGG's completed trades,
 with icons, in Chaos Orbs for Path of Exile 1 and Exalted Orbs for Path of
 Exile 2, or in Divine or any other currency.
-Every page follows the PoE 1 / PoE 2 switch (Price Check header, overlay or
-Settings): the two games keep separate leagues, seller filters, Currency
-history and trades, and never mix.
+
+ExileWorth follows the game you bring to the front and keeps the last selection
+when you close it. If a custom install folder prevents detection, choose **PoE 1**
+or **PoE 2** on Home, Price Check, the overlay or Settings. All pages switch
+together. Each game keeps its own league, watchlist, seller filter, Currency
+history and trades. Check a new item after switching games.
+
 **Settings** changes the game, the chosen game's trade league and sellers, the shortcut, overlay
 placement, accent colour, the Thanks message and prepared replies, and whether
 ExileWorth starts with Windows.

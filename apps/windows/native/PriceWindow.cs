@@ -116,6 +116,9 @@ internal sealed class PriceWindow : Form
         // The price page marked the game before the overlay existed; mark it there too, so a Trades popup
         // opened by a whisper (before any price check) shows the right game.
         overlay.ShowGame(game);
+        // A launcher or whisper can open Trades after a desktop switch while
+        // the overlay was hidden. Refresh its Price tab before it can be used.
+        overlay.VisibleChanged += (_, _) => { if (overlay.Visible && !IsDisposed) Render(); };
 
         // Docking runs last-added first: the rail takes the left edge, the
         // banner the top of what remains, and the page fills the rest.

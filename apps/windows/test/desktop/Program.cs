@@ -413,6 +413,18 @@ internal static class Program
                     "normal lookup after cooldown");
                 Console.WriteLine("PASS: shortcut showed cooldown and recovered without an extra copy.");
                 Console.WriteLine("PASS: compact overlay kept game focus and hid after switching away.");
+                InvokeButton(overlay, "Path of Exile 2");
+                await Until(() => FindButton(overlay, "Sellers: Instant Buyout") != null &&
+                    FindButton(overlay, "Trade site")?.Current.IsEnabled == false &&
+                    FindButton(overlay, "Search")?.Current.IsEnabled == false, "clear previous game's price and filters");
+                InvokeButton(overlay, "Hide overlay");
+                Foreground(desktop);
+                await Until(() => FindButton(desktop, "Sellers: Instant Buyout") != null, "overlay to desktop Price Check");
+                InvokeButton(desktop, "Home");
+                await Until(() => FindButton(desktop, "Conquerors of Wraeclast ▾") != null, "overlay to Home");
+                InvokeButton(desktop, "PoE 1");
+                await Until(() => FindButton(desktop, "Covens ▾") != null, "restore PoE 1");
+                Console.WriteLine("PASS: overlay selection updates the desktop and clears the previous item.");
             }
             catch (Exception error)
             {
