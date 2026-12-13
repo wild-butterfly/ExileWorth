@@ -1,3 +1,5 @@
+import { gunzipSync } from 'node:zlib';
+import { lookupWatch, atTarget, type WatchItem } from '@vaaluation/trade-client';
 import { createInterface } from 'node:readline';
 import {
   currencyBatches,
@@ -124,6 +126,8 @@ async function run() {
     try {
       const request = JSON.parse(line) as {
         action: string;
+        watch?: WatchItem;
+        background?: boolean;
         preferred: string | null;
         text?: string;
         enabled?: string[];
@@ -143,6 +147,35 @@ async function run() {
         manual?: unknown;
         cachePath?: unknown;
       };
+      if (request.action === 'watch') {
+        if (!isGame(request.game) || !request.preferred || !request.watch)
+          throw new Error('Choose a game and league.');
+        const api = clients[request.game];
+        const delay = request.background ? api.backgroundDelayMs() : 0;
+        if (delay > 0) {
+          process.stdout.write(JSON.stringify({ result: { delay } }) + '\n');
+          continue;
+        }
+        const item = await lookupWatch(
+          api,
+          async (token) => {
+            try {
+              return gunzipSync(Buffer.from(token, 'base64url'), {
+                maxOutputLength: 65536,
+              }).toString('utf8');
+            } catch {
+              throw new Error('Invalid search. Copy the complete trade URL.');
+            }
+          },
+          request.game,
+          request.preferred,
+          request.watch,
+        );
+        process.stdout.write(
+          JSON.stringify({ result: { item, hit: atTarget(item) } }) + '\n',
+        );
+        continue;
+      }
       if (request.action === 'update') {
         process.stdout.write(
           JSON.stringify({

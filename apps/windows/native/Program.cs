@@ -87,7 +87,7 @@ internal static class Program
 internal static class SidebarRender
 {
     private static readonly (string Label, string Glyph)[] Rows =
-        [("Price Check", "search"), ("Trades", "trades"), ("Currency", "currency"), ("Settings", "settings")];
+        [("Home", "home"), ("Price Check", "search"), ("Trades", "trades"), ("Currency", "currency"), ("Settings", "settings")];
 
     public static int Run(string folder)
     {
@@ -107,7 +107,7 @@ internal static class SidebarRender
                 for (int row = 0; row < Rows.Length; row++)
                 {
                     var bounds = new Rectangle(pad + column * (rowWidth + pad), pad + row * (rowHeight + gap), rowWidth - 1, rowHeight - 1);
-                    var layout = NavRow.Paint(g, bounds, Rows[row].Label, Rows[row].Glyph, $"Ctrl+{row + 1}",
+                    var layout = NavRow.Paint(g, bounds, Rows[row].Label, Rows[row].Glyph, $"Ctrl+{row}",
                         selected: column == 2, hovered: column == 1, focused: false, WindowTheme.Rail, scale, scale);
                     allFit &= layout.Fits;
                     report.Add($"{scale * 100:0}%,{Rows[row].Label},{states[column]},{layout.LabelWidth},{layout.LabelSpace},{layout.HintWidth},{layout.Fits}");

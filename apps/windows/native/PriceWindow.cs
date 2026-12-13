@@ -48,6 +48,9 @@ internal sealed class PriceWindow : Form
     private readonly DesktopPages pages;
     private readonly Panel pageHost = new() { Dock = DockStyle.Fill, BackColor = WindowTheme.Background };
     private readonly Control pricePage;
+    private readonly HomePage home;
+    private readonly FlatButton watch = new(ButtonKind.Chip, "Watch item") { Visible = false };
+    private WatchItem? draft;
     private readonly List<(FlatButton Button, Control Page)> navigation = [];
     private readonly Label statusTitle = Ui.Label("Waiting for the game", WindowTheme.Sans(8.5f, FontStyle.Bold), WindowTheme.Foreground);
     private readonly Label statusMeta = Ui.Label("", WindowTheme.Mono(7.5f), WindowTheme.Muted);
@@ -119,8 +122,15 @@ internal sealed class PriceWindow : Form
         Controls.Add(pageHost);
         Controls.Add(BuildStartupBanner());
         Controls.Add(updateBanner = BuildUpdateBanner());
+        home = new HomePage(worker, SelectGame, leagueMenu, () => !busy && CooldownSeconds == 0, NotifyTarget);
+        home.SelectScope(game, null, "");
+        tradeWatcher = new TradeWatcher(() => preferences.OpensTradesOnWhisper, () => game, () => pages.SelectedLeague);
+        tradeWatcher.LogRead += home.Clock.Receive;
+        pages.Handled += home.Handled;
+        overlay.Handled += home.Handled;
+        watch.Click += (_, _) => { ShowPage(home); home.Edit(draft); };
         Controls.Add(BuildRail());
-        ShowPage(pricePage);
+        ShowPage(home);
 
         updateMenuItem.Click += async (_, _) => { Reveal(); await InstallUpdateAsync(); };
         menu.Items.Add(updateMenuItem);
@@ -149,18 +159,17 @@ internal sealed class PriceWindow : Form
         {
             if (filters.Editing) return;
             if (e.KeyCode == Keys.Escape) { Hide(); e.SuppressKeyPress = true; }
-            else if (e.Control && e.KeyCode is >= Keys.D1 and <= Keys.D9 && (int)(e.KeyCode - Keys.D1) < navigation.Count)
+            else if (e.Control && e.KeyCode is >= Keys.D0 and <= Keys.D9 && (int)(e.KeyCode - Keys.D0) < navigation.Count)
             {
-                ShowPage(navigation[e.KeyCode - Keys.D1].Page);
+                ShowPage(navigation[e.KeyCode - Keys.D0].Page);
                 e.SuppressKeyPress = true;
             }
         };
-        // A buy request opens the Trades panel in game, as on Mac.
-        tradeWatcher = new TradeWatcher(() => preferences.OpensTradesOnWhisper, () => game, () => pages.SelectedLeague);
+
         tradeWatcher.BuyRequest += target => { if (!IsDisposed) overlay.OpenTrades(target); };
         tradeWatcher.Tick += () => overlay.FollowGame();
         usageCounter = new UsageCounter(() => preferences);
-        gameWatch.Tick += (_, _) => { if (Visible) UpdateGameStatus(); };
+        gameWatch.Tick += (_, _) => { home.Poll(); if (Visible) UpdateGameStatus(); };
         gameWatch.Start();
         cooldownTimer.Tick += (_, _) =>
         {
@@ -173,6 +182,9 @@ internal sealed class PriceWindow : Form
         UpdateGameStatus();
         Render();
     }
+
+    private void NotifyTarget(string title, string body) =>
+        tray.ShowBalloonTip(6000, title.Length > 62 ? title[..62] : title, body, ToolTipIcon.Info);
 
     private Control BuildRail()
     {
@@ -210,14 +222,14 @@ internal sealed class PriceWindow : Form
         nav.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         foreach (var (label, glyph, page) in new (string, string, Control)[]
         {
-            ("Price Check", "search", pricePage), ("Trades", "trades", pages.Trades), ("Currency", "currency", pages.Currency),
+            ("Home", "home", home), ("Price Check", "search", pricePage), ("Trades", "trades", pages.Trades), ("Currency", "currency", pages.Currency),
             ("Settings", "settings", pages.Settings),
         })
         {
             var button = new FlatButton(ButtonKind.Nav, label)
             {
                 Glyph = glyph, Dock = DockStyle.Top, Height = S(38),
-                Hint = $"Ctrl+{navigation.Count + 1}",
+                Hint = $"Ctrl+{navigation.Count}",
             };
             button.Click += (_, _) => ShowPage(page);
             navigation.Add((button, page));
@@ -352,7 +364,7 @@ internal sealed class PriceWindow : Form
         listingHint.Anchor = AnchorStyles.Left;
         listingHint.AutoEllipsis = true;
         listBottom.Controls.Add(listingHint, 0, 0);
-        listBottom.Controls.Add(open, 1, 0);
+        listBottom.Controls.Add(Ui.Row(watch, open), 1, 0);
         list.Controls.Add(listBottom, 0, 2);
         listCard.Controls.Add(list);
         page.Controls.Add(listCard, 1, 2);
@@ -420,6 +432,7 @@ internal sealed class PriceWindow : Form
         pageHost.Controls.Add(page);
         pageHost.ResumeLayout();
         foreach (var (button, target) in navigation) button.Selected = target == page;
+        if (page == home) home.UpdateStats();
         if (page == pages.Currency) pages.CurrencyShown();
         if (page == pages.Trades) pages.TradesShown();
     }
@@ -742,6 +755,7 @@ internal sealed class PriceWindow : Form
         currencyFilter.Enabled = sellersFilter.Enabled = !busy && CooldownSeconds == 0;
         search.Enabled = hasItem && !busy && CooldownSeconds == 0 && filters.HasValidMinimums;
         search.Text = CooldownSeconds > 0 ? $"Wait {CooldownSeconds}s" : busy && hasItem ? "Searching…" : exchange is not null ? "Refresh" : "Search";
+        watch.Visible = draft != null && !busy && tradeUrl != null;
         open.Enabled = tradeUrl is not null && !busy;
     }
 
@@ -812,6 +826,8 @@ internal sealed class PriceWindow : Form
         var result = await worker.SendAsync<PriceResult>(new { action = "check", preferred, text, enabled, minimums, currency = listingCurrency, game, status = ListingStatus });
         if (IsDisposed) return;
         SetLeagues(result.Leagues, result.Selected);
+        draft = result.Watch;
+        home.CheckedItem();
         hasItem = true;
         filters.SetItems(result.Filters);
         currentFilters = result.Filters;
@@ -866,6 +882,7 @@ internal sealed class PriceWindow : Form
         overlay.SetLeagues(available, selected);
         var current = available.FirstOrDefault(entry => entry.Id == selected);
         leagueName = current?.Text ?? selected ?? "";
+        home.SelectScope(game, selected, leagueName);
         league.Text = current is null ? "League ▾" : $"{current.Text}  ▾";
         var items = leagueMenu.Items.OfType<ToolStripMenuItem>().ToArray();
         if (!items.Select(item => (item.Tag as League)?.Id).SequenceEqual(available.Select(entry => (string?)entry.Id)))
@@ -976,6 +993,7 @@ internal sealed class PriceWindow : Form
             tray?.Dispose();
             menu.Dispose();
             leagueMenu.Dispose();
+            home?.Dispose();
             pages?.Dispose();
             overlay?.Dispose();
             worker.Dispose();

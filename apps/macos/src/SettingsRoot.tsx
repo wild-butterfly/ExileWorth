@@ -1,3 +1,4 @@
+import { useWatchRefresh } from './hooks/useWatchRefresh';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
@@ -30,6 +31,8 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { TradeScreen } from './screens/TradeScreen';
 import { CurrencyScreen } from './screens/CurrencyScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
+import { HomeScreen } from './screens/HomeScreen';
+import type { WatchItem } from './state/home';
 
 interface NavItem {
   readonly route: AppRoute;
@@ -39,10 +42,11 @@ interface NavItem {
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
+  { route: 'home', label: 'Home', glyph: '⌂', key: '⌘0' },
   { route: 'price-check', label: 'Price Check', glyph: '◈', key: '⌘1' },
-  { route: 'trade', label: 'Trades', glyph: '⇄', key: '⌥2' },
-  { route: 'currency', label: 'Currency', glyph: '◆', key: '◆3' },
-  { route: 'settings', label: 'Settings', glyph: '⚙', key: '' },
+  { route: 'trade', label: 'Trades', glyph: '⇄', key: '⌘2' },
+  { route: 'currency', label: 'Currency', glyph: '◆', key: '⌘3' },
+  { route: 'settings', label: 'Settings', glyph: '⚙', key: '⌘4' },
 ];
 
 function Shell({ initialRoute }: { initialRoute: AppRoute }) {
@@ -51,11 +55,24 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
   const [route, setRoute] = useState<AppRoute>(initialRoute);
   const { settings, loaded, update } = useSettings();
   const loginItem = useLoginItem();
+  const setWatchLeague = useWatchRefresh();
   const updates = useUpdates();
   const { status } = usePermissions();
 
+  const [draft, setDraft] = useState<WatchItem>();
+  const [copy, setCopy] = useState<{ text: string; game: typeof settings.game | null }>();
   useEffect(() => onNavigate(setRoute), []);
-  useEffect(() => onItemCopied(() => setRoute('price-check')), []);
+  useEffect(() => {
+    if (route !== 'home') setDraft(undefined);
+  }, [route]);
+  useEffect(
+    () =>
+      onItemCopied(({ text, game }) => {
+        setCopy({ text, game });
+        setRoute('price-check');
+      }),
+    [],
+  );
 
   if (!loaded) {
     return <View style={styles.root} />;
@@ -64,7 +81,7 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
   if (route === 'onboarding' || !settings.onboardingCompleted) {
     return (
       <View style={styles.root}>
-        <OnboardingScreen onDone={() => setRoute('price-check')} />
+        <OnboardingScreen onDone={() => setRoute('home')} />
       </View>
     );
   }
@@ -178,7 +195,23 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
             </Pressable>
           </View>
         ) : null}
-        {route === 'price-check' ? <PriceCheckScreen /> : null}
+        {route === 'home' ? (
+          <HomeScreen
+            onLeague={setWatchLeague}
+            draft={draft}
+            onDismiss={() => setDraft(undefined)}
+            onPrice={() => setRoute('price-check')}
+          />
+        ) : null}
+        {route === 'price-check' ? (
+          <PriceCheckScreen
+            initialCopy={copy}
+            onWatch={(item) => {
+              setDraft(item);
+              setRoute('home');
+            }}
+          />
+        ) : null}
         {route === 'trade' ? <TradeScreen onHistory={() => setRoute('history')} /> : null}
         {route === 'currency' ? <CurrencyScreen /> : null}
         {route === 'history' ? <HistoryScreen /> : null}
@@ -202,7 +235,7 @@ function ThemedShell({ initialRoute }: { initialRoute: AppRoute }) {
 export function SettingsRoot(props: { initialRoute?: string }) {
   const initialRoute: AppRoute = isAppRoute(props.initialRoute)
     ? props.initialRoute
-    : 'settings';
+    : 'home';
   return (
     <SettingsProvider>
       <ThemedShell initialRoute={initialRoute} />

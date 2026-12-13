@@ -1,4 +1,5 @@
 import Cocoa
+import UserNotifications
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
   private var reactHost: ReactHost?
@@ -9,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var activationObserver: NSObjectProtocol?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    UNUserNotificationCenter.current().delegate = self
     let mainMenu = NSMenu()
     let appMenuItem = NSMenuItem()
     let appMenu = NSMenu(title: "ExileWorth")
@@ -19,6 +21,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     appMenuItem.submenu = appMenu
     mainMenu.addItem(appMenuItem)
+    let edit = NSMenu(title: "Edit")
+    edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+    edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+    edit.addItem(.separator())
+    edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+    let editMenuItem = NSMenuItem()
+    editMenuItem.submenu = edit
+    mainMenu.addItem(editMenuItem)
     NSApp.mainMenu = mainMenu
 
     let host = ReactHost()
@@ -48,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       queue: .main
     ) { [weak self] _ in
       self?.syncShortcutContext()
+      HomeActivity.shared.tick()
       self?.syncTradeLauncher()
       if let game = GameLocator.runningGame(), game.isActive {
         AppDelegate.syncLogWatcher()
@@ -68,6 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // from component lifecycle meant either window unmounting stopped it for
     // both, so whispers silently went unwatched.
     GameLogWatcher.shared.onLines = { [weak self] lines, game in
+      HomeActivity.shared.receive(lines, game: game)
       VLEventsModule.emitLogLines(lines, game: game)
       guard game == SettingsStore.shared.game else { return }
       let league = SettingsStore.shared.tradeLeague
@@ -88,10 +101,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       VLEventsModule.emitUpdateStatus(UpdateController.shared.status)
       self?.statusItemController?.showUpdate(version: UpdateController.shared.availableVersion)
     }
+    HomeActivity.shared.start()
     UpdateController.shared.start()
     UsageCounter.shared.start()
 
-    let route = SettingsStore.shared.onboardingCompleted ? "price-check" : "onboarding"
+    let route = SettingsStore.shared.onboardingCompleted ? "home" : "onboarding"
     showSettingsWindow(route: route)
   }
 
@@ -100,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     _ sender: NSApplication,
     hasVisibleWindows flag: Bool
   ) -> Bool {
-    showSettingsWindow(route: "price-check")
+    showSettingsWindow(route: "home")
     return true
   }
 
@@ -164,6 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             AppDelegate.syncLogWatcher()
             VLEventsModule.emitSettings(json: json)
           }
+          HomeActivity.shared.checked(copied.game)
           VLEventsModule.emitItemCopied(
             text: copied.text, persistent: persistent, game: copied.game, switched: switched)
           self.showOverlay(pinned: persistent)
@@ -190,6 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       GameLogWatcher.shared.start(game: SettingsStore.shared.game)
     } else {
       GameLogWatcher.shared.stop()
+      HomeActivity.shared.resetArea()
     }
   }
 
@@ -377,5 +393,87 @@ private final class TradeLauncherButton: NSButton {
     let frame = NSRect(x: logoOrigin.x - (showLabel && growLeft ? 58 : 0),
                        y: logoOrigin.y, width: showLabel ? 88 : 30, height: 30)
     if panel.frame != frame { panel.setFrame(frame, display: true) }
+  }
+}
+
+// Desktop statistics only. Never retain chat, item text or character names.
+// Count foreground time even before the next area transition is known.
+final class HomeActivity {
+  static let shared = HomeActivity()
+  private var previous = Date()
+  private var activeGame: String?
+  private var activePID: pid_t?
+  private var areas: [String: (pid_t, String)] = [:]
+
+  func start() {
+    tick()
+    Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in self.tick() }
+  }
+
+  private func key(_ game: String) -> String { "home.activity." + game }
+
+  func snapshot(_ game: String, at now: Date = Date()) -> [String: Any] {
+    let start = Calendar.current.startOfDay(for: now).timeIntervalSince1970
+    let saved = UserDefaults.standard.dictionary(forKey: key(game))
+    if let saved, saved["day"] as? Double == start { return saved }
+    return ["day": start, "checks": 0, "areas": [String: Double]()]
+  }
+
+  func checked(_ game: String) {
+    var data = snapshot(game)
+    data["checks"] = (data["checks"] as? Int ?? 0) + 1
+    UserDefaults.standard.set(data, forKey: key(game))
+  }
+
+  func tick() {
+    let now = Date()
+    defer {
+      previous = now
+      let app = NSWorkspace.shared.frontmostApplication
+      activeGame = app.flatMap { GameLocator.isGame($0) ? GameLocator.game(of: $0) : nil }
+      activePID = app?.processIdentifier
+    }
+    guard let game = activeGame else { return }
+    let seconds = now.timeIntervalSince(max(previous, Calendar.current.startOfDay(for: now)))
+    guard seconds > 0, seconds < 20 else { return } // skip sleep
+    var data = snapshot(game, at: now)
+    var totals = data["areas"] as? [String: Double] ?? [:]
+    let area = areas[game]
+    let name = area?.0 == activePID ? area?.1 : nil
+    totals[name ?? "Other areas", default: 0] += seconds
+    data["areas"] = totals
+    UserDefaults.standard.set(data, forKey: key(game))
+  }
+
+  func resetArea() {
+    tick()
+    areas.removeAll()
+  }
+
+  // PoE 2 reports scene names, while PoE 1 also emits an entry message.
+  private static let transition = try! NSRegularExpression(
+    pattern: #"\[INFO Client (\d+)\] (?:\[SCENE\] Set Source \[([^\]]{1,128})\]|: You have entered (.{1,128})\.)\s*$"#)
+  func receive(_ lines: [String], game: String) {
+    for line in lines where line.contains("Set Source [") || line.contains("You have entered ") {
+      let text = line as NSString
+      guard let match = Self.transition.firstMatch(in: line, range: NSRange(location: 0, length: text.length)),
+            let pid = Int32(text.substring(with: match.range(at: 1))) else { continue }
+      let name = text.substring(with: match.range(at: match.range(at: 2).location == NSNotFound ? 3 : 2))
+      tick()
+      areas[game] = name == "(null)" || name == "(unknown)" ? nil : (pid, name)
+    }
+  }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if #available(macOS 11, *) {
+      completionHandler([.banner, .sound])
+    } else {
+      completionHandler([.alert, .sound])
+    }
   }
 }

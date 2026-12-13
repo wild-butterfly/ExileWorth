@@ -224,6 +224,12 @@ internal static class Program
                 }
 
                 if (!exchangeCapture && !sellersCapture) {
+                await Until(() => FindButton(desktop, "+ Add item")?.Current.IsEnabled == true, "Home watchlist");
+                InvokeButton(desktop, "PoE 2");
+                await Until(() => FindButton(desktop, "Conquerors of Wraeclast ▾") != null, "PoE 2 Home league");
+                InvokeButton(desktop, "PoE 1");
+                await Until(() => FindButton(desktop, "Covens ▾") != null, "PoE 1 Home league");
+                Console.WriteLine("PASS: Home opens with a watchlist and follows both games.");
                 InvokeButton(desktop, "Settings");
                 InvokeButton(desktop, "+ Add reply");
                 await Until(() => FindButton(desktop, "Remove reply 4") is not null, "added reply in Settings");
@@ -231,6 +237,8 @@ internal static class Program
                 await Until(() => FindButton(desktop, "Remove reply 4") is null, "removed reply in Settings");
                 InvokeButton(desktop, "Price Check");
                 }
+
+                if (exchangeCapture || sellersCapture) InvokeButton(desktop, "Price Check");
 
                 // Close-to-tray must keep the shortcut registered. Right after startup the
                 // window can still be busy, so a close that was not handled is sent again.
@@ -470,10 +478,7 @@ internal static class Program
             Console.WriteLine($"Captured {exe} to {path}.");
             if (pages.Length > 0)
             {
-                // Open Currency from the sidebar (third row) and capture the market table.
-                var currency = new WindowPoint { X = 107, Y = 171 };
-                ClientToScreen(desktop, ref currency);
-                Click(new Point(currency.X, currency.Y));
+                InvokeButton(desktop, "Currency");
                 await Task.Delay(3000);
                 CaptureOverlay(desktop, pages[0]);
                 Console.WriteLine($"Captured the Currency page to {pages[0]}.");

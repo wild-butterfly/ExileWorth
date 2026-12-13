@@ -70,6 +70,11 @@ internal sealed class GamePriceOverlay : Form
         Dock = DockStyle.Fill, AutoEllipsis = true, Font = WindowTheme.Sans(8f),
         ForeColor = WindowTheme.Dim, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false,
     };
+    public event Action<string, bool, bool> Handled
+    {
+        add => trades.Handled += value;
+        remove => trades.Handled -= value;
+    }
     private readonly TradeView trades = new(compact: true)
     {
         Dock = DockStyle.Fill, BackColor = WindowTheme.Overlay,
