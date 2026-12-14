@@ -763,7 +763,15 @@ internal sealed class PriceWindow : Form
                 statusText = $"Ready. Hover an item and press {preferences.Shortcut} again.";
                 cooldownTimer.Start();
             }
-            else statusText = error.Message;
+            else
+            {
+                if (error is TradeException { Code: "not_searchable" } && copiedItem is not null)
+                {
+                    itemName = "Item cannot be priced";
+                    meta = "";
+                }
+                statusText = error.Message;
+            }
         }
         finally
         {
