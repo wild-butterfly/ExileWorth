@@ -483,9 +483,20 @@ internal static class Program
             await Task.Delay(500);
             CaptureOverlay(desktop, path);
             Console.WriteLine($"PASS: update banner shown on launch; captured to {path}.");
+            foreach (var page in new[] { "Home", "Price Check" })
+            {
+                InvokeButton(desktop, page);
+                await Until(() => FindButton(desktop, "Update now") is not null &&
+                    HasLabel(desktop, "ExileWorth 9.9.9 is available"), $"banner on {page}");
+            }
             InvokeButton(desktop, "Later");
             await Until(() => FindButton(desktop, "Update now") is null, "banner hidden after Later");
             Console.WriteLine("PASS: Later hid the update banner.");
+            InvokeButton(desktop, "Settings");
+            await Until(() => FindButton(desktop, "Update to 9.9.9") is not null, "Settings update action");
+            InvokeButton(desktop, "Check now");
+            await Until(() => FindButton(desktop, "Update now") is not null, "manual check restores dismissed offer");
+            Console.WriteLine("PASS: Update offered on Home, Price Check and after Check now in Settings.");
             return 0;
         }
         catch (Exception error)

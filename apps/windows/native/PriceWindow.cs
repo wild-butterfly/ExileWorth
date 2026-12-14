@@ -151,6 +151,7 @@ internal sealed class PriceWindow : Form
         tray.DoubleClick += (_, _) => Reveal();
         tray.BalloonTipClicked += (_, _) => { if (pages.Updates.Available is not null) Reveal(); };
         pages.UpdateRequested += () => _ = InstallUpdateAsync();
+        pages.Updates.ManualCheckCompleted += () => dismissedUpdate = null;
         pages.Updates.Changed += OnUpdatesChanged;
         overlay.UpdateRequested += () => { Reveal(); _ = InstallUpdateAsync(); };
 
