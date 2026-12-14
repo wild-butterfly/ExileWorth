@@ -490,7 +490,7 @@ export function SettingsScreen() {
             <View style={styles.labelBlock}>
               <Text style={styles.label}>Check for updates automatically</Text>
               <Text style={styles.hint}>
-                Looks for a new version when ExileWorth opens and every hour, and shows it
+                Looks for a new version when ExileWorth opens and every 15 minutes, and shows it
                 here and in the menu bar without interrupting the game. Updates are signed
                 and notarized, install in place, and keep your settings.
               </Text>
