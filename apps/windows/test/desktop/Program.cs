@@ -245,7 +245,7 @@ internal static class Program
                 await Until(() => HasLabel(desktop, "Trades · Path of Exile 2 · Conquerors of Wraeclast"), "Settings to Trades");
                 InvokeButton(desktop, "Home");
                 await Until(() => FindButton(desktop, "Conquerors of Wraeclast ▾") != null, "Settings to Home");
-                await VerifyForegroundSwitches(desktop);
+                await VerifyForegroundSwitches(desktop, args[0]);
                 InvokeButton(desktop, "Currency");
                 await Until(() => HasLabel(desktop, "Currency · Path of Exile 1"), "automatic switch to Currency");
                 InvokeButton(desktop, "Home");
@@ -685,7 +685,7 @@ internal static class Program
         AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
             new PropertyCondition(AutomationElement.NameProperty, text)) != null;
 
-    private static async Task VerifyForegroundSwitches(nint desktop)
+    private static async Task VerifyForegroundSwitches(nint desktop, string executable)
     {
         // Same executable name for both installations. Close each client before
         // launching the next one, with the desktop still on the Home page.
@@ -704,14 +704,35 @@ internal static class Program
                 Foreground(handle);
                 await Until(() => GetForegroundWindow() == handle &&
                     FindButton(desktop, league + " ▾") != null, $"automatic PoE {version} selection");
+                if (version == 2)
+                {
+                    PostMessageW(desktop, 0x0112, 0xF060, 0);
+                    await Until(() => !IsWindowVisible(desktop), "hide to tray during PoE 2");
+                }
                 PostMessageW(handle, 0x0010, 0, 0);
                 await Until(() => client.HasExited, "game fixture exit");
+                if (version == 2)
+                {
+                    using var background = Process.Start(executable, "--tray --with-game")!;
+                    await Until(() => background.HasExited, "silent Steam launch");
+                    Assert(!IsWindowVisible(desktop), "Steam launch opened the desktop.");
+                }
+                else
+                {
+                    Assert(IsWindowVisible(desktop), "Game exit hid the visible desktop.");
+                    ShowWindow(desktop, 6);
+                    await Until(() => IsIconic(desktop), "minimize after PoE 1");
+                }
+                using var launcher = Process.Start(executable)!;
+                await Until(() => launcher.HasExited && IsWindowVisible(desktop) && !IsIconic(desktop),
+                    $"restore original desktop after PoE {version} exit");
                 Foreground(desktop);
                 await Until(() => GetForegroundWindow() == desktop && FindButton(desktop, league + " ▾") != null,
                     "keep the last game when no client is active");
             }
             finally { if (!client.HasExited) client.Kill(); }
         }
+        Console.WriteLine("PASS: Relaunch restored the original tray and minimized windows after game exits.");
         Console.WriteLine("PASS: Windows foreground detection followed PoE 1 → PoE 2 → PoE 1 across client exits.");
     }
 
@@ -847,6 +868,7 @@ internal static class Program
     private delegate bool WindowCallback(nint window, nint data);
     [DllImport("user32.dll")] private static extern bool EnumWindows(WindowCallback callback, nint data);
     [DllImport("user32.dll")] private static extern bool PostMessageW(nint window, uint message, nint wParam, nint lParam);
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int command);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();

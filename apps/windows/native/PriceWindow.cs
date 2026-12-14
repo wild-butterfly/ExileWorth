@@ -76,8 +76,12 @@ internal sealed class PriceWindow : Form
     private bool startHidden = Environment.GetCommandLineArgs().Skip(1)
         .Contains("--tray", StringComparer.OrdinalIgnoreCase);
 
-    public PriceWindow()
+    private readonly EventWaitHandle revealRequest;
+    private RegisteredWaitHandle? revealWait;
+
+    public PriceWindow(EventWaitHandle revealRequest)
     {
+        this.revealRequest = revealRequest;
         preferences = DesktopPreferences.Load();
         game = preferences.GameId;
         preferred = ReadLeague(game);
@@ -650,6 +654,17 @@ internal sealed class PriceWindow : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        revealWait = ThreadPool.RegisterWaitForSingleObject(revealRequest, (_, _) =>
+        {
+            try
+            {
+                BeginInvoke(() =>
+                {
+                    if (!quitting && !Disposing && !IsDisposed) Reveal();
+                });
+            }
+            catch (InvalidOperationException) { /* Window closed while dispatching. */ }
+        }, null, Timeout.Infinite, executeOnlyOnce: false);
         BeginInvoke(async () =>
         {
             _ = CurrencyIcons.LoadAsync(pages.Worker, game, ["chaos", "divine", "alch", "exalted"]);
@@ -682,6 +697,8 @@ internal sealed class PriceWindow : Form
 
     protected override void OnHandleDestroyed(EventArgs e)
     {
+        revealWait?.Unregister(null);
+        revealWait = null;
         hotkey?.Dispose();
         hotkey = null;
         base.OnHandleDestroyed(e);
@@ -1023,7 +1040,8 @@ internal sealed class PriceWindow : Form
     {
         overlay.Hide();
         Show();
-        WindowState = FormWindowState.Normal;
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        BringToFront();
         Activate();
     }
 
