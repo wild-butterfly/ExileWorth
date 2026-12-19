@@ -161,7 +161,7 @@ lines.on('line', (line) => {
           leagues,
           selected,
           total: 3,
-          itemName: 'Heavy Belt',
+          itemName: 'Heavy Belt (Normal)',
           listings: [
             { amount: 9, currency: 'chaos', accountName: 'Fixture', presence: 'online' },
             { amount: 10, currency: 'chaos', accountName: 'FixtureTwo', presence: 'afk' },

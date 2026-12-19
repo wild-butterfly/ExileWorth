@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   sidebar:
@@ -17,26 +18,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: npm ci
-      - shell: pwsh
-        run: |
-          Invoke-WebRequest 'https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.43/ExileWorth-0.1.43-Windows-x64.zip' -OutFile old.zip
-          if ((Get-FileHash old.zip).Hash -ne '665f5e04287bbcfbbc9fd00438977d4155af60aa51e2488305571a487fecd478') {throw 'Incorrect hash'}
-          Expand-Archive old.zip old
-          $path = 'scripts/package-windows.mjs'
-          (Get-Content $path -Raw).Replace('await buildRewardOcr(root, scratch, bundle, run);', "for (const name of ['RewardOCR.exe','LEPTONICA-LICENSE.txt','TESSERACT-NATIVE-LICENSE.txt']) await copyFile(join(root,'old',folder,name), join(bundle,name));") | Set-Content $path
-          npm run package:windows
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: Windows-release-zip
-          path: dist/ExileWorth-Windows-x64.zip
+          path: dist
+          run-id: 50490284745
+          github-token: ${{ github.token }}
       - name: Capture the packaged branch build
         shell: pwsh
         run: |

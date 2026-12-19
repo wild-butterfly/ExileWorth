@@ -414,6 +414,10 @@ internal static class Program
                 InvokeButton(desktop, "Price Check");
                 }
 
+                if (sellersCapture) {
+                    InvokeButton(desktop, "PoE 2");
+                    await Until(() => FindButton(desktop, "Conquerors of Wraeclast ▾") != null, "PoE 2 Home");
+                }
                 if (exchangeCapture || sellersCapture) InvokeButton(desktop, "Price Check");
 
                 // Close-to-tray must keep the shortcut registered. Right after startup the
