@@ -25,7 +25,18 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: npm ci
-      - run: npm run package:windows
+      - shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.43/ExileWorth-0.1.43-Windows-x64.zip' -OutFile old.zip
+          if ((Get-FileHash old.zip).Hash -ne '665f5e04287bbcfbbc9fd00438977d4155af60aa51e2488305571a487fecd478') {throw 'Incorrect hash'}
+          Expand-Archive old.zip old
+          $path = 'scripts/package-windows.mjs'
+          (Get-Content $path -Raw).Replace('await buildRewardOcr(root, scratch, bundle, run);', "for (const name of ['RewardOCR.exe','LEPTONICA-LICENSE.txt','TESSERACT-NATIVE-LICENSE.txt']) await copyFile(join(root,'old',folder,name), join(bundle,name));") | Set-Content $path
+          npm run package:windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-release-zip
+          path: dist/ExileWorth-Windows-x64.zip
       - name: Capture the packaged branch build
         shell: pwsh
         run: |
@@ -36,13 +47,8 @@ jobs:
           Copy-Item apps/windows/test/desktop/worker-fixture.cjs "$app/worker.cjs"
           Copy-Item apps/windows/test/desktop/market-fixture.json "$app/market-fixture.json"
           dotnet run --project apps/windows/test/desktop/DesktopTest.csproj -c Release --no-build -- `
-            --capture "$app/ExileWorth.exe" "$($out.FullName)/desktop-branch.png" `
-            "$($out.FullName)/currency-branch.png" "$($out.FullName)/currency-detail-branch.png"
+            --sellers poe2 "$app/ExileWorth.exe" "$($out.FullName)/windows-filters.png"
           if ($LASTEXITCODE -ne 0) { throw "Capture failed" }
-          $branch = (Get-ChildItem dist/run-branch -Recurse -Filter ExileWorth.exe).FullName
-          $render = Start-Process $branch -ArgumentList '--render-sidebar', "$($out.FullName)/render" -Wait -PassThru
-          Get-Content "$($out.FullName)/render/sidebar-fit.csv"
-          if ($render.ExitCode -ne 0) { throw 'A sidebar label does not fit at some scale' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

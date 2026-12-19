@@ -176,6 +176,8 @@ internal static class Program
             // Start the app on that game, as a player who picked it earlier would.
             string settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Vaaluation", "desktop-settings.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
+            if (!File.Exists(settings)) File.WriteAllText(settings, "{}");
             if (File.Exists(settings))
             {
                 var saved = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(settings))!.AsObject();
@@ -442,7 +444,7 @@ internal static class Program
                 {
                     await Until(() => FindButton(overlay, "Trade site")?.Current.IsEnabled == true, $"{sellersGame} result");
                     VerifyOverlayHeader(overlay, sellersGame);
-                    InvokeSellers(overlay);
+                    InvokeButton(overlay, "Edit item filters");
                     await Task.Delay(500);
                     CaptureOverlay(overlay, args[1]);
                     Console.WriteLine($"PASS: Captured the overlay sellers menu on {sellersGame}.");
