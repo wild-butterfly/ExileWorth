@@ -449,13 +449,19 @@ internal static class Program
                 {
                     await Until(() => FindButton(overlay, "Trade site")?.Current.IsEnabled == true, $"{sellersGame} result");
                     VerifyOverlayHeader(overlay, sellersGame);
+                    await Task.Delay(350);
+                    CaptureOverlay(overlay, args[1].Replace(".png","-toolbar.png"));
+                    var combined = FindButton(overlay,"Combine resistances")!.Current.BoundingRectangle;
+                    var minimumButton = FindButton(overlay,"Exact  ▾")!.Current.BoundingRectangle;
+                    Assert(combined.Right < minimumButton.Left, "Resistance and preset controls overlap");
                     var gear = FindButton(overlay, "Edit item filters")!.Current.BoundingRectangle;
+                    Assert(gear.Right < combined.Left, "Gear overlaps resistance");
                     Click(new Point((int)(gear.Left + gear.Width / 2), (int)(gear.Top + gear.Height / 2)));
                     await Task.Delay(500);
                     CaptureOverlay(overlay, args[1]);
                     Assert(GetForegroundWindow()==game.Handle, "Gear click lost game focus");
                     var input = FindButton(overlay, "Edit item filters")!.Current.BoundingRectangle;
-                    Cursor.Position = new Point((int)input.Left-45, (int)input.Bottom+50);
+                    Cursor.Position = new Point((int)input.Left+45, (int)input.Bottom+50);
                     await Task.Delay(250);
                     mouse_event(0x0800, 0, 0, unchecked((uint)-360), 0);
                     await Task.Delay(550);
