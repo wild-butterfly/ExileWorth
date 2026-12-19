@@ -34,6 +34,8 @@ jobs:
           dotnet build apps/windows/test/desktop/DesktopTest.csproj -c Release
           Expand-Archive -Path dist/ExileWorth-Windows-x64.zip -DestinationPath dist/run-branch -Force
           $app = (Get-ChildItem dist/run-branch -Recurse -Filter ExileWorth.exe).DirectoryName
+          dotnet publish apps/windows/native/Vaaluation.Windows.csproj -c Release -r win-x64 --self-contained true -o "$app"
+          if ($LASTEXITCODE -ne 0) { throw "Build failed" }
           Copy-Item apps/windows/test/desktop/worker-fixture.cjs "$app/worker.cjs"
           Copy-Item apps/windows/test/desktop/market-fixture.json "$app/market-fixture.json"
           dotnet run --project apps/windows/test/desktop/DesktopTest.csproj -c Release --no-build -- `
