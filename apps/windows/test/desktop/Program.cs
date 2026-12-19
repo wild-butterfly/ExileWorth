@@ -449,9 +449,11 @@ internal static class Program
                 {
                     await Until(() => FindButton(overlay, "Trade site")?.Current.IsEnabled == true, $"{sellersGame} result");
                     VerifyOverlayHeader(overlay, sellersGame);
-                    InvokeButton(overlay, "Edit item filters");
+                    var gear = FindButton(overlay, "Edit item filters")!.Current.BoundingRectangle;
+                    Click(new Point((int)(gear.Left + gear.Width / 2), (int)(gear.Top + gear.Height / 2)));
                     await Task.Delay(500);
                     CaptureOverlay(overlay, args[1]);
+                    Assert(GetForegroundWindow()==game.Handle, "Gear click lost game focus");
                     var input = FindButton(overlay, "Edit item filters")!.Current.BoundingRectangle;
                     Cursor.Position = new Point((int)input.Left-45, (int)input.Bottom+50);
                     await Task.Delay(250);
