@@ -1,7 +1,7 @@
 {
-  "id": "watchlist-trade-tablets-1",
-  "title": "Watchlist shortcuts and better tablet searches",
-  "summary": "Open saved searches from your Watchlist and see more PoE 2 tablet modifiers in price checks.",
+  "id": "tablet-uses-1",
+  "title": "Tablet types, remaining uses and Watchlist shortcuts",
+  "summary": "Compare PoE 2 tablets with the same type and number of uses left. Open saved searches from your Watchlist.",
   "caption": "In this example, Saqawal’s Rune of the Sky leads at 15.41 ex. Best Seen highlights the highest total among the rewards priced so far.",
   "steps": [
     "Select PoE 2 and your league. Open Runeshape Combinations in the English client. Hover over a reward, use your price check shortcut, then click the pin.",
@@ -12,6 +12,8 @@
   "display": "If Fullscreen hides the overlay or returns a blank scan, try Windowed Fullscreen or Windowed.",
   "partial": "A partial scan can miss a higher offer. Check names, levels and quantities. Uncover any hidden rows and scroll back to retry, or enter rewards under Currency → Runeshapes.",
   "changes": [
+    "Price Check now matches the tablet type and exact remaining uses. A Breach Tablet with 2 uses left is compared with other Breach Tablets with 2 uses left.",
+    "Open ⚙ Item filters to edit the count or change the type on a non-unique tablet. If the copied text omits the count, enter it manually and tick Uses remaining. Untick it to compare all counts.",
     "Choose Open Trade on a watched item to see matching listings. For Instant Buyout, select Travel to Hideout on the trade site.",
     "Price alerts now show the seller and asking price. Turn on sound in the Watchlist to hear when a listing meets your target.",
     "Magic and rare PoE 2 tablets start with all recognized modifiers checked, including Gold, Ritual reroll costs and additional Rare Chests. Untick a modifier to see more listings. The overlay shows the chest count, but trade can only check whether the modifier is present.",

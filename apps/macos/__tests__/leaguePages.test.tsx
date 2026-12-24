@@ -4,7 +4,8 @@ jest.mock('react-native/Libraries/Settings/Settings', () => ({
 import React from 'react';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { DEFAULT_SETTINGS, type Game } from '@vaaluation/shared-types';
-import { TextInput } from 'react-native';
+import { Image, Linking, StyleSheet, TextInput } from 'react-native';
+import { WhatsNew } from '../src/screens/WhatsNew';
 import { HomeScreen } from '../src/screens/HomeScreen';
 import { GameSwitch } from '../src/components/GameSwitch';
 import { SettingsProvider } from '../src/state/SettingsContext';
@@ -68,6 +69,7 @@ jest.mock('../src/native/VLTrade', () => ({
     ),
 }));
 jest.mock('../src/services/trade', () => ({
+  PROJECT_URL: 'https://github.com/wild-butterfly/ExileWorth',
   getTradeClient: (game: Game) => ({
     preparePriceCheck: async () => {},
     getLeagues: async () =>
@@ -225,4 +227,49 @@ it('only confirms Steam copy after the native clipboard succeeds', async () => {
   expect(JSON.stringify(tree.toJSON())).toContain('Copied. Paste into Steam');
   expect(JSON.stringify(tree.toJSON())).not.toContain('Clipboard busy');
   await act(async () => tree.unmount());
+});
+
+it('opens the issue chooser from Help and shows a usable link on browser failure', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockRejectedValueOnce(new Error('Offline'));
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => {
+      tree = renderer.create(
+        <SettingsProvider>
+          <SettingsScreen />
+        </SettingsProvider>,
+      );
+    });
+    await act(async () => {
+      tree.root
+        .findByProps({ accessibilityLabel: 'Report an issue on GitHub' })
+        .props.onPress();
+    });
+    const url = 'https://github.com/wild-butterfly/ExileWorth/issues/new/choose';
+    expect(open).toHaveBeenCalledWith(url);
+    expect(JSON.stringify(tree.toJSON())).toContain(url);
+  } finally {
+    open.mockRestore();
+    await act(async () => tree?.unmount());
+  }
+});
+
+it('sizes the Runeshape preview and zoom to the available guide width', () => {
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = renderer.create(<WhatsNew hotkeys={DEFAULT_SETTINGS.hotkeys} />);
+  });
+  const preview = () => tree.root.findByType(Image);
+  const size = () => StyleSheet.flatten(preview().props.style);
+  const layout = tree.root.findAll(
+    (node) =>
+      typeof node.props.onLayout === 'function' && node.props.style?.[0]?.gap === 16,
+  )[0]!;
+  act(() => layout.props.onLayout({ nativeEvent: { layout: { width: 720 } } }));
+  expect(size()).toMatchObject({ width: 388, height: 273 });
+  act(() =>
+    tree.root.findByProps({ accessibilityLabel: 'Enlarge screenshot' }).props.onPress(),
+  );
+  expect(size()).toMatchObject({ width: 720, height: 506 });
+  act(() => tree.unmount());
 });

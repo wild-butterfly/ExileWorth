@@ -22,6 +22,7 @@ import {
 } from '@vaaluation/shared-types';
 import type { CopyModifiers, HotkeyAction } from '@vaaluation/shared-types';
 import { colors, radii, spacing, typography } from '@vaaluation/ui';
+import { PROJECT_URL } from '../services/trade';
 import { Section } from '../components/Section';
 import { useSettings } from '../state/SettingsContext';
 import { usePermissions } from '../hooks/usePermissions';
@@ -80,6 +81,15 @@ export function SettingsScreen() {
   const loginItem = useLoginItem();
   const [steamFeedback, setSteamFeedback] = useState('');
   const updates = useUpdates();
+  const [failedLink, setFailedLink] = useState('');
+  async function openHelp(url: string) {
+    setFailedLink('');
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setFailedLink(url);
+    }
+  }
   const [recording, setRecording] = useState<HotkeyAction | null>(null);
   const [errors, setErrors] = useState<HotkeyErrors>({});
 
@@ -562,6 +572,41 @@ export function SettingsScreen() {
             onValueChange={(value) => update({ debugLogging: value })}
           />
         </View>
+      </Section>
+      <Section title="Help">
+        <View style={styles.row}>
+          <View style={styles.labelBlock}>
+            <Text style={styles.label}>
+              ExileWorth {updates.status?.currentVersion} for Mac
+            </Text>
+            <Text style={styles.hint}>
+              Describe what happened and how to reproduce it. GitHub issues are public.
+            </Text>
+          </View>
+          <View style={styles.hotkeyControls}>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="GitHub"
+              style={styles.smallButton}
+              onPress={() => void openHelp(PROJECT_URL)}
+            >
+              <Text style={styles.smallButtonText}>GitHub ↗</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Report an issue on GitHub"
+              style={styles.smallButton}
+              onPress={() => void openHelp(PROJECT_URL + '/issues/new/choose')}
+            >
+              <Text style={styles.smallButtonText}>Report an issue ↗</Text>
+            </Pressable>
+          </View>
+        </View>
+        {failedLink ? (
+          <Text selectable style={styles.error}>
+            Couldn’t open GitHub. Copy this link into your browser. {failedLink}
+          </Text>
+        ) : null}
       </Section>
     </ScrollView>
   );

@@ -63,6 +63,13 @@ export function ReleaseCard({
 
 export function WhatsNew({ hotkeys }: { hotkeys: HotkeyConfig }) {
   const [zoom, setZoom] = useState(false);
+  const [width, setWidth] = useState(0);
+  const sideBySide = !zoom && width >= 640;
+  // Native image dimensions can otherwise reserve the full source height
+  // inside a vertical ScrollView even when the preview is capped.
+  const imageWidth = Math.floor(
+    zoom ? width : Math.min(426, sideBySide ? width * 0.54 : width),
+  );
   return (
     <ScrollView contentContainerStyle={s.page}>
       <Text style={s.title}>What’s New</Text>
@@ -91,26 +98,43 @@ export function WhatsNew({ hotkeys }: { hotkeys: HotkeyConfig }) {
           {update.mac ? <Text style={s.body}>• {update.mac}</Text> : null}
         </View>
       ))}
-      <Text style={s.heading}>Runeshape guide · PoE 2</Text>
-      <Pressable
-        onPress={() => setZoom(!zoom)}
-        accessibilityLabel="Toggle screenshot size"
-      >
-        <Image
-          source={screenshot}
-          resizeMode="contain"
-          style={[s.image, zoom && s.zoom]}
-        />
-        <Text style={s.link}>{zoom ? 'Show smaller image' : 'Enlarge screenshot ↗'}</Text>
-      </Pressable>
-      <Text style={s.body}>{notes.caption}</Text>
       <View style={s.history}>
-        <Text style={s.heading}>Compare a long list</Text>
-        {notes.steps.map((step, i) => (
-          <Text key={step} style={s.body}>
-            {i + 1}. {step}
-          </Text>
-        ))}
+        <Text style={s.kicker}>RUNESHAPE GUIDE · POE 2</Text>
+        <View
+          onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+          style={[s.guide, sideBySide && s.columns]}
+        >
+          <View style={{ width: imageWidth }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={zoom ? 'Show smaller image' : 'Enlarge screenshot'}
+              accessibilityState={{ expanded: zoom }}
+              onPress={() => setZoom(!zoom)}
+            >
+              <Image
+                source={screenshot}
+                resizeMode="contain"
+                style={[
+                  s.image,
+                  { width: imageWidth, height: Math.round((imageWidth * 1234) / 1756) },
+                ]}
+              />
+              <Text style={s.link}>
+                {zoom ? 'Show smaller image' : 'Enlarge screenshot ↗'}
+              </Text>
+            </Pressable>
+            <Text style={s.caption}>{notes.caption}</Text>
+          </View>
+          <View style={[s.steps, sideBySide && s.stepText]}>
+            <Text style={s.heading}>Compare a long list</Text>
+            {notes.steps.map((step, i) => (
+              <View key={step} style={s.step}>
+                <Text style={s.kicker}>{i + 1}</Text>
+                <Text style={[s.body, s.stepText]}>{step}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
       </View>
       <View style={s.history}>
         <Text style={s.heading}>Reading the results</Text>
@@ -181,14 +205,17 @@ const s = StyleSheet.create({
   close: { alignSelf: 'flex-start', padding: 3 },
   page: { padding: 24, gap: 13 },
   title: { fontSize: 25, fontWeight: '700', color: '#fff' },
+  guide: { gap: 16, marginTop: 6 },
+  columns: { flexDirection: 'row', alignItems: 'flex-start' },
+  steps: { gap: 10 },
+  step: { flexDirection: 'row', gap: 10, alignItems: 'baseline' },
+  stepText: { flex: 1 },
+  caption: { color: '#c6b7b6', fontSize: 12, lineHeight: 17, marginTop: 6 },
   image: {
-    width: '100%',
-    aspectRatio: 1756 / 1234,
-    maxHeight: 300,
     backgroundColor: '#191516',
     borderRadius: 10,
   },
-  zoom: { maxHeight: 1400 },
+
   link: { color: '#ffadb4', marginTop: 6 },
   history: { padding: 14, borderRadius: 9, backgroundColor: '#1e191b', gap: 6 },
 });
