@@ -176,8 +176,8 @@ function Shell({ initialRoute }: { initialRoute: AppRoute }) {
             <View style={styles.startupText}>
               <Text style={styles.startupTitle}>Open ExileWorth when you log in?</Text>
               <Text style={styles.startupHint}>
-                Launching PoE 1 or PoE 2 reopens the main window while ExileWorth is
-                running in the menu bar. Change this any time in Settings.
+                While ExileWorth runs in the menu bar, opening Steam or launching PoE 1 or
+                PoE 2 reopens the main window. Change this any time in Settings.
               </Text>
             </View>
             <Pressable

@@ -399,8 +399,9 @@ export function SettingsScreen() {
           <View style={styles.labelBlock}>
             <Text style={styles.label}>Open at login</Text>
             <Text style={styles.hint}>
-              Starts ExileWorth at login. Launching PoE 1 or PoE 2 reopens the main window
-              if you closed or minimized it.
+              Starts ExileWorth at login. Close the window to keep it in the menu bar.
+              Opening Steam or launching PoE 1 or PoE 2 restores it. Quitting stops
+              detection.
             </Text>
           </View>
           <Switch

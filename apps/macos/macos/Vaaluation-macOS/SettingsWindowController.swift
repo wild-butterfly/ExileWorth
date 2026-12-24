@@ -104,7 +104,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     window.hidesOnDeactivate = false
   }
 
-  func restoreForGameLaunch() {
+  func restoreForClientLaunch() {
     guard let window else { return }
     if NSApp.isHidden { NSApp.unhideWithoutActivation() }
     if window.isMiniaturized { window.deminiaturize(nil) }

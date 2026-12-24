@@ -15,7 +15,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var priceGeneration = 0
   private var pendingPrice: (point: NSPoint, action: String, started: TimeInterval)?
   private var activationObserver: NSObjectProtocol?
-  private var gameLaunchObserver: NSObjectProtocol?
+  private var clientLaunchObserver: NSObjectProtocol?
+
+  // Steam often stays running after its library window closes. Treat bringing
+  // Steam back as a reopen, without qualifying Steam for game-only shortcuts.
+  private static func isSteam(_ app: NSRunningApplication) -> Bool {
+    app.bundleIdentifier?.lowercased() == "com.valvesoftware.steam"
+  }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     UNUserNotificationCenter.current().delegate = self
@@ -60,12 +66,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     // A launch is distinct from an activation. Closing the window during a
     // session must stick when the player switches back to the same game.
-    gameLaunchObserver = NSWorkspace.shared.notificationCenter.addObserver(
+    clientLaunchObserver = NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main
     ) { [weak self] note in
       guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-        GameLocator.isGame(app) else { return }
-      self?.settingsWindowController?.restoreForGameLaunch()
+        GameLocator.isGame(app) || AppDelegate.isSteam(app) else { return }
+      self?.settingsWindowController?.restoreForClientLaunch()
     }
     // Shift+Space is easy to press during normal typing. Register shortcuts
     // only while the game is frontmost; ignoring callbacks alone would still
@@ -74,7 +80,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       forName: NSWorkspace.didActivateApplicationNotification,
       object: nil,
       queue: .main
-    ) { [weak self] _ in
+    ) { [weak self] note in
+      if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+        AppDelegate.isSteam(app)
+      {
+        self?.settingsWindowController?.restoreForClientLaunch()
+      }
       self?.syncShortcutContext()
       HomeActivity.shared.tick()
       self?.syncTradeLauncher()
@@ -345,8 +356,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationWillTerminate(_ notification: Notification) {
     HomeActivity.shared.tick()
-    if let gameLaunchObserver {
-      NSWorkspace.shared.notificationCenter.removeObserver(gameLaunchObserver)
+    if let clientLaunchObserver {
+      NSWorkspace.shared.notificationCenter.removeObserver(clientLaunchObserver)
     }
     if let activationObserver {
       NSWorkspace.shared.notificationCenter.removeObserver(activationObserver)
