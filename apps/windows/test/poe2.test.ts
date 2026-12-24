@@ -127,3 +127,64 @@ describe('Windows price check on Path of Exile 2', () => {
     expect(statuses).toEqual(['securable', 'online', 'available']);
   });
 });
+
+it('keeps the Timeless figure selected after editing a seed and exposes missing modifier warnings', async () => {
+  const queries: unknown[] = [];
+  const fetch: FetchLike = async (url, init) => {
+    let body: unknown = { result: [] };
+    if (url.endsWith('/leagues')) body = { result: [{ id: 'Standard', realm: 'poe2' }] };
+    if (url.endsWith('/stats'))
+      body = {
+        result: [
+          {
+            label: 'Explicit',
+            entries: [
+              {
+                id: 'explicit.stat_3418580811|23',
+                type: 'explicit',
+                text: 'Remembrancing # songworthy deeds by the line of Olroth\nPassives in radius are Conquered by the Kalguur',
+              },
+            ],
+          },
+        ],
+      };
+    if (url.endsWith('/items'))
+      body = { result: [{ entries: [{ type: 'Timeless Jewel' }] }] };
+    if (url.includes('/search/')) {
+      const query = JSON.parse(init?.body ?? '{}').query;
+      queries.push(query.stats[0].filters);
+      body = { id: 'test', total: 0, result: [] };
+    }
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      text: async () => JSON.stringify(body),
+    };
+  };
+  const engine = new PriceCheckEngine(
+    new TradeClient({ fetch, game: 'poe2', userAgent: 'test' }),
+  );
+  const text =
+    'Item Class: Jewels\nRarity: Unique\nHeroic Tragedy\nTimeless Jewel\n--------\nRemembrancing 1928 songworthy deeds by the line of Olroth\nPassives in radius are Conquered by the Kalguur\nUnexpected new modifier';
+  const result = await engine.check(text, 'Standard', null);
+  expect(result).toMatchObject({
+    matchWarning: expect.stringContaining('Unexpected new modifier'),
+  });
+  const figure = result.filters.find((r) => r.label === 'Olroth')!;
+  const edit = await engine.check(
+    null,
+    'Standard',
+    [figure.key, 'jewel:seed'],
+    undefined,
+    { 'jewel:seed': 1450 },
+  );
+  expect(edit.filters.find((r) => r.key === figure.key)?.enabled).toBe(true);
+  await engine.check(null, 'Standard', [figure.key]);
+  const id = 'explicit.stat_3418580811|23';
+  expect(queries).toEqual([
+    [{ id, value: { min: 1928, max: 1928 } }],
+    [{ id, value: { min: 1450, max: 1450 } }],
+    [{ id }],
+  ]);
+});

@@ -112,7 +112,9 @@ export class PriceCheckEngine {
         : filter;
     });
     const combined = new Set(
-      filters.filter((row) => row.selected).flatMap((row) => row.combinedKeys ?? []),
+      filters
+        .filter((row) => row.selected && row.key !== 'jewel:seed')
+        .flatMap((row) => row.combinedKeys ?? []),
     );
     if (combined.size)
       filters = filters.map((filter) =>
@@ -171,6 +173,7 @@ export class PriceCheckEngine {
     return {
       leagues,
       exchange: null,
+      matchWarning: filters.find((row) => row.matchWarning)?.matchWarning,
       selected,
       status: listingStatus,
       total: search.total,

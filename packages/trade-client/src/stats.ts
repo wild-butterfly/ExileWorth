@@ -55,6 +55,7 @@ export interface StatMatch {
   /** Numeric values pulled from the modifier, in order. */
   readonly values: readonly number[];
   readonly option?: number;
+  readonly equivalentOptions?: readonly number[];
   /** The catalogue expresses a displayed reduction as a negative increase. */
   readonly inverted?: boolean;
 }
@@ -186,7 +187,23 @@ export class StatIndex {
           // The catalogue encodes enum choices as "stat_id|option". They
           // are identities, not numerical minimums (e.g. minion life = 30).
           const option = /^(.*)\|(\d+)$/.exec(entry.id);
+          const aliases =
+            option && this.game === 'poe2'
+              ? [
+                  ...new Set(
+                    entries
+                      .filter(
+                        (other) =>
+                          other.text === entry.text &&
+                          other.id.startsWith(option[1] + '|'),
+                      )
+                      .map((other) => Number(other.id.split('|')[1]))
+                      .filter(Number.isSafeInteger),
+                  ),
+                ]
+              : [];
           return {
+            ...(aliases.length > 1 ? { equivalentOptions: aliases } : {}),
             id: option?.[1] ?? entry.id,
             text: entry.text,
             ...(candidate === tribute ? { inverted: true } : {}),

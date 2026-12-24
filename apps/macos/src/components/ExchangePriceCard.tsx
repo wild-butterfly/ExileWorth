@@ -9,6 +9,7 @@ const UNIT_NAMES: Record<string, string> = { chaos: 'Chaos', exalted: 'Exalted' 
 export function ExchangePriceCard({ quote }: { quote: ExchangeQuote }) {
   const theme = useTheme();
   // Chaos on PoE 1, exalted on PoE 2.
+  const completed = quote.source === 'completed-exchange';
   const unit = quote.unit;
   const unitName = UNIT_NAMES[unit] ?? unit;
   return (
@@ -19,7 +20,10 @@ export function ExchangePriceCard({ quote }: { quote: ExchangeQuote }) {
         >
           Exchange
         </Text>
-        <Text style={styles.detail}>Bulk offers · {unitName}</Text>
+        <Text style={styles.detail}>
+          {completed ? 'Completed trades · ' : 'Bulk offers · '}
+          {unitName}
+        </Text>
       </View>
       <Text style={styles.price}>
         {quote.perItemChaos === null
@@ -31,22 +35,31 @@ export function ExchangePriceCard({ quote }: { quote: ExchangeQuote }) {
           {quote.quantity} in stack ≈ {formatExchangeAmount(quote.stackChaos)} {unit}
         </Text>
       ) : null}
-      <Text style={styles.detail}>
-        {quote.item.id === unit
-          ? `${unitName} is the reference currency.`
-          : `${quote.rate?.sampleSize ?? 0} sampled offers · sellers may require bulk purchases.`}
-      </Text>
-      <Text style={styles.detail}>
-        Checked{' '}
-        {new Date(quote.updatedAt).toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
-        })}{' '}
-        · cached up to 5 min
-      </Text>
-      <Text style={styles.detail}>
-        Bulk asking rates, not live in-game exchange orders.
-      </Text>
+      {completed ? (
+        <Text style={styles.detail}>
+          {quote.tradedUnits} traded · hourly average ending{' '}
+          {new Date(quote.updatedAt).toLocaleString()}
+        </Text>
+      ) : (
+        <>
+          <Text style={styles.detail}>
+            {quote.item.id === unit
+              ? `${unitName} is the reference currency.`
+              : `${quote.rate?.sampleSize ?? 0} sampled offers · sellers may require bulk purchases.`}
+          </Text>
+          <Text style={styles.detail}>
+            Checked{' '}
+            {new Date(quote.updatedAt).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            })}{' '}
+            · cached up to 5 min
+          </Text>
+          <Text style={styles.detail}>
+            Bulk asking rates, not live in-game exchange orders.
+          </Text>
+        </>
+      )}
     </View>
   );
 }

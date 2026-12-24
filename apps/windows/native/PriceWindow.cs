@@ -1168,7 +1168,7 @@ internal sealed class PriceWindow : Form
         hero.Show(title, rewardSummary is not null || exchange is not null && seconds == 0 ? meta : message, typical, total, exchange is not null);
         listings.Exchange = exchange is not null;
         listings.ExchangeUnit = exchange?.Unit ?? "chaos";
-        pricesHeading.Text = exchange is null ? "TRADE LISTINGS" : "EXCHANGE OFFERS";
+        pricesHeading.Text = exchange?.Source == "completed-exchange" ? "COMPLETED TRADES" : exchange is null ? "TRADE LISTINGS" : "EXCHANGE OFFERS";
         properties.Visible = filters.HasProperties;
         properties.Selected = filters.PropertiesOpen;
         properties.Enabled = !busy;
@@ -1179,7 +1179,7 @@ internal sealed class PriceWindow : Form
         listingHint.Text = currentListings.Any(listing => listing.Whisper is not null)
             ? "Click a listing to copy its whisper." : "";
         if (!ReferenceEquals(listings.Listings, currentListings)) listings.Listings = currentListings;
-        listings.Placeholder = rewardSummary ?? (busy ? "Searching…" : exchange is not null && exchange.Item.Id == exchange.Unit ? ReferenceText(exchange) : exchange is not null ? $"No exchange offers in {UnitName(exchange.Unit)}. The source remains Exchange; try again later." : hasItem ? "No asking prices matched. Try fewer modifiers or All currencies."
+        listings.Placeholder = rewardSummary ?? (busy ? "Searching…" : exchange?.Source == "completed-exchange" ? statusText : exchange is not null && exchange.Item.Id == exchange.Unit ? ReferenceText(exchange) : exchange is not null ? $"No exchange offers in {UnitName(exchange.Unit)}. The source remains Exchange; try again later." : hasItem ? "No asking prices matched. Try fewer modifiers or All currencies."
             : "Listings appear here after a price check.");
         if (overlay.Visible)
         {
@@ -1268,6 +1268,13 @@ internal sealed class PriceWindow : Form
                 : exchange.Quantity > 1 && exchange.StackChaos is double stack
                     ? $"Stack {exchange.Quantity} ≈ {WindowTheme.ExchangeAmount(stack)} {exchange.Unit}" : "Exchange · bulk offers";
             var checkedAt = DateTimeOffset.FromUnixTimeMilliseconds(exchange.UpdatedAt).ToLocalTime();
+            if (exchange.Source == "completed-exchange")
+            {
+                if (exchange.Quantity == 1) meta = "Currency Exchange · completed trades";
+                statusText = $"{exchange.TradedUnits:N0} traded · hourly average ending {checkedAt:g}";
+                filters.Placeholder = "Currency Exchange\nCompleted trades in the selected league.";
+                return;
+            }
             statusText = $"Bulk asking rates · {result.Total} offers · checked {checkedAt:HH:mm} · cached up to 5 min. Not live in-game orders.";
             if (exchange.Item.Id == exchange.Unit) statusText = "Exchange · " + ReferenceText(exchange);
             filters.Placeholder = exchange.Item.Id == exchange.Unit ? ReferenceText(exchange)
@@ -1282,6 +1289,11 @@ internal sealed class PriceWindow : Form
         statusText = result.Total == 0
             ? filters.HasProperties ? "No matches. Open ⚙ to lower or untick an item filter, then Search." : $"Trade · no matches in {scope}. Try All currencies or fewer modifiers."
             : $"Trade · {scope} · {result.Total:N0} matches · showing the {result.Listings.Length} cheapest asking prices.";
+        if (result.MatchWarning is { Length: > 0 } warning)
+        {
+            meta = "⚠ " + warning;
+            statusText = meta + "  " + statusText;
+        }
     }
 
     private void CopyWhisper(Listing listing)

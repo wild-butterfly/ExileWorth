@@ -57,10 +57,18 @@ function MinimumInput({
       onChangeText={(next) => {
         rawRef.current = next;
         setRaw(next);
-        const ok = next.trim() !== '' && Number.isFinite(Number(next));
+        const number = Number(next);
+        const ok =
+          next.trim() !== '' &&
+          Number.isFinite(number) &&
+          (filter.key !== 'base:tablet_uses' ||
+            (Number.isSafeInteger(number) && number >= 0)) &&
+          (filter.key !== 'jewel:seed' || (Number.isSafeInteger(number) && number > 0)) &&
+          (filter.label !== 'Waystone tier' ||
+            (Number.isInteger(number) && number >= 1 && number <= 16));
         setValid(ok);
         onValidity(ok);
-        if (ok) onChange(Number(next));
+        if (ok) onChange(number);
       }}
       onSubmitEditing={() => inputRef.current?.blur()}
       onKeyPress={(event) => {
@@ -161,13 +169,28 @@ export function PriceModifiers({
 }) {
   const theme = useTheme();
   const [expanded, setExpanded] = useState(false);
+  const warning = filters.find((row) => row.matchWarning)?.matchWarning;
   function edit(row: SelectableFilter, selected: boolean, min = row.min ?? row.value) {
     onChange(
       filters.map((current) => {
+        if (
+          row.key === 'jewel:seed' &&
+          selected &&
+          row.combinedKeys?.includes(current.key)
+        )
+          return { ...current, selected: true };
+        if (
+          current.key === 'jewel:seed' &&
+          !selected &&
+          current.combinedKeys?.includes(row.key)
+        )
+          return { ...current, selected: false };
         if (current.key === row.key)
           return { ...current, selected, min, max: current.exact ? min : current.max };
         if (
           selected &&
+          row.key !== 'jewel:seed' &&
+          current.key !== 'jewel:seed' &&
           (row.combinedKeys?.includes(current.key) ||
             current.combinedKeys?.includes(row.key))
         )
@@ -209,6 +232,11 @@ export function PriceModifiers({
   );
   return (
     <View>
+      {warning ? (
+        <Text accessibilityRole="alert" style={{ color: theme.accentText }}>
+          {warning}
+        </Text>
+      ) : null}
       <View style={styles.options}>
         {properties.length > 0 ? (
           <Pressable

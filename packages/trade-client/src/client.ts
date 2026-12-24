@@ -1,3 +1,4 @@
+import { completedPrice, type ExchangeData } from './completedPrice';
 import type { League } from '@vaaluation/shared-types';
 import { permanentLeagues } from '@vaaluation/shared-types';
 import type { ParsedItem } from '@vaaluation/shared-types';
@@ -17,7 +18,7 @@ import type { CurrencyRate, ExchangeOffer } from './exchange';
 import { parseExchangeResponse, summarizeBatch, summarizeRates } from './exchange';
 import { parseStaticIcons } from './icons';
 import {
-  canUseExchange,
+  exchangeName,
   ExchangeItemIndex,
   exchangeQuantity,
   type ExchangeQuote,
@@ -66,6 +67,8 @@ export interface PriceRequest {
 }
 
 export interface TradeClientOptions {
+  readonly exchangeData?: () => ExchangeData;
+
   readonly catalogs?: CatalogStore;
   readonly timing?: (stage: string, ms: number) => void;
   readonly fetch: FetchLike;
@@ -462,12 +465,53 @@ export class TradeClient {
     league: string,
     check?: PriceRequest,
   ): Promise<ExchangeQuote | null> {
-    if (!canUseExchange(item)) return null;
+    const name = exchangeName(item, this.game);
+    if (!name) return null;
     this.exchangeItems ??= new ExchangeItemIndex(await this.getStaticData());
-    const entry = this.exchangeItems.resolve(item);
-    if (!entry) return null;
+    const entry = this.exchangeItems.byName(name);
     const quantity = exchangeQuantity(item);
     const unit = this.profile.baseCurrency;
+    // The bulk catalogue omits lineage supports and some newer commodities.
+    // Match only names observed in the actual game and league digest.
+    const checkHistory =
+      entry ||
+      item.kind === 'currency' ||
+      (this.game === 'poe2' &&
+        (item.kind === 'gem' ||
+          item.kind === 'catalogue' ||
+          /^(?:Soul Cores?|Runes?|Idols?|Omens?)$/i.test(item.itemClass) ||
+          /^Uncut /i.test(name)));
+    if (this.options.exchangeData && entry?.id !== unit && checkHistory) {
+      const data = this.options.exchangeData();
+      const completed =
+        data.history.game === this.game
+          ? await completedPrice(
+              data,
+              league,
+              name,
+              item.kind === 'gem' && !/^Uncut /i.test(name)
+                ? 'Support Skill Gem'
+                : undefined,
+            ).catch(() => null)
+          : null;
+      if (completed) {
+        const stack = completed.price * quantity;
+        return {
+          item: entry ?? { id: completed.id, name },
+          source: 'completed-exchange',
+          unit,
+          quantity,
+          perItemChaos: completed.price,
+          stackChaos: Number.isFinite(stack) ? stack : null,
+          tradedUnits: completed.units,
+          updatedAt: completed.end,
+          offers: [],
+          rate: null,
+          url: tradeExchangeUrl(league, undefined, this.game),
+        };
+      }
+    }
+    if (!entry) return null;
     const key = `exchange:${league}:${entry.id}:${unit}`;
     const offers =
       entry.id === unit

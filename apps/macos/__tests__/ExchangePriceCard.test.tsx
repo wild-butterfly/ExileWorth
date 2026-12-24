@@ -29,6 +29,18 @@ describe('Mac exchange quote', () => {
       .flat(Infinity)
       .join(' ');
   }
+  it('distinguishes completed volumes from bulk asks', () => {
+    act(() => {
+      tree = renderer.create(
+        <ExchangePriceCard
+          quote={{ ...quote, source: 'completed-exchange', tradedUnits: 50 }}
+        />,
+      );
+    });
+    expect(text()).toContain('Completed trades');
+    expect(text()).toContain('hourly average');
+    expect(text()).not.toContain('Bulk');
+  });
   it('labels the source Exchange and shows fractional per-item and stack values', () => {
     act(() => {
       tree = renderer.create(<ExchangePriceCard quote={quote} />);

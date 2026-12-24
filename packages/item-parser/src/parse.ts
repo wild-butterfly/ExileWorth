@@ -496,7 +496,13 @@ function selectModifiers(
     const last = sections.at(-1);
     if (
       !last?.some(
-        (mod) => mod.annotation || mod.type !== 'explicit' || /^[+-]?\d/.test(mod.text),
+        (mod) =>
+          mod.annotation ||
+          mod.type !== 'explicit' ||
+          /^[+-]?\d/.test(mod.text) ||
+          /^(?:Remembrancing |Glorifying the defilement |Passives in Radius |Only affects Passives |Allocates |(?:Small|Notable) Passive Skills in Radius )/i.test(
+            mod.text,
+          ),
       )
     )
       sections = sections.slice(0, -1);
@@ -601,7 +607,8 @@ function buildItem(
 ): ParsedItem {
   const isMap =
     header.itemClass === 'Maps' ||
-    header.itemClass === 'Waystones' ||
+    /^Waystones?$/.test(header.itemClass) ||
+    header.nameLines.some((line) => /\bWaystone \(Tier \d+\)/.test(line)) ||
     rest.some((section) =>
       section.some((line) => /^(?:Map|Waystone) Tier: /.test(line.trim())),
     );
@@ -643,6 +650,7 @@ function buildItem(
     const name = header.nameLines[0] ?? '';
     const gem: GemItem = {
       kind: 'gem',
+      ...(state.stackSize !== undefined ? { stackSize: state.stackSize } : {}),
       itemClass: header.itemClass,
       rawText,
       name,

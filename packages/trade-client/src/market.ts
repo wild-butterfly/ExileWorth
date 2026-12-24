@@ -228,6 +228,12 @@ export class MarketCatalog {
     }
   }
 
+  // Generated fallback names are for display only, never price matching.
+  exactName(id: string, itemClass?: string): string | undefined {
+    const entry = this.names.get(id);
+    return itemClass && entry?.itemClass !== itemClass ? undefined : entry?.name;
+  }
+
   item(id: string): MarketItem {
     const cached = this.items.get(id);
     if (cached) return cached;

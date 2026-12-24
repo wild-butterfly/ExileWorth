@@ -1,4 +1,4 @@
-import type { ParsedItem } from '@vaaluation/shared-types';
+import type { Game, ParsedItem } from '@vaaluation/shared-types';
 import type { CurrencyRate, ExchangeOffer } from './exchange';
 import { TradeError } from './types';
 
@@ -9,7 +9,8 @@ export interface ExchangeItem {
 
 export interface ExchangeQuote {
   readonly item: ExchangeItem;
-  readonly source: 'bulk-exchange';
+  readonly source: 'bulk-exchange' | 'completed-exchange';
+  readonly tradedUnits?: number;
   /**
    * The currency `perItemChaos` and `stackChaos` are priced in: chaos for
    * Path of Exile 1, exalted for Path of Exile 2. The field names predate
@@ -28,26 +29,53 @@ export interface ExchangeQuote {
 const normalized = (text: string) =>
   text.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 
-// Even plain waystones can appear in the bulk catalogue. Keep their
-// price checks on listed items so that tier and stat filters stay available.
-export function canUseExchange(item: ParsedItem): boolean {
-  return (
-    item.kind !== 'map' &&
-    item.kind !== 'gem' &&
-    (item.kind !== 'equipment' ||
-      (item.rarity === 'normal' &&
-        item.identified &&
-        !item.sockets &&
-        !item.corrupted &&
-        !item.sanctified &&
-        !item.mirrored &&
-        !item.fractured &&
-        !item.veiled &&
-        !item.desecrated &&
-        !item.influences.length &&
-        !item.quality &&
-        item.itemLevel === undefined))
-  );
+// Uncut levels are separate commodities. Never infer level 1 from the
+// parser default, or read a character requirement as the gem level.
+export function exchangeName(item: ParsedItem, game: Game): string | null {
+  if (item.kind === 'map') return null;
+  const uncut =
+    game === 'poe2' &&
+    /^(Uncut (?:Skill|Support|Spirit) Gem)(?: \(Level (\d+)\))?$/i.exec(item.name.trim());
+  if (item.kind === 'gem') {
+    if (game !== 'poe2' || item.quality || item.corrupted || item.sockets || item.vaal)
+      return null;
+    if (
+      !uncut &&
+      (!/^Support (?:Skill )?Gems?$/i.test(item.itemClass) || item.level !== 1)
+    )
+      return null;
+  }
+  if (item.kind === 'equipment') {
+    if (
+      item.rarity !== 'normal' ||
+      !item.identified ||
+      item.corrupted ||
+      item.mirrored ||
+      item.sanctified
+    )
+      return null;
+    if ((item.quality ?? 0) > 0) return null;
+    if (
+      item.kind === 'equipment' &&
+      (item.sockets ||
+        item.fractured ||
+        item.veiled ||
+        item.desecrated ||
+        item.influences.length ||
+        (!uncut && item.itemLevel !== undefined))
+    )
+      return null;
+  }
+
+  if (uncut) {
+    const level =
+      uncut[2] ??
+      /^(?:Gem )?Level:?\s+(\d+)\b/im.exec(
+        item.rawText.split(/^Requirements:/im)[0]!,
+      )?.[1];
+    return level ? uncut[1] + ' (Level ' + level + ')' : null;
+  }
+  return item.name;
 }
 
 /** Uses every named entry in GGG's exchange catalogue, not a currency whitelist. */
@@ -83,9 +111,14 @@ export class ExchangeItemIndex {
     }
   }
 
-  resolve(item: ParsedItem): ExchangeItem | null {
-    if (!canUseExchange(item)) return null;
-    return this.names.get(normalized(item.name)) ?? null;
+  resolve(item: ParsedItem, game: Game = 'poe1'): ExchangeItem | null {
+    const name = exchangeName(item, game);
+    if (!name) return null;
+    return this.byName(name);
+  }
+
+  byName(name: string): ExchangeItem | null {
+    return this.names.get(normalized(name)) ?? null;
   }
 }
 

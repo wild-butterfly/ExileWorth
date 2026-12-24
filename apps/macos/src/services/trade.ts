@@ -12,7 +12,7 @@ import type { FetchLike } from '@vaaluation/trade-client';
 import type { Game } from '@vaaluation/shared-types';
 
 const limits = new TradeLimits();
-export const APP_VERSION = '0.1.32';
+export const APP_VERSION = '0.1.33';
 export const PROJECT_URL = 'https://github.com/wild-butterfly/ExileWorth';
 
 /**
@@ -106,6 +106,10 @@ export function getTradeClient(game: Game = 'poe1'): TradeClient {
   let client = clients.get(game);
   if (client === undefined) {
     client = new TradeClient({
+      exchangeData: () => ({
+        history: getCurrencyHistoryClient(game),
+        catalog: getMarketCatalog(game),
+      }),
       limits,
       catalogs: {
         read: (key) => NativeModules.VLSettings.readCatalog(key),

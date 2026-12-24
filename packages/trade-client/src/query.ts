@@ -1,3 +1,12 @@
+import { rankJewelPairs, jewelVariant, missingVariant } from './jewels';
+import {
+  selectWaystoneRewards,
+  isWaystone,
+  waystoneTier,
+  waystoneTotals,
+  waystoneHazard,
+} from './waystones';
+import { tabletType, tabletRows, usesStat } from './tablets';
 import { knownTradeCategory, tradeCategory } from './category';
 import type { ItemProperties, Modifier, ParsedItem } from '@vaaluation/shared-types';
 import { isModifierReminder } from '@vaaluation/item-parser';
@@ -68,6 +77,7 @@ export interface SelectableFilter {
   readonly choice?: string;
   readonly combinedKeys?: readonly string[];
   readonly tooltip?: string;
+  readonly matchWarning?: string;
   /**
    * Which search this row drives: a modifier on the item, or one of the
    * item's own totals under the trade site's Armour and Weapon filters.
@@ -85,6 +95,7 @@ export interface SelectableFilter {
   /** A categorical catalogue choice, never a rolled numeric value. */
   readonly option?: number;
   /** Keep positive roll values in the editor and invert only at the API boundary. */
+  readonly equivalentOptions?: readonly number[];
   readonly inverted?: boolean;
   /** Send both bounds for exact counts, tiers, and direction-sensitive rolls. */
   readonly exact?: boolean;
@@ -262,7 +273,7 @@ const DEFAULT_TOTALS = new Set<PropertyFilterId>([
 ]);
 
 function propertyFilters(item: ParsedItem, game: Game): SelectableFilter[] {
-  if (item.kind === 'map') return mapTotals(item, game);
+  if (item.kind === 'map') return isWaystone(item, game) ? [] : mapTotals(item, game);
   if (item.kind !== 'equipment') return [];
   const properties = item.properties ?? {};
   return PROPERTY_ROWS.flatMap((row) => {
@@ -294,7 +305,7 @@ function propertyFilters(item: ParsedItem, game: Game): SelectableFilter[] {
 
 // Base properties stay editable but never disappear during automatic retries.
 function baseFilters(item: ParsedItem, game: Game): SelectableFilter[] {
-  const rows: SelectableFilter[] = [];
+  const rows = tabletRows(item, game);
   function add(
     property: PropertyFilterId,
     label: string,
@@ -335,13 +346,16 @@ function baseFilters(item: ParsedItem, game: Game): SelectableFilter[] {
       'Item level',
       item.itemLevel,
       item.kind === 'equipment' &&
+        !tabletType(item, game) &&
         (item.rarity === 'normal' || item.rarity === 'magic' || item.fractured),
     );
     if (item.kind === 'map') {
       add(
         'map_tier',
-        item.itemClass === 'Waystones' ? 'Waystone tier' : 'Map tier',
-        item.mapTier ?? Number(/\(Tier (\d+)\)/i.exec(item.baseType)?.[1] ?? 0),
+        isWaystone(item, game) ? 'Waystone tier' : 'Map tier',
+        isWaystone(item, game)
+          ? waystoneTier(item)
+          : (item.mapTier ?? Number(/\(Tier (\d+)\)/i.exec(item.baseType)?.[1] ?? 0)),
         true,
         true,
       );
@@ -426,6 +440,7 @@ function baseFilters(item: ParsedItem, game: Game): SelectableFilter[] {
         tier !== undefined && !item.identified,
       );
   }
+  if (isWaystone(item, game)) optional.push(...waystoneTotals(properties));
   if (!item.quality) extra('quality', 'Quality minimum (%)', 20);
   extra('quality_max', 'Quality maximum (%)', item.quality || 20);
   extra('stack_size', 'Stack size', item.stackSize?.current);
@@ -446,12 +461,40 @@ function usesLocalStats(item: ParsedItem): boolean {
 }
 
 /** How strongly a modifier argues for being searched on. Zero means never. */
-function preselectWeight(modifier: Modifier): number {
+function preselectWeight(
+  modifier: Modifier,
+  jewel = false,
+  values: readonly number[] = [],
+): number {
   let best = 0;
   for (const rule of PRESELECT_RULES) {
     if (rule.weight > best && rule.pattern.test(modifier.text)) best = rule.weight;
   }
-  return best;
+  if (!jewel || !['explicit', 'fractured', 'desecrated'].includes(modifier.type))
+    return best;
+  const roll = values[0];
+  if (
+    values.length !== 1 ||
+    roll === undefined ||
+    roll <= 0 ||
+    directionSensitive(modifier.text, roll)
+  )
+    return best;
+  const important =
+    /critical|maximum (?:life|energy shield|mana)|attack speed|cast speed|magnitude|penetrat|ailment|damage|rarity of items|passive skills/i.test(
+      modifier.text,
+    );
+  const tier = modifier.annotation?.tier;
+  const range = modifier.range;
+  const quality =
+    range && range.max > range.min
+      ? Math.max(0, Math.min(1, (roll - range.min) / (range.max - range.min)))
+      : 0;
+  return (
+    Math.max(best, important ? 65 : 10) +
+    (tier === 1 ? 65 : tier === 2 ? 30 : 0) +
+    Math.round(quality * 25)
+  );
 }
 
 // Prefer high rolls within a known range. With a plain copy, prioritise
@@ -513,7 +556,7 @@ export function buildFilters(
     !catalogueItem && (item.rarity === 'rare' || item.rarity === 'magic');
   // Like maps, tablets are priced by the combination of rolls. Keep those
   // filters intact until the player chooses to broaden the search.
-  const tablet =
+  const tabletRolls =
     game === 'poe2' &&
     item.kind === 'equipment' &&
     preselectAllowed &&
@@ -534,8 +577,15 @@ export function buildFilters(
     );
   }
 
+  const jewel = !cluster && /^(?:Abyss )?Jewels?$/i.test(item.itemClass);
+  const tablet = tabletType(item, game);
+  const waystone = isWaystone(item, game);
+  const uniqueJewel = game === 'poe2' && jewel && unique && item.kind === 'equipment';
+  const unmatched: string[] = [];
   const candidates: {
     key: string;
+    required?: boolean;
+    seed?: boolean;
     statId: string;
     inverted?: boolean;
     attackSpeed: boolean;
@@ -543,11 +593,14 @@ export function buildFilters(
     value: number | null;
     weight: number;
     option?: number;
+    equivalentOptions?: readonly number[];
     exact?: boolean;
     tooltip?: string;
   }[] = [];
 
+  let consumed = 0;
   item.modifiers.forEach((modifier, index) => {
+    if (index < consumed) return;
     // Also protect callers passing a previously parsed item to the matcher.
     if (isModifierReminder(modifier.text)) return;
     // Attack speed modifies the item's own attack rate only on weapons.
@@ -559,12 +612,37 @@ export function buildFilters(
       ? (knownTradeCategory(game, item.itemClass, item.baseType)?.startsWith('weapon.') ??
         item.properties?.attacksPerSecond !== undefined)
       : local;
-    const match = stats.match(
+    // Megalomaniac's allocations are enchants, including on plain copies
+    // without an explicit group suffix.
+    if (uniqueJewel && item.name === 'Megalomaniac' && /^Allocates /i.test(modifier.text))
+      modifier = { ...modifier, type: 'enchant' };
+    let match = stats.match(
       implicitCatalogue && modifier.type === 'explicit' && !modifier.annotation
         ? { ...modifier, type: 'implicit' }
         : modifier,
       { local: localRoll, staff },
     );
+    // Join only when the full text matches a single catalogue entry.
+    if (!match && !cluster && !catalogueItem) {
+      let text = modifier.text;
+      for (let next = index + 1; next < index + 4; next++) {
+        const line = item.modifiers[next];
+        if (
+          !line ||
+          (line.annotation && line.annotation !== modifier.annotation) ||
+          isModifierReminder(line.text)
+        )
+          break;
+        text += ' ' + line.text;
+        const joined = { ...modifier, text };
+        match = stats.match(joined, { local: localRoll, staff });
+        if (match) {
+          modifier = joined;
+          consumed = next + 1;
+          break;
+        }
+      }
+    }
     if (match === null) {
       if (catalogueItem) {
         throw new TradeError(
@@ -577,30 +655,58 @@ export function buildFilters(
           'not_searchable',
           `This cluster-jewel modifier is not supported yet: “${modifier.text}”. Check this item on the trade site.`,
         );
+      if (
+        (jewel || waystone || modifier.annotation || /^[+-]?\d/.test(modifier.text)) &&
+        !tablet &&
+        !/^(?:Jewel|Waystone|Historic)$/i.test(modifier.text)
+      )
+        unmatched.push(modifier.text);
       return;
     }
+    if (tablet && (match.id === usesStat || /uses? remaining/i.test(modifier.text)))
+      return;
+    const variant = uniqueJewel
+      ? jewelVariant(item.baseType, modifier.text, match)
+      : undefined;
+    const hazard =
+      waystone &&
+      (waystoneHazard(modifier.text) || /^\d+% more Monster Life$/i.test(modifier.text));
     candidates.push({
+      ...(variant?.required || hazard ? { required: true } : {}),
+      ...(variant?.exact ? { exact: true } : {}),
+      ...(variant?.seed ? { seed: true } : {}),
       key: `${index}:${match.id}`,
       statId: match.id,
-      ...(match.inverted ? { inverted: true } : {}),
       attackSpeed,
-      label: modifier.text,
+      ...(match.inverted ? { inverted: true } : {}),
+      label: modifier.text.replace(/\s+/g, ' '),
       value: match.values[0] ?? null,
       ...(match.values.length === 0 &&
       /^(?:Map|Area) contains \d+ additional /i.test(modifier.text)
         ? { tooltip: 'Trade checks for this modifier without a minimum count.' }
         : {}),
-      ...(unique && modifier.range
-        ? { tooltip: 'Roll range ' + modifier.range.min + '–' + modifier.range.max }
-        : {}),
+      ...(uniqueJewel
+        ? {
+            tooltip:
+              modifier.text.replace(/\s+/g, ' ') +
+              (modifier.range
+                ? ' (' + modifier.range.min + '–' + modifier.range.max + ')'
+                : ''),
+          }
+        : unique && modifier.range
+          ? { tooltip: 'Roll range ' + modifier.range.min + '–' + modifier.range.max }
+          : {}),
       // PoE 2 runes and soul cores are socketed by the player and can be
       // swapped at will, so they never argue for a search on their own.
       weight:
         unique && match.option === undefined
           ? uniqueWeight(modifier, match.values)
           : preselectAllowed && !(game === 'poe2' && modifier.type === 'rune')
-            ? preselectWeight(modifier)
+            ? preselectWeight(modifier, jewel, match.values)
             : 0,
+      ...(uniqueJewel && match.equivalentOptions
+        ? { equivalentOptions: match.equivalentOptions }
+        : {}),
       ...(match.option !== undefined ? { option: match.option } : {}),
       ...(unique &&
       match.values.length === 1 &&
@@ -618,9 +724,10 @@ export function buildFilters(
 
   // Rank first, then pick: the strongest few modifiers get searched on
   // regardless of where they sit on the item.
+  if (jewel && preselectAllowed) rankJewelPairs(candidates);
   const chosen = new Set(
     [...candidates]
-      .filter((candidate) => candidate.weight > 0)
+      .filter((candidate) => !candidate.required && candidate.weight > 0)
       .sort((a, b) => b.weight - a.weight)
       .slice(0, MAX_PRESELECTED)
       .map((candidate) => candidate.key),
@@ -628,19 +735,21 @@ export function buildFilters(
 
   // The item's own totals come first, matching the tooltip: the game prints
   // armour and energy shield above the modifiers that produced them.
-  return [
+  const rows: SelectableFilter[] = [
     ...propertyFilters(item, game),
-    ...candidates.map((candidate) => {
+    ...candidates.flatMap((candidate): SelectableFilter[] => {
       const selected =
+        candidate.required ||
         catalogueItem ||
         normalItem ||
-        isMap ||
-        tablet ||
+        (isMap && !waystone) ||
+        tabletRolls ||
         (unique &&
+          !uniqueJewel &&
           !item.modifiers.some((mod) => mod.range) &&
           candidate.value !== null) ||
-        (cluster ? preselectAllowed : chosen.has(candidate.key));
-      return {
+        (!waystone && (cluster ? preselectAllowed : chosen.has(candidate.key)));
+      const row: SelectableFilter = {
         key: candidate.key,
         statId: candidate.statId,
         ...(candidate.inverted ? { inverted: true } : {}),
@@ -651,11 +760,14 @@ export function buildFilters(
         min: selected && candidate.value !== null ? candidate.value : null,
         max: candidate.exact ? candidate.value : null,
         ...(candidate.tooltip ? { tooltip: candidate.tooltip } : {}),
+        ...(candidate.equivalentOptions
+          ? { equivalentOptions: candidate.equivalentOptions }
+          : {}),
         ...(candidate.option !== undefined ? { option: candidate.option } : {}),
         ...(candidate.exact ? { exact: true } : {}),
         ...(candidate.attackSpeed ||
         isMap ||
-        tablet ||
+        tabletRolls ||
         unique ||
         cluster ||
         catalogueItem ||
@@ -665,9 +777,40 @@ export function buildFilters(
         weight: candidate.weight,
         kind: 'stat' as const,
       };
+      if (!candidate.seed) return [row];
+      const figure =
+        row.label.match(/(?:line of|tribute to) (.+?) Passives in radius/i)?.[1] ??
+        row.label;
+      return [
+        {
+          ...row,
+          label: figure,
+          value: null,
+          min: null,
+          max: null,
+          exact: false,
+          tooltip: row.label,
+        },
+        {
+          ...row,
+          key: 'jewel:seed',
+          label: 'Exact seed (' + figure + ')',
+          combinedKeys: [row.key],
+          tooltip: 'Untick to compare all seeds for this figure.',
+        },
+      ];
     }),
     ...baseFilters(item, game),
   ];
+  const missing = uniqueJewel && missingVariant(item.name, candidates);
+  if (rows[0] && (unmatched.length || missing)) {
+    const detail = missing ? item.name + ' variant' : unmatched[0]!.slice(0, 85);
+    rows[0] = {
+      ...rows[0],
+      matchWarning: 'Unmatched ' + detail + '. Prices may include different variants.',
+    };
+  }
+  return waystone ? selectWaystoneRewards(rows) : rows;
 }
 
 export interface QueryOptions {
@@ -737,26 +880,57 @@ export function buildQuery(
       .filter((filter) => filter.selected)
       .flatMap((filter) => filter.combinedKeys ?? []),
   );
-  const stats: StatFilter[] = filters
-    .filter(
-      (filter) =>
-        filter.selected && !replaced.has(filter.key) && filter.kind !== 'property',
+  // Trade2 indexes jewel variants by the complete id, including the |suffix.
+  // Sending the suffix as value.option loses skill levels and Timeless seeds.
+  const jewelIds =
+    options.game === 'poe2' &&
+    item.kind === 'equipment' &&
+    item.rarity === 'unique' &&
+    /^Jewels?$/i.test(item.itemClass);
+  const stats: StatFilter[] = [];
+  const alternatives: TradeQuery['query']['stats'][number][] = [];
+  for (const filter of filters) {
+    if (
+      !filter.selected ||
+      replaced.has(filter.key) ||
+      (filter.kind === 'property' && filter.statId !== usesStat)
     )
-    .map((filter) => {
-      const value: { min?: number; max?: number; option?: number } = {};
-      if (filter.option !== undefined) value.option = filter.option;
-      // At least 22% reduced Tribute means at most -22% increased Tribute.
-      if (filter.inverted) {
-        if (filter.min !== null) value.max = -filter.min;
-        if (filter.max !== null) value.min = -filter.max;
-      } else {
-        if (filter.min !== null) value.min = filter.min;
-        if (filter.max !== null) value.max = filter.max;
-      }
-      return Object.keys(value).length > 0
-        ? { id: filter.statId, value }
-        : { id: filter.statId };
-    });
+      continue;
+    const value: { min?: number; max?: number; option?: number } = {};
+    if (
+      filter.statId === usesStat &&
+      (filter.min === null || !Number.isSafeInteger(filter.min) || filter.min < 0)
+    )
+      throw new TradeError('not_searchable', 'Enter a whole number of remaining uses.');
+    if (!jewelIds && filter.option !== undefined) value.option = filter.option;
+    if (filter.inverted) {
+      if (filter.min !== null) value.max = -filter.min;
+      if (filter.max !== null) value.min = -filter.max;
+    } else if (filter.min !== null) value.min = filter.min;
+    if (
+      filter.key === 'jewel:seed' &&
+      (!Number.isSafeInteger(filter.min) || filter.min === null || filter.min <= 0)
+    )
+      throw new TradeError(
+        'not_searchable',
+        'Enter a positive whole number for the jewel seed.',
+      );
+    if (filter.exact && filter.min !== null) value.max = filter.min;
+    else if (!filter.inverted && filter.max !== null) value.max = filter.max;
+
+    const entry = (option?: number): StatFilter => {
+      const id =
+        jewelIds && option !== undefined ? filter.statId + '|' + option : filter.statId;
+      return Object.keys(value).length ? { id, value } : { id };
+    };
+    if (jewelIds && filter.equivalentOptions) {
+      alternatives.push({
+        type: 'count',
+        value: { min: 1 },
+        filters: filter.equivalentOptions.map(entry),
+      });
+    } else stats.push(entry(filter.option));
+  }
 
   const game = options.game ?? 'poe1';
   const conditions = itemConditions(item, game, filters).filter(
@@ -766,16 +940,29 @@ export function buildQuery(
   for (const { id } of conditions) {
     if (id.startsWith('pseudo.')) stats.push({ id });
   }
+  const tier = filters.find((row) => row.property === 'map_tier');
+  const waystone = isWaystone(item, game);
+  if (
+    waystone &&
+    tier?.selected &&
+    (!Number.isSafeInteger(tier.min) || !tier.min || tier.min < 1 || tier.min > 16)
+  )
+    throw new TradeError('not_searchable', 'Enter a Waystone tier from 1 to 16.');
   const base = {
     status: {
       option: onlineOnly
         ? (options.status ?? defaultListingStatus(options.game ?? 'poe1'))
         : ('any' as const),
     },
-    stats: [{ type: 'and' as const, filters: stats }],
+    stats: [{ type: 'and' as const, filters: stats }, ...alternatives],
     ...queryFilterGroups(item, filters, game, conditions, baseTypes),
   };
 
+  const tablet = tabletType(item, game);
+  const choice = filters.find((row) => row.key === 'base:tablet_type');
+  const selectedType = choice?.choices?.find((option) => option.id === choice.choice)?.id;
+  const typeFor = (base: string) =>
+    resolveType(tablet ? (selectedType ?? tablet) : base, options);
   switch (item.kind) {
     case 'catalogue':
       return {
@@ -795,6 +982,8 @@ export function buildQuery(
         const identity = baseTypes?.identity(item.name);
         const named = item.name !== item.baseType;
         const hasBase =
+          !!tablet ||
+          jewelIds ||
           !item.identified ||
           identity?.type === item.baseType ||
           baseTypes?.isKnown(item.baseType);
@@ -802,7 +991,7 @@ export function buildQuery(
           query: {
             ...base,
             ...(named ? { name: item.name } : {}),
-            ...(hasBase ? { type: resolveType(item.baseType, options) } : {}),
+            ...(hasBase ? { type: typeFor(item.baseType) } : {}),
           },
           sort: { price: 'asc' },
         };
@@ -814,7 +1003,15 @@ export function buildQuery(
           query: { ...base, ...catalogueIdentity(item.baseType, baseTypes) },
           sort: { price: 'asc' },
         };
-      const resolved = resolveType(item.baseType, options);
+      if (waystone && tier) {
+        return {
+          query: tier.selected
+            ? { ...base, type: typeFor('Waystone (Tier ' + tier.min + ')') }
+            : base,
+          sort: { price: 'asc' },
+        };
+      }
+      const resolved = typeFor(item.baseType);
       // A crafting base and every belt must match the actual type as well as rarity.
       const exactBase = matchBase(item);
       return {
@@ -888,6 +1085,11 @@ function matchBase(item: Extract<ParsedItem, { kind: 'equipment' | 'map' }>): bo
   if (item.rarity === 'unique' || item.fractured || /^Belts?$/i.test(item.itemClass))
     return true;
   if (/cluster jewel|flask/i.test(item.baseType)) return false;
+  if (
+    /^(?:Tablets?|Precursor Tablets?)$/i.test(item.itemClass) ||
+    /Tablet$/i.test(item.baseType)
+  )
+    return true;
   return item.rarity === 'normal' || item.rarity === 'magic';
 }
 function queryFilterGroups(
@@ -922,11 +1124,13 @@ function queryFilterGroups(
   ) {
     add('type_filters', {
       category: {
-        option: tradeCategory(
-          game,
-          item.itemClass,
-          resolveType(item.baseType, { game, baseTypes }),
-        ),
+        option: isWaystone(item, game)
+          ? 'map.waystone'
+          : tradeCategory(
+              game,
+              item.itemClass,
+              resolveType(item.baseType, { game, baseTypes }),
+            ),
       },
     });
   }
@@ -947,7 +1151,8 @@ function queryFilterGroups(
     }
     const bound: { min?: number; max?: number } = {};
     if (filter.min !== null) bound.min = filter.min;
-    if (filter.max !== null) bound.max = filter.max;
+    if (filter.exact && filter.min !== null) bound.max = filter.min;
+    else if (filter.max !== null) bound.max = filter.max;
     if (Object.keys(bound).length === 0) continue;
 
     const property = filter.property;

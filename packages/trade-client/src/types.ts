@@ -97,7 +97,8 @@ export interface TradeQuery {
      */
     readonly term?: string;
     readonly stats: ReadonlyArray<{
-      readonly type: 'and';
+      readonly type: 'and' | 'count';
+      readonly value?: { readonly min: number };
       readonly filters: readonly StatFilter[];
     }>;
     readonly filters?: Record<string, unknown>;

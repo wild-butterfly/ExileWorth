@@ -867,11 +867,19 @@ internal sealed class ModifierView : ScrollList
     private void SetEnabled(int index, Modifier row, bool enabled)
     {
         items[index] = (row, enabled);
+        for (int i = 0; i < items.Count; i++)
+        {
+            var other = items[i].Modifier;
+            if (enabled && row.Key == "jewel:seed" && row.CombinedKeys?.Contains(other.Key) == true)
+                items[i] = (other, true);
+            if (!enabled && other.Key == "jewel:seed" && other.CombinedKeys?.Contains(row.Key) == true)
+                items[i] = (other, false);
+        }
         if (!enabled) return;
         for (int i = 0; i < items.Count; i++)
         {
             var other = items[i].Modifier;
-            if (row.CombinedKeys?.Contains(other.Key) == true || other.CombinedKeys?.Contains(row.Key) == true)
+            if (row.Key != "jewel:seed" && other.Key != "jewel:seed" && (row.CombinedKeys?.Contains(other.Key) == true || other.CombinedKeys?.Contains(row.Key) == true))
                 items[i] = (other, false);
         }
     }
@@ -901,9 +909,12 @@ internal sealed class ModifierView : ScrollList
     public bool Editing => inputs.Any(entry => entry.Field.ContainsFocus);
     public bool InputAtCursor => inputs.Any(entry => entry.Field.Visible &&
         entry.Field.RectangleToScreen(entry.Field.ClientRectangle).Contains(Cursor.Position));
-    public bool HasValidMinimums => inputs.All(entry => TryMinimum(entry.Field.Input.Text, out _));
-    private static bool TryMinimum(string text, out double value) =>
-        double.TryParse(text, System.Globalization.NumberStyles.Float, Numbers, out value) && double.IsFinite(value);
+    public bool HasValidMinimums => inputs.All(entry => TryMinimum(entry.Field.Input.Text, items[entry.Row].Modifier, out _));
+    private static bool TryMinimum(string text, Modifier modifier, out double value) =>
+        double.TryParse(text, System.Globalization.NumberStyles.Float, Numbers, out value) && double.IsFinite(value) &&
+        (modifier.Key != "base:tablet_uses" || (value >= 0 && value == Math.Truncate(value))) &&
+        (modifier.Key != "jewel:seed" || (value > 0 && value == Math.Truncate(value))) &&
+        (modifier.Label != "Waystone tier" || (value is >= 1 and <= 16 && value == Math.Truncate(value)));
 
     public void SetItems(IEnumerable<Modifier> modifiers)
     {
@@ -951,7 +962,7 @@ internal sealed class ModifierView : ScrollList
             };
             input.TextChanged += (_, _) =>
             {
-                bool valid = TryMinimum(input.Text, out double minimum);
+                bool valid = TryMinimum(input.Text, modifier, out double minimum);
                 input.ForeColor = valid ? WindowTheme.Foreground : WindowTheme.Down;
                 if (valid) SetEnabled(index, items[index].Modifier with { Min = minimum }, true);
                 Invalidate();
@@ -1545,7 +1556,7 @@ internal sealed class PriceHeader : Control
             TextRenderer.DrawText(g, unit, unitFont,
                 new Point(x + amountSize.Width + this.Px(4), top + amountSize.Height - unitSize.Height - this.Px(1)),
                 WindowTheme.Muted, TextFormatFlags.NoPadding);
-            string detail = exchange ? "Exchange · bulk offers" : $"Trade · {total:N0} listing{(total == 1 ? "" : "s")}";
+            string detail = exchange ? "Exchange · each" : $"Trade · {total:N0} listing{(total == 1 ? "" : "s")}";
             if (typical.Chaos is { } chaos) detail = $"{WindowTheme.Amount(chaos)} {typical.Base ?? "chaos"} · " + detail;
             var detailFont = DetailFont;
             Size detailSize = TextRenderer.MeasureText(g, detail, detailFont, Size.Empty, TextFormatFlags.NoPadding);
