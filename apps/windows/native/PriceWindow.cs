@@ -79,16 +79,14 @@ internal sealed class PriceWindow : Form
     private string? pendingGame;
     // Started from the Windows Run key: live in the tray until opened.
     private bool startHidden;
-    private HashSet<(int Id, DateTime Started)> knownClients;
+    private readonly LaunchWatch launchWatch = new();
     private bool openingWithGame;
     protected override bool ShowWithoutActivation => openingWithGame;
 
     private void CheckForGameLaunch()
     {
         if (quitting || Disposing || IsDisposed) return;
-        var clients = GameHotkey.RunningClients();
-        bool launched = !clients.IsSubsetOf(knownClients);
-        knownClients = clients;
+        bool launched = launchWatch.Poll();
         if (!launched || (Visible && WindowState != FormWindowState.Minimized)) return;
 
         // Do not activate the desktop, hide an overlay or reset the selected page.
@@ -112,7 +110,7 @@ internal sealed class PriceWindow : Form
     {
         this.revealRequest = revealRequest;
         this.startHidden = startHidden;
-        knownClients = startHidden ? [] : GameHotkey.RunningClients();
+        if (!startHidden) launchWatch.Poll();
         preferences = DesktopPreferences.Load();
         news.SetShortcut(preferences.Shortcut);
         game = preferences.GameId;
@@ -541,7 +539,7 @@ internal sealed class PriceWindow : Form
         var text = Ui.Stack();
         text.Add(Ui.Label("Start ExileWorth when your computer starts?", WindowTheme.Sans(10f, FontStyle.Bold), WindowTheme.Foreground)).Margin = Padding.Empty;
         var hint = text.Add(Ui.Label(
-            "It waits in the notification area and opens the main window when you launch PoE 1 or PoE 2. " +
+            "It waits in the tray and opens when you open Steam, PoE 1 or PoE 2. " +
             "You can change this any time in Settings.", WindowTheme.Sans(8.5f), WindowTheme.Muted, wrap: true));
         hint.Margin = new Padding(0, S(2), S(12), 0);
         var turnOn = new FlatButton(ButtonKind.Primary, "Turn on") { Anchor = AnchorStyles.Right };

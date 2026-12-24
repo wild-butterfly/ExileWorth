@@ -74,27 +74,6 @@ internal sealed class GameHotkey : IDisposable
         Sync();
     }
 
-    // Include the start time so a recycled PID also counts as a fresh game.
-    public static HashSet<(int Id, DateTime Started)> RunningClients()
-    {
-        var clients = new HashSet<(int, DateTime)>();
-        foreach (string name in GameClients.Names)
-        foreach (var process in Process.GetProcessesByName(name))
-        {
-            using (process)
-            {
-                try
-                {
-                    if (process.MainWindowHandle != 0)
-                        clients.Add((process.Id, process.StartTime));
-                }
-                catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
-                { /* The game exited during enumeration or belongs to another session. */ }
-            }
-        }
-        return clients;
-    }
-
     public static nint ForegroundGame()
     {
         nint active = GetForegroundWindow();
@@ -103,11 +82,7 @@ internal sealed class GameHotkey : IDisposable
         try
         {
             using var process = Process.GetProcessById((int)pid);
-            // Path of Exile 2 ships the same executable names; the "2" forms are
-            // accepted in case a build or launcher renames them.
-            return process.ProcessName.ToLowerInvariant() is "pathofexile" or "pathofexile_x64"
-                or "pathofexilesteam" or "pathofexile_x64steam"
-                or "pathofexile2" or "pathofexile2steam" ? active : 0;
+            return GameClients.IsGame(process.ProcessName) ? active : 0;
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException
             or System.ComponentModel.Win32Exception)
