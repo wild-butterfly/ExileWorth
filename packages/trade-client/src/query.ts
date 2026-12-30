@@ -205,6 +205,8 @@ const ATTRIBUTE_WEIGHT = 30;
 const ATTRIBUTE =
   /^[+-]?\d+ to (?:all Attributes|(?:Strength|Dexterity|Intelligence)(?: and (?:Strength|Dexterity|Intelligence))?)$/i;
 
+const ATTRIBUTE_REQUIREMENTS = /^\d+% (?:reduced|increased) Attribute Requirements$/i;
+
 const DEFENCE =
   '(?:Armour|Evasion(?: Rating)?|(?:maximum )?Energy Shield|(?:Runic )?Ward)';
 /** A roll that only raises defences the item already prints as totals. */
@@ -748,6 +750,8 @@ export function buildFilters(
     if (index < consumed) return;
     // Also protect callers passing a previously parsed item to the matcher.
     if (isModifierReminder(modifier.text)) return;
+    // Nobody pays for these, so they are neither offered nor reported missing.
+    if (item.kind === 'equipment' && ATTRIBUTE_REQUIREMENTS.test(modifier.text)) return;
     // Attack speed modifies the item's own attack rate only on weapons.
     // Gloves can have local defences and a global attack speed roll together.
     const attackSpeed =

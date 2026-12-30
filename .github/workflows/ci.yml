@@ -127,6 +127,7 @@ jobs:
             dist/windows-update-banner.png
             dist/windows-exchange-overlay.png
             dist/windows-exchange-desktop.png
+            dist/windows-compare-overlay.png
             dist/windows-sellers-poe1.png
             dist/windows-sellers-poe2.png
             dist/windows-trades-popup.png

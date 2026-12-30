@@ -102,14 +102,22 @@ internal record League(string Id, string Text)
 }
 internal record LeagueResult(League[] Leagues, string? Selected);
 internal record PriceResult(League[] Leagues, string Selected, int Total, Listing[] Listings,
-    Modifier[] Filters, string TradeUrl, string? ItemName, TypicalPrice? Typical, ExchangeQuote? Exchange = null, WatchItem? Watch = null, string? MatchWarning = null, string? LimitNotice = null);
+    Modifier[] Filters, string TradeUrl, string? ItemName, TypicalPrice? Typical, ExchangeQuote? Exchange = null, WatchItem? Watch = null, string? MatchWarning = null, string? LimitNotice = null,
+    Comparison? Comparison = null);
+/// <summary>More of a finished search's listings, compared with the item's other modifiers.</summary>
+internal record MoreResult(Listing[] Listings, TypicalPrice? Typical, Comparison? Comparison);
+/// <summary>What the listings closest to the item ask; More when the search found others to check.</summary>
+internal record Comparison(string Title, string Detail, bool More);
+/// <summary>The item's other modifiers one listing also has, for example "✓ Life 115" and "1 of 3".</summary>
+internal record ListingMatch(string Text, string Count);
 internal record ExchangeItem(string Id, string Name);
 /// <summary>PerItemChaos and StackChaos are priced in Unit: chaos on PoE 1, exalted on PoE 2.</summary>
 internal record ExchangeQuote(double? PerItemChaos, double? StackChaos, int Quantity, long UpdatedAt, ExchangeItem Item, string Unit = "chaos", string Source = "bulk-exchange", double? TradedUnits = null);
 /// <summary>Chaos is the amount in Base (chaos on PoE 1, exalted on PoE 2) when the headline was restated.</summary>
 internal record TypicalPrice(double Amount, string Currency, double? Chaos, string? Base = null);
 internal record Listing(double Amount, string Currency, string AccountName, int? Ilvl, string Presence,
-    string? Indexed = null, string? Whisper = null, double? Stock = null, double? Minimum = null);
+    string? Indexed = null, string? Whisper = null, double? Stock = null, double? Minimum = null,
+    ListingMatch? Match = null);
 internal record FilterChoice(string Id, string Label);
 internal record Modifier(string Key, string Label, bool Enabled, double? Value = null, double? Min = null,
     string[]? CombinedKeys = null, string? Tooltip = null, bool Exact = false, FilterChoice[]? Choices = null, string? Choice = null)

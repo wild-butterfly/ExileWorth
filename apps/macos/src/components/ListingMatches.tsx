@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { closestListings, formatAmount, summarize } from '@vaaluation/trade-client';
+import { describeMatches, matchText } from '@vaaluation/trade-client';
 import type { ComparedListing, OtherModifier } from '@vaaluation/trade-client';
 import { borders, fonts, radii, semantic, spacing, text } from '@vaaluation/ui';
 
@@ -10,9 +10,7 @@ export function AlsoHas({ listing, of }: { listing: ComparedListing; of: number 
   return (
     <View style={styles.also}>
       <Text style={styles.names} numberOfLines={1}>
-        {listing.also
-          .map(({ name, value }) => `✓ ${name} ${formatAmount(value)}`)
-          .join('   ')}
+        {matchText(listing)}
       </Text>
       <Text style={styles.count}>{`${listing.also.length} of ${of}`}</Text>
     </View>
@@ -37,26 +35,14 @@ export function ClosestMatches({
   more: 'ready' | 'loading' | 'failed' | null;
   onMore: () => void;
 }) {
-  if (others.length === 0 || listings.length === 0) return null;
-  const closest = closestListings(listings);
-  const price = summarize(closest);
-  const names = others.map(({ name }) => name).join(', ');
+  const summary = describeMatches(listings, others, checked);
+  if (summary === null) return null;
   return (
     <View style={styles.box}>
       <View style={styles.summary}>
-        <Text style={styles.title}>
-          {price
-            ? `Closest matches: ${formatAmount(price.min)}${
-                price.max > price.min ? `–${formatAmount(price.max)}` : ''
-              } ${price.currency}`
-            : 'No close matches yet'}
-        </Text>
+        <Text style={styles.title}>{summary.title}</Text>
         <Text style={styles.detail}>
-          {price
-            ? `${closest.length} of ${checked} checked also ${
-                closest.length === 1 ? 'has' : 'have'
-              } ${closest[0]!.also.length} of your ${others.length} other modifiers.`
-            : `None of the ${checked} checked has ${names}.`}
+          {summary.detail}
           {more === 'failed' ? ' Could not load more. Try again shortly.' : ''}
         </Text>
       </View>

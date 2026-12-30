@@ -587,6 +587,36 @@ ${mods}`);
     ]);
   });
 
+  it('ignores reduced attribute requirements without a warning', () => {
+    const parsed = parseItemText(`Item Class: Boots
+Rarity: Rare
+Kraken Slippers
+Noble Sabatons
+--------
+Item Level: 80
+--------
+35% reduced Attribute Requirements
++37% to Cold Resistance`);
+    if (!parsed.ok) throw new Error(parsed.message);
+    const bootStats = new StatIndex(
+      parseStatGroups({
+        result: [
+          {
+            label: 'Explicit',
+            entries: [
+              { id: 'explicit.cold', text: '#% to Cold Resistance', type: 'explicit' },
+            ],
+          },
+        ],
+      }),
+      { game: 'poe2' },
+    );
+    const rows = buildPriceFilters(parsed.item, bootStats);
+    expect(rows.map((row) => row.label).join()).not.toContain('Attribute Requirements');
+    expect(rows.some((row) => row.matchWarning)).toBe(false);
+    expect(rows.find((row) => row.statId === 'explicit.cold')?.selected).toBe(true);
+  });
+
   it('picks the added damage of a unique weapon', () => {
     const { rows } = weapon(`Item Class: Spears
 Rarity: Unique

@@ -7,6 +7,10 @@ import {
 } from '@vaaluation/shared-types';
 import {
   buildQuery,
+  compareListings,
+  describeMatches,
+  matchText,
+  otherModifiers,
   firstAsk,
   itemIcon,
   omittedNotice,
@@ -15,6 +19,8 @@ import {
   setFilterChoice,
   toPricedListings,
   tradeSearchUrl,
+  type OtherModifier,
+  type PricedListing,
   type TradeClient,
   type PriceRequest,
 } from '@vaaluation/trade-client';
@@ -26,6 +32,17 @@ const LISTING_CURRENCIES = new Set(['alch', 'chaos', 'divine', 'exalted']);
 export class PriceCheckEngine {
   private item: ReturnType<typeof parseItemText> | null = null;
   private filters: WindowsFilter[] = [];
+  /** The last finished search, so more of its listings can be compared. */
+  private last: {
+    readonly league: string;
+    readonly queryId: string;
+    /** Set when the listings must be filtered by currency here. */
+    readonly currency?: string | undefined;
+    readonly others: readonly OtherModifier[];
+    readonly loaded: readonly PricedListing[];
+    readonly rest: readonly string[];
+    readonly checked: number;
+  } | null = null;
 
   constructor(private readonly client: TradeClient) {}
 
@@ -46,6 +63,7 @@ export class PriceCheckEngine {
     const listingStatus = isListingStatus(status)
       ? status
       : defaultListingStatus(this.client.game);
+    this.last = null;
     if (text !== null) {
       this.item = parseItemText(text);
       this.filters = [];
@@ -169,18 +187,28 @@ export class PriceCheckEngine {
       check,
     );
     // The currency did not fit the trade site's limit, so apply it here.
-    const fetched = search.omitted?.includes('price')
+    const byCurrency = search.omitted?.includes('price') ?? false;
+    const fetched = byCurrency
       ? offers.filter((offer) => offer.listing.price?.currency === currency)
       : offers;
     const itemName = item.name + itemStateSuffix(item);
     const first = firstAsk(search.result, fetched);
     const byId = new Map(fetched.map((entry) => [entry.id, entry]));
-    const listings = toPricedListings(
+    const loaded = toPricedListings(
       search.result.slice(0, 10).flatMap((id) => {
         const entry = byId.get(id);
         return entry === undefined ? [] : [entry];
       }),
     );
+    this.last = {
+      league: selected,
+      queryId: search.id,
+      ...(byCurrency ? { currency } : {}),
+      others: otherModifiers(item, filters, search.omitted),
+      loaded,
+      rest: search.result.slice(10),
+      checked: Math.min(10, search.result.length),
+    };
     return {
       leagues,
       exchange: null,
@@ -189,8 +217,7 @@ export class PriceCheckEngine {
       selected,
       status: listingStatus,
       total: search.total,
-      listings,
-      typical: await this.typical(selected, listings),
+      ...(await this.compared()),
       itemName,
       filters: filters.map(
         ({
@@ -232,6 +259,49 @@ export class PriceCheckEngine {
     };
   }
 
+  /** Loads the next listings of the last search, to compare them too. */
+  async more(check?: PriceRequest) {
+    const { last } = this;
+    if (!last?.rest.length) throw new Error('No more listings to check.');
+    const page = await this.client
+      .fetchListings(last.rest.slice(0, 10), last.queryId, true, check)
+      .catch(() => {
+        throw new Error('Could not load more listings. Try again shortly.');
+      });
+    const added = last.currency
+      ? page.filter((offer) => offer.listing.price?.currency === last.currency)
+      : page;
+    this.last = {
+      ...last,
+      loaded: [...last.loaded, ...toPricedListings(added)],
+      rest: last.rest.slice(10),
+      checked: last.checked + Math.min(10, last.rest.length),
+    };
+    return this.compared();
+  }
+
+  /** The loaded listings, closest to the item first, as the app shows them. */
+  private async compared() {
+    const { league, others, loaded, rest, checked } = this.last!;
+    const listings = compareListings(loaded, others);
+    const summary = describeMatches(listings, others, checked);
+    return {
+      listings: listings.map(({ rolls: _rolls, also, ...listing }) => ({
+        ...listing,
+        ...(also.length
+          ? {
+              match: {
+                text: matchText({ ...listing, also }),
+                count: `${also.length} of ${others.length}`,
+              },
+            }
+          : {}),
+      })),
+      comparison: summary && { ...summary, more: rest.length > 0 },
+      typical: await this.typical(league, loaded),
+    };
+  }
+
   /**
    * The headline price: the median asking price, restated in the largest
    * currency it is worth at least one of (Divine Orbs on PoE 1; Chaos or
@@ -244,7 +314,7 @@ export class PriceCheckEngine {
    */
   private async typical(
     league: string,
-    listings: ReturnType<typeof toPricedListings>,
+    listings: readonly PricedListing[],
   ): Promise<{
     amount: number;
     currency: string;

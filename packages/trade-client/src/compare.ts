@@ -1,5 +1,5 @@
 import type { ParsedItem } from '@vaaluation/shared-types';
-import type { PricedListing } from './pricing';
+import { formatAmount, summarize, type PricedListing } from './pricing';
 import { ADDED_DAMAGE, DEFENCE_ROLL, LIFE_OR_MANA, type SelectableFilter } from './query';
 import type { ListingRoll } from './types';
 
@@ -130,4 +130,39 @@ export function compareListings(
 export function closestListings(listings: readonly ComparedListing[]): ComparedListing[] {
   const best = Math.max(0, ...listings.map((listing) => listing.also.length));
   return best ? listings.filter((listing) => listing.also.length === best) : [];
+}
+
+/** "✓ Life 115   ✓ Lightning Res 38", or nothing when the listing shares none. */
+export function matchText({ also }: ComparedListing): string {
+  return also.map(({ name, value }) => `✓ ${name} ${formatAmount(value)}`).join('   ');
+}
+
+/** What the closest listings ask, in words, or null when there is nothing to compare. */
+export function describeMatches(
+  listings: readonly ComparedListing[],
+  others: readonly OtherModifier[],
+  checked: number,
+): { title: string; detail: string } | null {
+  if (others.length === 0 || listings.length === 0) return null;
+  const closest = closestListings(listings);
+  const price = summarize(closest);
+  if (price === null)
+    return {
+      title: 'No close matches yet',
+      detail: `None of the ${checked} checked has ${others.map(({ name }) => name).join(', ')}.`,
+    };
+  const range =
+    price.max > price.min
+      ? `${formatAmount(price.min)}–${formatAmount(price.max)}`
+      : formatAmount(price.min);
+  return {
+    title: `Closest matches: ${range} ${price.currency}`,
+    detail: `${closest.length} of ${checked} checked also ${
+      closest.length === 1 ? 'has' : 'have'
+    } ${
+      others.length === 1
+        ? 'your other modifier'
+        : `${closest[0]!.also.length} of your ${others.length} other modifiers`
+    }.`,
+  };
 }

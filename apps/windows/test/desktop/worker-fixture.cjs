@@ -5,6 +5,38 @@ const { join } = require('node:path');
 const { createInterface } = require('node:readline');
 const { setTimeout } = require('node:timers');
 
+// PoE 2 results come with a comparison, whose Check more finds a closer listing.
+const compared = (more) => {
+  const seller = (amount, accountName, text, count) => ({
+    amount,
+    currency: 'divine',
+    accountName,
+    presence: 'online',
+    ...(text ? { match: { text, count } } : {}),
+  });
+  return {
+    listings: [
+      ...(more
+        ? [seller(12, 'FixtureClosest', '✓ Life 115   ✓ Lightning Res 38', '2 of 3')]
+        : []),
+      seller(10, 'FixtureClose', '✓ Life 112', '1 of 3'),
+      seller(1, 'Fixture'),
+      seller(2, 'FixtureTwo'),
+    ],
+    comparison: more
+      ? {
+          title: 'Closest matches: 12 divine',
+          detail: '1 of 20 checked also has 2 of your 3 other modifiers.',
+          more: false,
+        }
+      : {
+          title: 'Closest matches: 10 divine',
+          detail: '1 of 10 checked also has 1 of your 3 other modifiers.',
+          more: true,
+        },
+  };
+};
+
 const lines = createInterface({ input: process.stdin });
 let checks = 0;
 let copiedText = null;
@@ -97,6 +129,10 @@ lines.on('line', (line) => {
   ) {
     writeFileSync(process.env.EXILEWORTH_TEST_FILTERS, 'verified');
   }
+  if (request.action === 'more') {
+    console.log(JSON.stringify({ result: compared(true) }));
+    return;
+  }
   if (request.action === 'watch') {
     console.log(
       JSON.stringify({
@@ -183,6 +219,7 @@ lines.on('line', (line) => {
             },
           ],
           tradeUrl: 'https://www.pathofexile.com/trade/search/Covens/fixture',
+          ...(request.game === 'poe2' ? compared(false) : {}),
         },
       }),
     );

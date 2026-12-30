@@ -56,7 +56,13 @@ export type {
   PriceDistribution,
   PriceQuote,
 } from './pricing';
-export { closestListings, compareListings, otherModifiers } from './compare';
+export {
+  closestListings,
+  compareListings,
+  describeMatches,
+  matchText,
+  otherModifiers,
+} from './compare';
 export type { ComparedListing, OtherModifier } from './compare';
 export { RateLimitPolicy, parseRules, parseState } from './rateLimit';
 export type { RateLimitRule, RateLimitState } from './rateLimit';

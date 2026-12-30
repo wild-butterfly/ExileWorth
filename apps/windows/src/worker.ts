@@ -450,21 +450,23 @@ async function run() {
       const result =
         request.action === 'leagues'
           ? await target.leagues(request.preferred)
-          : await target.check(
-              request.text ?? null,
-              request.preferred,
-              request.enabled ?? null,
-              request.currency,
-              request.minimums,
-              request.status,
-              {
-                signal: active.signal,
-                preview: (message) => {
-                  if (request.progress)
-                    process.stdout.write(JSON.stringify({ progress: message }) + '\n');
+          : request.action === 'more'
+            ? await target.more({ signal: active.signal, preview: () => {} })
+            : await target.check(
+                request.text ?? null,
+                request.preferred,
+                request.enabled ?? null,
+                request.currency,
+                request.minimums,
+                request.status,
+                {
+                  signal: active.signal,
+                  preview: (message) => {
+                    if (request.progress)
+                      process.stdout.write(JSON.stringify({ progress: message }) + '\n');
+                  },
                 },
-              },
-            );
+              );
       process.stdout.write(JSON.stringify({ result }) + '\n');
       if (request.action === 'leagues')
         void clients[gameOf(request.game)].preparePriceCheck();

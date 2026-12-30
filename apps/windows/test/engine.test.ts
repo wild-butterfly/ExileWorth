@@ -288,3 +288,87 @@ it('filters by currency itself when that no longer fits the search', async () =>
   expect(result.listings.map((listing) => listing.currency)).toEqual(['chaos']);
   expect(result.limitNotice).toContain('Listing currency');
 });
+
+it('compares listings with the modifiers it did not search, and more on request', async () => {
+  const ids = Array.from({ length: 15 }, (_, i) => String(i));
+  let offline = false;
+  const fetch: FetchLike = async (url) => {
+    const path = new URL(url).pathname;
+    let body: unknown = { result: [] };
+    if (path.endsWith('/data/leagues'))
+      body = { result: [{ id: 'Standard', realm: 'poe2' }] };
+    if (path.endsWith('/data/items'))
+      body = { result: [{ entries: [{ type: 'Gold Ring' }] }] };
+    if (path.endsWith('/data/stats'))
+      body = {
+        result: [
+          {
+            label: 'Explicit',
+            entries: [{ id: 'explicit.stat_4', text: '# to Strength', type: 'explicit' }],
+          },
+        ],
+      };
+    if (path.includes('/search/')) body = { id: 'ring', result: ids, total: 15 };
+    if (path.includes('/fetch/')) {
+      if (offline) throw new Error('offline');
+      body = {
+        result: path
+          .split('/')
+          .pop()!
+          .split(',')
+          .map((id) => ({
+            id,
+            item:
+              id === '14'
+                ? {
+                    explicitMods: [
+                      { hash: 'stat.explicit.stat_4', description: '+33 to Strength' },
+                    ],
+                  }
+                : {},
+            listing: {
+              account: { name: `Seller${id}` },
+              price: { amount: 10 + Number(id), currency: 'divine' },
+            },
+          })),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      text: async () => JSON.stringify(body),
+    };
+  };
+  const engine = new PriceCheckEngine(
+    new TradeClient({ fetch, userAgent: 'ExileWorth/test', game: 'poe2' }),
+  );
+  await expect(engine.more()).rejects.toThrow('No more listings');
+  const first = await engine.check(
+    'Item Class: Rings\nRarity: Rare\nTest Loop\nGold Ring\n--------\nItem Level: 82\n--------\n+30 to Strength',
+    'Standard',
+    null,
+  );
+  expect(first).toMatchObject({
+    comparison: {
+      title: 'No close matches yet',
+      detail: 'None of the 10 checked has Strength.',
+      more: true,
+    },
+  });
+  offline = true;
+  await expect(engine.more()).rejects.toThrow('Could not load more listings');
+  offline = false;
+  const all = await engine.more();
+  expect(all.listings).toHaveLength(15);
+  expect(all.listings[0]).toMatchObject({
+    accountName: 'Seller14',
+    match: { text: '✓ Strength 33', count: '1 of 1' },
+  });
+  expect(all.listings[0]).not.toHaveProperty('rolls');
+  expect(all.comparison).toEqual({
+    title: 'Closest matches: 24 divine',
+    detail: '1 of 15 checked also has your other modifier.',
+    more: false,
+  });
+});

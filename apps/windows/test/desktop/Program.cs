@@ -435,6 +435,18 @@ internal static class Program
                 {
                     await Until(() => FindButton(overlay, "Trade site")?.Current.IsEnabled == true, $"{sellersGame} result");
                     VerifyOverlayHeader(overlay, sellersGame);
+                    if (sellersGame == "poe2")
+                    {
+                        Assert(HasLabel(overlay, "Closest matches: 10 divine"), "The overlay does not show the closest matches.");
+                        var button = FindButton(overlay, "Check more listings")!.Current.BoundingRectangle;
+                        Click(new Point((int)(button.Left + button.Width / 2), (int)(button.Top + button.Height / 2)));
+                        await Until(() => HasLabel(overlay, "Closest matches: 12 divine"), "closer match after Check more");
+                        Assert(FindButton(overlay, "Check more listings") is null, "Check more stayed with nothing left to check.");
+                        await Until(() => GetForegroundWindow() == game.Handle, "game focus after Check more");
+                        await Task.Delay(300);
+                        CaptureOverlay(overlay, Path.Combine(Path.GetDirectoryName(args[1])!, "windows-compare-overlay.png"));
+                        Console.WriteLine("PASS: Check more compared further listings without taking game focus.");
+                    }
                     InvokeSellers(overlay);
                     await Task.Delay(500);
                     CaptureOverlay(overlay, args[1]);
