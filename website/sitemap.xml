@@ -10,7 +10,8 @@
     <image:image><image:loc>https://wild-butterfly.github.io/ExileWorth/assets/trade-request.webp</image:loc></image:image>
     <image:image><image:loc>https://wild-butterfly.github.io/ExileWorth/assets/poe2-runeshape-price-check-windows.webp</image:loc></image:image>
   </url>
-  <url><loc>https://wild-butterfly.github.io/ExileWorth/guides/</loc><lastmod>2026-12-20</lastmod></url>
+  <url><loc>https://wild-butterfly.github.io/ExileWorth/guides/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://wild-butterfly.github.io/ExileWorth/guides/features/</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://wild-butterfly.github.io/ExileWorth/guides/install/</loc><lastmod>2026-12-30</lastmod></url>
   <url>
     <loc>https://wild-butterfly.github.io/ExileWorth/guides/price-check/</loc>
@@ -19,13 +20,13 @@
     <image:image><image:loc>https://wild-butterfly.github.io/ExileWorth/assets/eagle-pendant-price-check.webp</image:loc></image:image>
   </url>
   <url><loc>https://wild-butterfly.github.io/ExileWorth/guides/troubleshooting/</loc><lastmod>2026-12-14</lastmod></url>
-  <url><loc>https://wild-butterfly.github.io/ExileWorth/guides/windows/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://wild-butterfly.github.io/ExileWorth/guides/windows/</loc><lastmod>2026-12-30</lastmod></url>
   <url>
     <loc>https://wild-butterfly.github.io/ExileWorth/guides/mac-price-checker/</loc>
-    <lastmod>2026-12-20</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <image:image><image:loc>https://wild-butterfly.github.io/ExileWorth/assets/overlay-overview.webp</image:loc></image:image>
   </url>
-  <url><loc>https://wild-butterfly.github.io/ExileWorth/guides/poe2-price-checker/</loc><lastmod>2026-12-20</lastmod><image:image><image:loc>https://wild-butterfly.github.io/ExileWorth/assets/runeshapes.png</image:loc></image:image><image:image><image:loc>https://wild-butterfly.github.io/ExileWorth/assets/poe2-runeshape-price-check-windows.webp</image:loc></image:image>
+  <url><loc>https://wild-butterfly.github.io/ExileWorth/guides/poe2-price-checker/</loc><lastmod>2026-12-30</lastmod><image:image><image:loc>https://wild-butterfly.github.io/ExileWorth/assets/runeshapes.png</image:loc></image:image><image:image><image:loc>https://wild-butterfly.github.io/ExileWorth/assets/poe2-runeshape-price-check-windows.webp</image:loc></image:image>
   </url>
   <url>
     <loc>https://wild-butterfly.github.io/ExileWorth/guides/trade-overlay/</loc>

@@ -2,6 +2,40 @@
 
 > ExileWorth is a free, open-source in-game item price checker for PoE 1 and PoE 2 on macOS and Windows. It supports the English Path of Exile 1 and Path of Exile 2 clients on both Mac and Windows, with a PoE 1 / PoE 2 switch. Hover an item in game and press Control + E (Mac) or Alt + E (Windows) to compare live asking prices from the official Path of Exile trade site. ExileWorth was formerly called Vaaluation.
 
+## What can ExileWorth price check?
+
+The same item types and filters work on Windows and Mac. [Full feature list](https://wild-butterfly.github.io/ExileWorth/guides/features/).
+
+Path of Exile 2:
+
+- Rare and magic gear: by category and the most valuable modifiers, with totals for damage per second, armour, evasion, energy shield and Spirit.
+- Crafting bases: base type, rarity, item level, quality and augment sockets.
+- Unique items: name and selected rolls. Unidentified and corrupted copies can be compared separately.
+- Jewels: strongest rolls first. Unique jewel variants are kept apart, with Timeless Jewels matched by seed.
+- Waystones: tier, Pack Size, Monster Effectiveness, Item Rarity, Monster Rarity and Waystone Drop Chance.
+- Tablets: tablet type, exact uses remaining and modifiers.
+- Inscribed Ultimatums: trial hint, number of trials and area level. Djinn Barya: number of trials and area level.
+- Gems: level, quality, sockets and corruption. Uncut gems by type and level.
+- Omens, runes, essences, currency and other exchange items: price per item and per stack in Exalted, Chaos or Divine Orbs.
+- Expedition Runeshape Combinations: visible rewards ranked by total stack value in Exalted Orbs.
+
+Path of Exile 1:
+
+- Rare, magic and unique gear, crafting bases, jewels and gems, with influence, socket and link filters.
+- Maps: tier, item quantity, item rarity, pack size and selected modifiers.
+- Currency, essences, fragments and other exchange items: price per item and per stack in Chaos or Divine Orbs.
+
+## How do ExileWorth searches work?
+
+- The official trade site rejects searches with too many filters as "Query is too complex". ExileWorth searches the most valuable modifiers first and says which filters it left out. It then checks up to 40 listings for the rest, puts the closest matches first and names what each one is missing. Check more compares another ten.
+- Total Elemental Resistance matches any mix of fire, cold and lightning. In PoE 2, Total Attributes matches any mix of Strength, Dexterity and Intelligence.
+- Sellers can be limited to Instant Buyout, In Person or both. PoE 2 starts with Instant Buyout.
+- Omens, currency and other exchange items use completed Currency Exchange trades from the last full hour. Without usable trades, the app falls back to bulk offers or trade listings.
+
+## What can't ExileWorth do?
+
+It checks one item at a time and does not price whole stash tabs. It reads English item text only. It does not run on Linux, consoles or phones. Gear prices are what sellers ask, not completed sales. The trade site limits how many searches each player can make.
+
 [In-game screenshots](https://wild-butterfly.github.io/ExileWorth/#screenshots) show the PoE item price checker with modifier filters and the PoE 2 Runeshape Combinations scanner ranking full stacks in Exalted Orbs.
 
 ## How can I price check Expedition rewards in PoE 2?
@@ -20,7 +54,7 @@ The [PoE 1 and PoE 2 trade overlay](https://wild-butterfly.github.io/ExileWorth/
 
 ## How does the in-game item price checker estimate item value?
 
-ExileWorth checks one hovered item at a time. It compares asking prices in the selected league. Normal and magic Heavy Belts use separate rarity filters. For an unidentified Heart of the Well Diamond, check Identified is set to No. Rare gear uses the equipment category and selected stats. Unique items use the name and selected rolls. Maps and waystones use tier filters. Currency, essences and other supported commodities use Bulk Item Exchange. The trade overlay also supports replies to buyers.
+ExileWorth checks one hovered item at a time. It compares asking prices in the selected league. Normal and magic Heavy Belts use separate rarity filters. For an unidentified Heart of the Well Diamond, check Identified is set to No. Rare gear uses the equipment category and selected stats. Unique items use the name and selected rolls. The trade overlay also supports replies to buyers.
 
 - [How to price check rare and unique gear](https://wild-butterfly.github.io/ExileWorth/guides/price-check/#item-value)
 - [PoE 2 staff, amulet and waystone examples](https://wild-butterfly.github.io/ExileWorth/guides/poe2-price-checker/#examples)
@@ -38,7 +72,7 @@ Yes. ExileWorth supports Path of Exile 2 (PoE 2) and Path of Exile 1 on Windows 
 ## Key facts
 
 - Mac: macOS 14 Sonoma or later, Apple silicon and Intel. Signed with an Apple Developer ID and notarized by Apple. Accessibility lets ExileWorth copy the hovered item. Optional PoE 2 Runeshape scanning also needs Screen Recording. Path of Exile 1 and Path of Exile 2, with separate leagues per game; an item copied from the PoE 2 client switches to PoE 2.
-- Pricing: compare equipment by category and stats, identified uniques by name and rolls, and maps and waystones by tier, rarity, corruption and selected modifiers. Supported currency, essences and fragments use Bulk Item Exchange.
+- Pricing: compare equipment by category and stats, identified uniques by name and rolls, maps by tier and waystones by tier and rewards. Omens, currency and other exchange items use completed trades from the last full hour when available.
 - Windows: Windows 11 x64, standalone portable ZIP. The runtime is bundled. The app is unsigned and may trigger Microsoft Defender SmartScreen. Path of Exile 1 and Path of Exile 2, with separate leagues per game. [Windows](https://wild-butterfly.github.io/ExileWorth/guides/windows/) checks for updates every 15 minutes, includes a Home watchlist, follows the active game and restores a hidden window when ExileWorth is launched again.
 - On Mac and Windows, Home shows your Watchlist, play time and price checks. With automatic artwork and no detected character, class artwork rotates every 30 seconds. Select Choose artwork to keep a favourite or Compact to shrink the banner.
 - Features: in-game item price checks with editable modifier filters, Currency Exchange prices with 24-hour, 7-day and 30-day history, and a trade whisper overlay on Mac and Windows.
@@ -47,7 +81,7 @@ Yes. ExileWorth supports Path of Exile 2 (PoE 2) and Path of Exile 1 on Windows 
 - [PoE 2 Runeshape price checker](https://wild-butterfly.github.io/ExileWorth/guides/poe2-price-checker/#runeshapes): open Runeshape Combinations in the English client, pin the overlay and pause after scrolling each page. Best Seen ranks priced offers by total stack value in Exalted Orbs. Check partial scans for missing quantities. Exchange estimates use 24 hours of trades. Skill and support gems use asking prices. [Windows example](https://wild-butterfly.github.io/ExileWorth/assets/poe2-runeshape-price-check-windows.webp) and [Mac example](https://wild-butterfly.github.io/ExileWorth/assets/poe2-runeshape-rewards.webp).
 - Pinned price checks: Ctrl + Alt + E on Windows or Control + Option + E on Mac. Scroll and pause to compare more PoE 2 Runeshape rewards, including Expedition Sagas.
 - Updates: the apps tell users about new versions and update themselves. Windows (from 0.1.29) checks GitHub releases, shows a notification and banner, and Update now downloads the ZIP, verifies its SHA-256 checksum and restarts; it rolls back if files cannot be replaced. Mac 0.1.36 checks at launch and every 15 minutes while running by default. Mac (from 0.1.16) uses Sparkle with signed, notarized updates installed in place. Settings → Updates can check now or turn automatic checks off. Older copies need one manual download. Windows and Mac have separate version numbers and release tags.
-- Free, open source, no account required. Not affiliated with Grinding Gear Games.
+- Free, open source, no account or ads. A standalone app that does not need Overwolf. Not affiliated with Grinding Gear Games.
 
 ## Download
 
@@ -67,6 +101,7 @@ Use these permanent links for the latest stable downloads. Older version numbers
 
 ## Guides
 
+- [Everything ExileWorth can price check](https://wild-butterfly.github.io/ExileWorth/guides/features/): item types for PoE 1 and PoE 2, Windows and Mac differences, and limits
 - [PoE 2 price checker for Mac and Windows](https://wild-butterfly.github.io/ExileWorth/guides/poe2-price-checker/): price Path of Exile 2 items with Alt + E (Control + E on Mac), Instant Buyout filtering and automatic new leagues
 - [PoE price checker for Mac: which one works?](https://wild-butterfly.github.io/ExileWorth/guides/mac-price-checker/): Path of Exile price checkers that run on macOS, compared for PoE 1 and PoE 2
 - [Install ExileWorth on Mac](https://wild-butterfly.github.io/ExileWorth/guides/install/): download, Accessibility permission and first price check
