@@ -146,8 +146,12 @@ describe('editable minimums', () => {
       id: 'explicit.life',
       value: { min: 70 },
     });
-    // Both together exceed the trade site's limit, and the player is told.
-    expect(edited.limitNotice).toContain('Physical DPS');
+    // Both fit the trade site's limit only for the exact base, and the player is told.
+    expect(queries.at(-1).query).toMatchObject({
+      type: 'Driftwood Wand',
+      filters: { weapon_filters: { filters: { pdps: { min: 20.25 } } } },
+    });
+    expect(edited.limitNotice).toContain('Only Driftwood Wand compared.');
     expect(edited.filters.find((f) => f.key === life.key)).toMatchObject({
       value: 80,
       min: 70,

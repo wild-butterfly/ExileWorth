@@ -624,6 +624,7 @@ export class TradeClient {
     const parsed = {
       ...parseSearchResponse(response.body),
       ...(response.omitted.length ? { omitted: response.omitted } : {}),
+      ...(response.matchedBase ? { matchedBase: response.matchedBase } : {}),
     };
     this.store(key, parsed);
     if (!parsed.result.length) {
@@ -645,15 +646,15 @@ export class TradeClient {
     league: string,
     query: TradeQuery,
     options: { background: boolean; signal?: AbortSignal },
-  ): Promise<{ body: unknown; omitted: readonly string[] }> {
-    const send = async (fitted: FittedQuery) => ({
+  ): Promise<{ body: unknown } & Omit<FittedQuery, 'query'>> {
+    const send = async ({ query: fitted, ...outcome }: FittedQuery) => ({
       body: await this.request(
         this.urls.search(league),
-        { method: 'POST', body: JSON.stringify(fitted.query) },
+        { method: 'POST', body: JSON.stringify(fitted) },
         this.searchPolicy,
         options,
       ),
-      omitted: fitted.omitted,
+      ...outcome,
     });
     const first = fitQuery(query, this.complexityLimit);
     try {

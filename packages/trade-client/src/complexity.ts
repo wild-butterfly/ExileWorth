@@ -1,5 +1,5 @@
 import type { SelectableFilter } from './query';
-import type { TradeQuery } from './types';
+import type { SearchResponse, TradeQuery } from './types';
 import type { PriceWarning } from './pricing';
 import { TradeError } from './types';
 
@@ -93,12 +93,41 @@ export interface FittedQuery {
   readonly query: TradeQuery;
   /** API ids of the filters and modifiers left out. */
   readonly omitted: readonly string[];
+  /** Set when the exact base type replaced the item category. */
+  readonly matchedBase?: string;
 }
 
-/** Keeps the most useful filters that fit the limit, in their original order. */
-export function fitQuery(query: TradeQuery, limit: number): FittedQuery {
-  if (queryComplexity(query) <= limit) return { query, omitted: [] };
+/** Defences and weapon damage, which PoE 1 and PoE 2 group differently. */
+const TOTAL_GROUPS = ['equipment_filters', 'armour_filters', 'weapon_filters'];
 
+/**
+ * Keeps the most useful filters that fit the limit. A category costs 15 where
+ * a base type costs 5, so the item's own base takes its place when that saves
+ * a defence or damage total without giving up a modifier.
+ */
+export function fitQuery({ base, ...query }: TradeQuery, limit: number): FittedQuery {
+  if (queryComplexity(query) <= limit) return { query, omitted: [] };
+  const fitted = keepWithin(query, limit);
+  if (!base || query.query.type) return fitted;
+
+  const groups = groupsOf(query);
+  const totals = new Set(
+    TOTAL_GROUPS.flatMap((id) => Object.keys(groups[id]?.filters ?? {})),
+  );
+  const stats = new Set(
+    statsOf(query).flatMap((group) => group.filters?.map((stat) => stat.id) ?? []),
+  );
+  const lost = ({ omitted }: FittedQuery, ids: ReadonlySet<string>) =>
+    omitted.filter((id) => ids.has(id)).length;
+  const exact = keepWithin({ ...query, query: { ...query.query, type: base } }, limit);
+  return lost(exact, totals) < lost(fitted, totals) &&
+    lost(exact, stats) <= lost(fitted, stats)
+    ? { ...exact, matchedBase: base }
+    : fitted;
+}
+
+/** Drops the least useful filters until the rest fit, in their original order. */
+function keepWithin(query: TradeQuery, limit: number): FittedQuery {
   const ids = Object.values(groupsOf(query)).flatMap(({ filters }) =>
     Object.keys(filters),
   );
@@ -154,12 +183,14 @@ export function isTooComplex(error: unknown): boolean {
   return error instanceof TradeError && error.code === 'too_complex';
 }
 
-/** Tells the player which of their filters the search had to leave out. */
+type Outcome = Pick<SearchResponse, 'omitted' | 'matchedBase'>;
+
+/** Tells the player how the search differs from the filters they chose. */
 export function omittedNotice(
-  omitted: readonly string[] | undefined,
+  { omitted = [], matchedBase }: Outcome,
   filters: readonly SelectableFilter[],
 ): string | null {
-  if (!omitted?.length) return null;
+  if (!omitted.length && !matchedBase) return null;
   const names = omitted.map((id) => {
     const row = filters.find(
       (filter) =>
@@ -168,13 +199,17 @@ export function omittedNotice(
     );
     return row?.label ?? (id === 'price' ? 'Listing currency' : id.replace(/_/g, ' '));
   });
-  return `Trade search limit reached. Not matched on: ${[...new Set(names)].join(', ')}.`;
+  return [
+    'Trade search limit reached.',
+    ...(matchedBase ? [`Only ${matchedBase} compared.`] : []),
+    ...(names.length ? [`Not matched on: ${[...new Set(names)].join(', ')}.`] : []),
+  ].join(' ');
 }
 
 export function limitWarnings(
-  omitted: readonly string[] | undefined,
+  search: Outcome,
   filters: readonly SelectableFilter[],
 ): PriceWarning[] {
-  const message = omittedNotice(omitted, filters);
+  const message = omittedNotice(search, filters);
   return message ? [{ kind: 'search-limit', message }] : [];
 }

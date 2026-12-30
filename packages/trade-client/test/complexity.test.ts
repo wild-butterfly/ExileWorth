@@ -26,6 +26,7 @@ const baseTypes = new BaseTypeIndex([
   {
     entries: [
       { type: 'Dragonscale Boots' },
+      { type: 'Noble Sabatons' },
       { type: 'Diamond' },
       { type: 'Waystone (Tier 15)' },
       { type: 'Diamond', name: 'Heart of the Well' },
@@ -91,24 +92,46 @@ describe('trade search complexity', () => {
           ],
         },
       ],
-      filters: {
-        type_filters: {
-          filters: { rarity: { option: 'rare' }, category: { option: 'armour.boots' } },
-        },
-      },
+      type: 'Dragonscale Boots',
+      filters: { equipment_filters: { filters: { ev: { min: 244 } } } },
     });
-    expect(limitWarnings(result.omitted, rows)).toEqual([
+    expect(limitWarnings(result, rows)).toEqual([
       {
         kind: 'search-limit',
         message:
-          'Trade search limit reached. Not matched on: Evasion Rating, Corrupted, Identified, Sanctified, Mirrored.',
+          'Trade search limit reached. Only Dragonscale Boots compared. Not matched on: Item rarity, Corrupted, Identified, Sanctified, Mirrored.',
       },
     ]);
     // Repeating the search reuses the result and still explains it.
-    expect((await client.search('Conquerors of Wraeclast', query)).omitted).toEqual(
-      result.omitted,
-    );
+    expect(await client.search('Conquerors of Wraeclast', query)).toEqual(result);
     expect(sent).toHaveLength(1);
+  });
+
+  it('keeps both defences by comparing the exact base', () => {
+    const { query } = search(
+      'Item Class: Boots\nRarity: Rare\nKraken Slippers\nNoble Sabatons\n--------\nArmour: 199\nEvasion Rating: 180\n--------\nItem Level: 80\n--------\n+37% to Cold Resistance',
+    );
+    const { query: fitted, omitted, matchedBase } = fitQuery(query, LIMIT);
+    expect(queryComplexity(fitted)).toBe(LIMIT);
+    expect(matchedBase).toBe('Noble Sabatons');
+    expect(fitted.query).toMatchObject({
+      type: 'Noble Sabatons',
+      stats: [{ filters: [{ value: { min: 37 } }] }],
+      filters: { equipment_filters: { filters: { ar: { min: 199 }, ev: { min: 180 } } } },
+    });
+    expect(omitted).toContain('rarity');
+    // The hint is ours alone; the trade site would not know the field.
+    expect(fitted).not.toHaveProperty('base');
+  });
+
+  it('compares the whole category when the exact base saves no total', () => {
+    const { query } = search(bootsText);
+    const { equipment_filters: _totals, ...filters } = query.query.filters!;
+    const plain = { ...query, query: { ...query.query, filters } };
+    const fitted = fitQuery(plain, LIMIT);
+    expect(fitted.matchedBase).toBeUndefined();
+    expect(fitted.query.query).not.toHaveProperty('type');
+    expect(fitted.query.query.filters).toHaveProperty('type_filters.filters.category');
   });
 
   it('scores searches as the live site did', () => {
@@ -192,7 +215,9 @@ describe('trade search complexity', () => {
 
   it('leaves searches within the limit untouched', () => {
     const { query } = search(bootsText);
-    expect(fitQuery(query, Infinity)).toEqual({ query, omitted: [] });
+    const { base, ...sent } = query;
+    expect(base).toBe('Dragonscale Boots');
+    expect(fitQuery(query, Infinity)).toEqual({ query: sent, omitted: [] });
   });
 
   it('retries once if the site lowers its limit, then remembers it', async () => {
@@ -201,7 +226,7 @@ describe('trade search complexity', () => {
     const client = new TradeClient({ fetch, userAgent: 'test', game: 'poe1' });
     const first = await client.search('Standard', query);
     expect(sent.map(queryComplexity)).toEqual([50, 35]);
-    expect(first.omitted).toContain('rarity');
+    expect(first.omitted).toContain('ev');
     await client.search('Hardcore', query);
     expect(sent).toHaveLength(3);
   });
@@ -228,5 +253,6 @@ describe('trade search complexity', () => {
       query,
     });
     expect(sent).toHaveLength(1);
+    expect(sent[0]!.query.type).toBe('Dragonscale Boots');
   });
 });

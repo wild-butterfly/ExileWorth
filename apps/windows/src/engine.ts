@@ -179,7 +179,7 @@ export class PriceCheckEngine {
       leagues,
       exchange: null,
       matchWarning: filters.find((row) => row.matchWarning)?.matchWarning,
-      limitNotice: omittedNotice(search.omitted, filters),
+      limitNotice: omittedNotice(search, filters),
       selected,
       status: listingStatus,
       total: search.total,

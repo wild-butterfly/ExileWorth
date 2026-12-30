@@ -311,10 +311,7 @@ export function PriceCheckScreen({
           listings,
           summary,
           watch,
-          warnings: [
-            ...limitWarnings(search.omitted, applied),
-            ...detectPriceWarnings(listings),
-          ],
+          warnings: [...limitWarnings(search, applied), ...detectPriceWarnings(listings)],
         });
         log('info', 'trade', `Search returned ${search.total} listings`);
       } catch (cause: unknown) {

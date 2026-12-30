@@ -29,6 +29,8 @@ export interface SearchResponse {
   readonly total: number;
   /** Filters left out to fit the trade site's complexity limit, by API id. */
   readonly omitted?: readonly string[];
+  /** Base type searched in place of the whole item category, to fit the limit. */
+  readonly matchedBase?: string;
 }
 
 export interface ListingPrice {
@@ -106,6 +108,11 @@ export interface TradeQuery {
     readonly filters?: Record<string, unknown>;
   };
   readonly sort: { readonly price: 'asc' };
+  /**
+   * The item's own base type, for a search by category. Never sent as is: a
+   * search over the complexity limit may use it as the cheaper `type`.
+   */
+  readonly base?: string;
 }
 
 export type TradeErrorCode =

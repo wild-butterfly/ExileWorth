@@ -1017,6 +1017,7 @@ export function buildQuery(
       return {
         query: { ...base, ...(exactBase ? { type: resolved } : {}) },
         sort: { price: 'asc' },
+        ...(!exactBase && baseTypes?.isKnown(resolved) ? { base: resolved } : {}),
       };
     }
 

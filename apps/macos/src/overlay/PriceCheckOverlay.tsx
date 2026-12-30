@@ -414,7 +414,7 @@ export function PriceCheckOverlay({
             listings,
             spread: distribution(listings),
             warnings: [
-              ...limitWarnings(search.omitted, applied),
+              ...limitWarnings(search, applied),
               ...detectPriceWarnings(listings),
             ],
           });
