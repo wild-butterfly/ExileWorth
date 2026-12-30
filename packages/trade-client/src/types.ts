@@ -114,7 +114,7 @@ export interface TradeQuery {
    */
   readonly base?: string;
   /**
-   * API id of the rolled defence total that outranks the modifiers when the
+   * API id of the rolled defence or damage total that outranks the modifiers when the
    * search has to shrink. Never sent.
    */
   readonly total?: string;

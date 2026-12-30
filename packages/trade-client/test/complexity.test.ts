@@ -46,6 +46,33 @@ function search(text: string) {
   return { rows, query: buildQuery(parsed.item, rows, { baseTypes, game: 'poe2' }) };
 }
 
+/** The stat fixture has no added weapon damage, so these supply it. */
+const weaponStats = new StatIndex(
+  parseStatGroups({
+    result: [
+      {
+        label: 'Explicit',
+        entries: [
+          {
+            id: 'explicit.stat_2223678961',
+            text: 'Adds # to # Chaos damage',
+            type: 'explicit',
+          },
+          { id: 'explicit.speed', text: '#% increased Attack Speed', type: 'explicit' },
+        ],
+      },
+    ],
+  }),
+  { game: 'poe2' },
+);
+
+function weapon(text: string) {
+  const parsed = parseItemText(text);
+  if (!parsed.ok) throw new Error(parsed.message);
+  const rows = buildPriceFilters(parsed.item, weaponStats);
+  return { rows, query: buildQuery(parsed.item, rows, { baseTypes, game: 'poe2' }) };
+}
+
 /** Answers like the live site: HTTP 400 for any search scoring over the limit. */
 function site(limit: number) {
   const sent: TradeQuery[] = [];
@@ -230,6 +257,212 @@ Item Level: 82
     expect(
       loosened.filter((row) => row.kind === 'stat' && row.selected && row.min === null),
     ).toMatchObject([{ label: '+39% to Fire Resistance' }]);
+  });
+
+  it('picks life and mana only from tier 1 to 3', () => {
+    const picked = (life: string, mana: string) =>
+      search(`Item Class: Gloves
+Rarity: Rare
+Ghoul Talons
+Noble Sabatons
+--------
+Armour: 98
+--------
+Item Level: 80
+--------
+${life}+90 to maximum Life
+${mana}+80 to maximum Mana
++36% to Fire Resistance
++24% to Cold Resistance`)
+        .rows.filter((row) => row.selected && row.kind === 'stat')
+        .map((row) => row.label);
+    const tier = (name: string, value: number) =>
+      `{ Prefix Modifier "${name}" (Tier: ${value}) — ${name} }\n`;
+    const [life, mana] = ['+90 to maximum Life', '+80 to maximum Mana'];
+    const fire = '+36% to Fire Resistance';
+    const cold = '+24% to Cold Resistance';
+
+    expect(picked(tier('Life', 3), tier('Mana', 1))).toEqual([life, mana, fire]);
+    expect(picked(tier('Life', 4), tier('Mana', 3))).toEqual([mana, fire, cold]);
+    expect(picked(tier('Life', 4), tier('Mana', 4))).toEqual([fire, cold]);
+    // A standard copy prints no tiers, so life still counts and mana comes last.
+    expect(picked('', '')).toEqual([life, fire, cold]);
+  });
+
+  it('totals added damage the way the trade site compares it', () => {
+    const { rows, query } = weapon(`Item Class: Daggers
+Rarity: Rare
+Doom Edge
+Dragonscale Boots
+--------
+Physical Damage: 26-46
+Chaos Damage: 167-287 (augmented)
+Critical Hit Chance: 15.00%
+Attacks per Second: 2.17 (augmented)
+--------
+Item Level: 82
+--------
+Adds 72 to 128 Chaos damage
+Adds 69 to 108 Chaos damage
+Adds 26 to 51 Chaos damage
+24% increased Attack Speed`);
+    // 36 physical and 227 chaos on average, at 2.17 attacks per second.
+    expect(rows.find((row) => row.property === 'dps')).toMatchObject({
+      value: 570.7,
+      selected: true,
+    });
+    const added = rows.filter((row) => row.label.startsWith('Adds'));
+    expect(added).toMatchObject([
+      { label: 'Adds 167 to 287 Chaos damage', value: 227, min: 227, selected: true },
+    ]);
+    const { query: fitted } = fitQuery(query, LIMIT);
+    expect(fitted.query.filters).toEqual({
+      equipment_filters: { filters: { dps: { min: 570.7 } } },
+    });
+    expect(fitted.query.stats[0]!.filters[0]).toEqual({
+      id: 'explicit.stat_2223678961',
+      value: { min: 227 },
+    });
+  });
+
+  it('keeps a modifier the player ticked ahead of the automatic ones', () => {
+    const parsed = parseItemText(`Item Class: Helmets
+Rarity: Rare
+Soul Crown
+Dragonscale Boots
+--------
+Energy Shield: 377 (augmented)
+--------
+Item Level: 82
+--------
+95% increased Energy Shield
+18% increased Rarity of Items found
++39% to Fire Resistance
++25 to Intelligence
++24 to maximum Mana`);
+    if (!parsed.ok) throw new Error(parsed.message);
+    const rows = buildPriceFilters(parsed.item, stats);
+    const mana = rows.find((row) => row.label === '+24 to maximum Mana')!;
+    expect(mana.selected).toBe(false);
+    const sent = (picked: boolean) => {
+      const ticked = rows.map((row) =>
+        row === mana ? { ...row, selected: true, picked } : row,
+      );
+      const query = buildQuery(parsed.item, ticked, { baseTypes, game: 'poe2' });
+      const { query: fitted } = fitQuery(query, LIMIT);
+      expect(fitted.query.filters).toHaveProperty('equipment_filters.filters.es');
+      return fitted.query.stats[0]!.filters.map((stat) => stat.id);
+    };
+    expect(sent(false)).not.toContain(mana.statId);
+    expect(sent(true)).toHaveLength(2);
+    expect(sent(true)[0]).toBe(mana.statId);
+  });
+
+  it('searches a ring by its damage, resistance and rarity ahead of leech and remnants', () => {
+    const entry = (text: string, index: number) => ({
+      id: `explicit.${index}`,
+      text,
+      type: 'explicit',
+    });
+    const ringStats = new StatIndex(
+      parseStatGroups({
+        result: [
+          {
+            label: 'Implicit',
+            entries: [
+              {
+                id: 'implicit.rarity',
+                text: '#% increased Rarity of Items found',
+                type: 'implicit',
+              },
+            ],
+          },
+          {
+            label: 'Explicit',
+            entries: [
+              'Adds # to # Lightning damage to Attacks',
+              '#% increased Chaos Damage',
+              'Remnants you create have #% increased effect',
+              '#% to Cold Resistance',
+              '#% increased Rarity of Items found',
+              'Leech #% of Physical Attack Damage as Mana',
+            ].map(entry),
+          },
+        ],
+      }),
+      { game: 'poe2' },
+    );
+    const text = `Item Class: Rings
+Rarity: Rare
+Kraken Band
+Gold Ring
+--------
+Item Level: 81
+--------
+12% increased Rarity of Items found (implicit)
+--------
+Adds 2 to 44 Lightning damage to Attacks
+39% increased Chaos Damage
+Remnants you create have 11% increased effect
++35% to Cold Resistance
+12% increased Rarity of Items found
+Leech 6.14% of Physical Attack Damage as Mana`;
+    const read = (copied: string) => {
+      const parsed = parseItemText(copied);
+      if (!parsed.ok) throw new Error(parsed.message);
+      return parsed.item;
+    };
+    let ring = read(text);
+    const index = new BaseTypeIndex([{ entries: [{ type: 'Gold Ring' }] }]);
+    const rows = buildPriceFilters(ring, ringStats);
+    const send = (filters: readonly SelectableFilter[]) => {
+      const { query } = fitQuery(
+        buildQuery(ring, filters, { baseTypes: index, game: 'poe2' }),
+        LIMIT,
+      );
+      expect(query.query.type).toBe('Gold Ring');
+      return query.query.stats[0]!.filters.map((stat) => stat.id);
+    };
+    const [added, damage, remnants, cold, rarity, leech] = [0, 1, 2, 3, 4, 5].map(
+      (id) => `explicit.${id}`,
+    );
+    expect(send(rows)).toEqual([damage, cold, added, rarity]);
+    // One more fits when ticked; after that the weakest makes way.
+    const tick = (...ids: (string | undefined)[]) =>
+      rows.map((row) =>
+        ids.includes(row.statId) ? { ...row, selected: true, picked: true } : row,
+      );
+    expect(send(tick(remnants))).toEqual([remnants, damage, cold, added, rarity]);
+    expect(send(tick(remnants, leech))).toEqual([leech, remnants, damage, cold, added]);
+    // They fill the space when the ring has fewer of the main modifiers.
+    ring = read(text.replace(/^.*(?:Cold|Lightning).*\n/gm, ''));
+    expect(send(buildPriceFilters(ring, ringStats))).toEqual([
+      damage,
+      rarity,
+      leech,
+      remnants,
+    ]);
+  });
+
+  it('picks the added damage of a unique weapon', () => {
+    const { rows } = weapon(`Item Class: Spears
+Rarity: Unique
+Test Spear
+Dragonscale Boots
+--------
+Physical Damage: 38-75
+Chaos Damage: 184-360 (augmented)
+Attacks per Second: 1.45
+--------
+Item Level: 82
+--------
+{ Unique Modifier }
+Adds 184(167-201) to 360(267-333) Chaos damage`);
+    expect(rows.find((row) => row.label.startsWith('Adds'))).toMatchObject({
+      label: 'Adds 184 to 360 Chaos damage',
+      value: 272,
+      selected: true,
+    });
   });
 
   it('keeps modifiers ahead of defences that were not rolled', () => {

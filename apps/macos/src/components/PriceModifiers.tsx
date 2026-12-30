@@ -186,7 +186,14 @@ export function PriceModifiers({
         )
           return { ...current, selected: false };
         if (current.key === row.key)
-          return { ...current, selected, min, max: current.exact ? min : current.max };
+          return {
+            ...current,
+            selected,
+            // Editing the value of a ticked row is not a new choice.
+            picked: (selected && (current.picked || !current.selected)) || undefined,
+            min,
+            max: current.exact ? min : current.max,
+          };
         if (
           selected &&
           row.key !== 'jewel:seed' &&

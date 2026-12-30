@@ -102,9 +102,15 @@ export class PriceCheckEngine {
         );
         if (choice) filters = setFilterChoice(filters, row.key, choice.id);
       }
-      filters = filters.map((row) =>
-        row.choices ? row : { ...row, selected: requested.has(row.key) },
-      );
+      filters = filters.map((row) => {
+        if (row.choices) return row;
+        const selected = requested.has(row.key);
+        return {
+          ...row,
+          selected,
+          picked: selected && (row.picked || !row.selected),
+        };
+      });
     }
     filters = filters.map((filter) => {
       const min = minimums?.[filter.key];

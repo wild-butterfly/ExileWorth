@@ -405,10 +405,9 @@ describe('PoE 2 trade client', () => {
     const sent = JSON.parse(
       calls.find((call) => call.url.includes('/search/'))?.body ?? '{}',
     );
-    expect(sent.query.type).toBeUndefined();
-    expect(sent.query.filters).toMatchObject({
-      type_filters: { filters: { category: { option: 'accessory.ring' } } },
-    });
+    // The base type costs less than the category, which leaves room for more modifiers.
+    expect(sent.query.type).toBe('Sapphire Ring');
+    expect(sent.query.filters?.type_filters?.filters.category).toBeUndefined();
     expect(sent.query.stats[0].filters.map((f: { id: string }) => f.id)).toContain(
       'explicit.stat_3299347043',
     );

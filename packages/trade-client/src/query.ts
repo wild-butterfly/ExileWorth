@@ -89,6 +89,8 @@ export interface SelectableFilter {
   /** Human-readable text as shown on the item. */
   readonly label: string;
   readonly selected: boolean;
+  /** Ticked by the player, so a search that must shrink keeps it first. */
+  readonly picked?: boolean;
   readonly value: number | null;
   readonly min: number | null;
   readonly max: number | null;
@@ -151,6 +153,20 @@ const PRESELECT_RULES: readonly PreselectRule[] = [
 ];
 
 const MAX_PRESELECTED = 3;
+/**
+ * Jewellery has no totals to search, so more of its modifiers fit the limit.
+ * Five would too, but that many exact rolls rarely match any listing.
+ */
+const MAX_JEWELLERY = 4;
+
+/** What PoE 2 rings, amulets and belts are bought for, best first. */
+const JEWELLERY_RULES: readonly PreselectRule[] = [
+  { pattern: /^\d+% increased (?:\w+ ){0,2}Damage\b(?! taken)/i, weight: 80 },
+  { pattern: /^\+\d+% to .*Resistances?$/i, weight: 78 },
+  // Welcome on a good ring, but never the reason to buy one.
+  { pattern: /^Leech(?:es)? [\d.]+% of .* as (?:Life|Mana)$/i, weight: 16 },
+  { pattern: /^Remnants\b/i, weight: 15 },
+];
 
 /**
  * PoE 2 buyers pay for item rarity on any gear: more than for a single
@@ -159,7 +175,16 @@ const MAX_PRESELECTED = 3;
 const RARITY_WEIGHT = 55;
 const RARITY = /^\d+(?:\.\d+)?% increased Rarity of Items found$/i;
 
-/** Above maximum Mana, below every resistance. */
+/**
+ * Life and mana sell an item only at tiers 1 to 3. A lower roll is usually
+ * filler on an item bought for its other modifiers.
+ */
+const LIFE_OR_MANA = /^[+-]?\d+ to maximum (Life|Mana)$/i;
+const LOWEST_POOL_TIER = 3;
+/** Above a single resistance, below item rarity. */
+const HIGH_MANA_WEIGHT = 52;
+
+/** Above Mana of unknown tier, below every resistance. */
 const ATTRIBUTE_WEIGHT = 30;
 const ATTRIBUTE =
   /^[+-]?\d+ to (?:all Attributes|(?:Strength|Dexterity|Intelligence)(?: and (?:Strength|Dexterity|Intelligence))?)$/i;
@@ -171,6 +196,16 @@ const DEFENCE_ROLL = new RegExp(
   `^(?:[+-]?\\d+ to|\\d+(?:\\.\\d+)?% increased) ${DEFENCE}(?:(?:, | and )${DEFENCE})*$`,
   'i',
 );
+
+/** "Adds 72 to 128 Chaos damage", in any damage type and to any target. */
+const ADDED_DAMAGE = /^Adds (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?) (.*\bDamage\b.*)$/i;
+/** Added damage makes gear, so only life, gem levels and big multipliers beat it. */
+const ADDED_DAMAGE_WEIGHT = 75;
+/** Puts a unique's added damage ahead of how well its other modifiers rolled. */
+const UNIQUE_DAMAGE_BONUS = 600;
+/** A roll that raises the damage per second a weapon is compared on. */
+const DAMAGE_ROLL =
+  /^(?:Adds [\d.]+ to [\d.]+ \w+ Damage|\d+% increased (?:\w+ Damage|Attack Speed))$/i;
 
 /** Whether the item prints the totals its local defence rolls feed into. */
 function printsDefences(item: ParsedItem): boolean {
@@ -299,6 +334,7 @@ const DEFAULT_TOTALS = new Set<PropertyFilterId>([
   'spirit',
 ]);
 
+const DAMAGE_TOTALS = new Set<PropertyFilterId>(['pdps', 'edps', 'dps']);
 const DEFENCE_TOTALS = new Set<PropertyFilterId>(['ar', 'ev', 'es', 'ward']);
 
 function propertyFilters(item: ParsedItem, game: Game): SelectableFilter[] {
@@ -307,10 +343,11 @@ function propertyFilters(item: ParsedItem, game: Game): SelectableFilter[] {
   const properties = item.properties ?? {};
   // Rolled defences are part of what the item sells for, so their total
   // speaks for those rolls. A plain base's defences say much less.
-  const rolledDefences =
+  const rolled = (pattern: RegExp) =>
     (item.rarity === 'rare' || item.rarity === 'magic') &&
-    printsDefences(item) &&
-    item.modifiers.some((mod) => mod.type !== 'rune' && DEFENCE_ROLL.test(mod.text));
+    item.modifiers.some((mod) => mod.type !== 'rune' && pattern.test(mod.text));
+  const rolledDefences = printsDefences(item) && rolled(DEFENCE_ROLL);
+  const rolledDamage = rolled(DAMAGE_ROLL);
   return PROPERTY_ROWS.flatMap((row) => {
     if (game !== 'poe2' && (row.id === 'spirit' || row.id === 'total_augment_sockets'))
       return [];
@@ -332,7 +369,11 @@ function propertyFilters(item: ParsedItem, game: Game): SelectableFilter[] {
         value,
         min: value,
         max: null,
-        weight: rolledDefences && DEFENCE_TOTALS.has(row.id) ? 100 : 0,
+        weight:
+          (rolledDefences && DEFENCE_TOTALS.has(row.id)) ||
+          (rolledDamage && DAMAGE_TOTALS.has(row.id))
+            ? 100
+            : 0,
       },
     ];
   });
@@ -489,6 +530,16 @@ function baseFilters(item: ParsedItem, game: Game): SelectableFilter[] {
   return [...rows, ...conditionRows(item, game), ...optional];
 }
 
+/** PoE 2 rings, amulets and belts other than uniques, which have rules of their own. */
+function isJewellery(item: ParsedItem, game: Game): boolean {
+  return (
+    game === 'poe2' &&
+    item.kind === 'equipment' &&
+    item.rarity !== 'unique' &&
+    !!knownTradeCategory(game, item.itemClass, item.baseType)?.startsWith('accessory.')
+  );
+}
+
 /** Whether this item's modifiers should resolve to the "(Local)" stats. */
 function usesLocalStats(item: ParsedItem): boolean {
   if (item.kind !== 'equipment') return false;
@@ -530,6 +581,38 @@ function preselectWeight(
     (tier === 1 ? 65 : tier === 2 ? 30 : 0) +
     Math.round(quality * 25)
   );
+}
+
+/** The preselect weight on rare and magic items, given what else they print. */
+function rareWeight(
+  modifier: Modifier,
+  game: Game,
+  defences: boolean,
+  jewel: boolean,
+  jewellery: boolean,
+  values: readonly number[],
+): number {
+  const { text } = modifier;
+  if (jewellery) {
+    // Every ring of the same base has the implicit, so it says little.
+    if (modifier.type === 'implicit') return Math.min(10, preselectWeight(modifier));
+    const rule = JEWELLERY_RULES.find(({ pattern }) => pattern.test(text));
+    if (rule) return rule.weight;
+  }
+  if (defences && DEFENCE_ROLL.test(text)) return 0;
+  if (defences && ATTRIBUTE.test(text)) return ATTRIBUTE_WEIGHT;
+  if (!jewel) {
+    if (ADDED_DAMAGE.test(text)) return ADDED_DAMAGE_WEIGHT;
+    if (game === 'poe2' && RARITY.test(text)) return RARITY_WEIGHT;
+    // Only the advanced item text prints tiers; without one, the usual rule stands.
+    const pool = LIFE_OR_MANA.exec(text)?.[1]?.toLowerCase();
+    const tier = modifier.annotation?.tier;
+    if (pool && tier !== undefined) {
+      if (tier > LOWEST_POOL_TIER) return 0;
+      if (pool === 'mana') return HIGH_MANA_WEIGHT;
+    }
+  }
+  return preselectWeight(modifier, jewel, values);
 }
 
 // Prefer high rolls within a known range. With a plain copy, prioritise
@@ -598,6 +681,7 @@ export function buildFilters(
     knownTradeCategory(game, item.itemClass, item.baseType) === 'map.tablet';
   const local = usesLocalStats(item);
   const defences = printsDefences(item);
+  const jewellery = preselectAllowed && isJewellery(item, game);
   const staff =
     game === 'poe2' &&
     item.kind === 'equipment' &&
@@ -627,6 +711,8 @@ export function buildFilters(
     attackSpeed: boolean;
     label: string;
     value: number | null;
+    /** Set on added damage, which one row can total over several modifiers. */
+    damage?: { low: number; high: number; rolls: number };
     weight: number;
     option?: number;
     equivalentOptions?: readonly number[];
@@ -701,6 +787,22 @@ export function buildFilters(
     }
     if (tablet && (match.id === usesStat || /uses? remaining/i.test(modifier.text)))
       return;
+    // The trade site compares the average of an added damage roll, and the sum
+    // when an item has several of the same kind, so they share one row.
+    const added = match.values.length === 2 ? ADDED_DAMAGE.exec(modifier.text) : null;
+    const damage = added && { low: Number(added[1]), high: Number(added[2]), rolls: 1 };
+    const same =
+      damage && candidates.find((row) => row.damage && row.statId === match.id);
+    if (damage && same?.damage) {
+      damage.low += same.damage.low;
+      damage.high += same.damage.high;
+      damage.rolls += same.damage.rolls;
+      same.damage = damage;
+      same.label = `Adds ${damage.low} to ${damage.high} ${added![3]}`;
+      same.value = (damage.low + damage.high) / 2;
+      same.tooltip = `Total of ${damage.rolls} modifiers. The trade site compares the average.`;
+      return;
+    }
     const variant = uniqueJewel
       ? jewelVariant(item.baseType, modifier.text, match)
       : undefined;
@@ -716,7 +818,8 @@ export function buildFilters(
       attackSpeed,
       ...(match.inverted ? { inverted: true } : {}),
       label: modifier.text.replace(/\s+/g, ' '),
-      value: match.values[0] ?? null,
+      value: damage ? (damage.low + damage.high) / 2 : (match.values[0] ?? null),
+      ...(damage ? { damage } : {}),
       ...(match.values.length === 0 &&
       /^(?:Map|Area) contains \d+ additional /i.test(modifier.text)
         ? { tooltip: 'Trade checks for this modifier without a minimum count.' }
@@ -729,22 +832,20 @@ export function buildFilters(
                 ? ' (' + modifier.range.min + '–' + modifier.range.max + ')'
                 : ''),
           }
-        : unique && modifier.range
-          ? { tooltip: 'Roll range ' + modifier.range.min + '–' + modifier.range.max }
-          : {}),
+        : damage
+          ? { tooltip: 'The trade site compares the average of the two numbers.' }
+          : unique && modifier.range
+            ? { tooltip: 'Roll range ' + modifier.range.min + '–' + modifier.range.max }
+            : {}),
       // PoE 2 runes and soul cores are socketed by the player and can be
       // swapped at will, so they never argue for a search on their own.
       weight:
         unique && match.option === undefined
-          ? uniqueWeight(modifier, match.values)
+          ? damage && !uniqueJewel
+            ? uniqueWeight(modifier, [damage.low]) && UNIQUE_DAMAGE_BONUS
+            : uniqueWeight(modifier, match.values)
           : preselectAllowed && !(game === 'poe2' && modifier.type === 'rune')
-            ? defences && DEFENCE_ROLL.test(modifier.text)
-              ? 0
-              : (defences && ATTRIBUTE.test(modifier.text) ? ATTRIBUTE_WEIGHT : 0) ||
-                preselectWeight(modifier, jewel, match.values) ||
-                (game === 'poe2' && !jewel && RARITY.test(modifier.text)
-                  ? RARITY_WEIGHT
-                  : 0)
+            ? rareWeight(modifier, game, defences, jewel, jewellery, match.values)
             : 0,
       ...(uniqueJewel && match.equivalentOptions
         ? { equivalentOptions: match.equivalentOptions }
@@ -771,7 +872,7 @@ export function buildFilters(
     [...candidates]
       .filter((candidate) => !candidate.required && candidate.weight > 0)
       .sort((a, b) => b.weight - a.weight)
-      .slice(0, MAX_PRESELECTED)
+      .slice(0, jewellery ? MAX_JEWELLERY : MAX_PRESELECTED)
       .map((candidate) => candidate.key),
   );
 
@@ -929,7 +1030,7 @@ export function buildQuery(
     item.kind === 'equipment' &&
     item.rarity === 'unique' &&
     /^Jewels?$/i.test(item.itemClass);
-  const ranked: { stat: StatFilter; weight: number }[] = [];
+  const ranked: { stat: StatFilter; weight: number; picked: boolean }[] = [];
   const alternatives: TradeQuery['query']['stats'][number][] = [];
   for (const filter of filters) {
     if (
@@ -971,12 +1072,22 @@ export function buildQuery(
         value: { min: 1 },
         filters: filter.equivalentOptions.map(entry),
       });
-    } else ranked.push({ stat: entry(filter.option), weight: filter.weight });
+    } else
+      ranked.push({
+        stat: entry(filter.option),
+        weight: filter.weight,
+        picked: filter.picked ?? false,
+      });
   }
-  // A search over the trade site's limit loses its last modifiers. A leading
-  // defence total leaves room for few, so the strongest go first.
+  // A search over the trade site's limit loses its last modifiers, so those the
+  // player ticked go first. The strongest follow where few fit: beside a
+  // leading total, and on jewellery, which is searched on more of them.
   const total = leadingTotal(filters);
-  if (total) ranked.sort((a, b) => b.weight - a.weight);
+  const strongestFirst = !!total || isJewellery(item, options.game ?? 'poe1');
+  ranked.sort(
+    (a, b) =>
+      Number(b.picked) - Number(a.picked) || (strongestFirst ? b.weight - a.weight : 0),
+  );
   const stats = ranked.map(({ stat }) => stat);
 
   const game = options.game ?? 'poe1';
@@ -1080,8 +1191,9 @@ export function buildQuery(
 }
 
 /**
- * The rolled defence to search ahead of the modifiers. One is enough: on the
- * same base type, armour, evasion and energy shield rise together.
+ * The rolled defence or damage total to search ahead of the modifiers. One is
+ * enough: on the same base type, armour, evasion and energy shield rise
+ * together, and the highest damage total includes the others.
  */
 function leadingTotal(filters: readonly SelectableFilter[]): string | undefined {
   return filters
