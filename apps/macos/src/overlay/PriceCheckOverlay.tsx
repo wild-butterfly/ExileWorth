@@ -14,6 +14,8 @@ import { parseItemText } from '@vaaluation/item-parser';
 import { gameLabel, itemStateSuffix } from '@vaaluation/shared-types';
 import type { Game, ListingStatus, ParsedItem } from '@vaaluation/shared-types';
 import type {
+  ComparedListing,
+  OtherModifier,
   PriceDistribution,
   PriceWarning,
   PricedListing,
@@ -23,6 +25,8 @@ import type {
 import {
   buildPriceFilters,
   buildQuery,
+  compareListings,
+  otherModifiers,
   detectPriceWarnings,
   limitWarnings,
   distribution,
@@ -59,6 +63,7 @@ import { onHotkey, onItemCopied, type ItemCopiedPayload } from '../native/VLEven
 import { useTradeCooldown } from '../hooks/useTradeCooldown';
 import { PriceModifiers } from '../components/PriceModifiers';
 import { ExchangePriceCard } from '../components/ExchangePriceCard';
+import { AlsoHas, ClosestMatches } from '../components/ListingMatches';
 import { SellersMenu } from '../components/SellersMenu';
 
 type SearchState =
@@ -69,7 +74,13 @@ type SearchState =
       status: 'done';
       total: number;
       queryId: string;
-      listings: PricedListing[];
+      listings: ComparedListing[];
+      /** The same listings in the trade site's price order. */
+      loaded: PricedListing[];
+      others: OtherModifier[];
+      /** Ids the search found but has not loaded. */
+      rest: string[];
+      checked: number;
       spread: PriceDistribution | null;
       warnings: PriceWarning[];
     }
@@ -239,6 +250,7 @@ export function PriceCheckOverlay({
   const [footerHeight, setFooterHeight] = useState(0);
   const [validMinimums, setValidMinimums] = useState(true);
   const [dirty, setDirty] = useState(false);
+  const [more, setMore] = useState<'ready' | 'loading' | 'failed'>('ready');
 
   // Ask the native panel for the natural height, while keeping the footer
   // outside the scrolling region. If the panel reaches its native height
@@ -408,22 +420,26 @@ export function PriceCheckOverlay({
           check,
         );
         if (revision !== searchRevision.current) return;
-        const publish = (entries: typeof first) => {
-          const listings = toPricedListings(entries);
+        const others = otherModifiers(item, applied, search.omitted);
+        const publish = (entries: typeof first, checked: number) => {
+          const loaded = toPricedListings(entries);
+          const listings = compareListings(loaded, others);
           setState({
             status: 'done',
             total: search.total,
             queryId: search.id,
             listings,
-            spread: distribution(listings),
-            warnings: [
-              ...limitWarnings(search, applied),
-              ...detectPriceWarnings(listings),
-            ],
+            loaded,
+            others,
+            rest: search.result.slice(checked),
+            checked: Math.min(checked, search.result.length),
+            spread: distribution(loaded),
+            warnings: [...limitWarnings(search, applied), ...detectPriceWarnings(loaded)],
           });
         };
         setDirty(false);
-        publish(first);
+        setMore('ready');
+        publish(first, 10);
         // The first ten offers are usable immediately. An optional second
         // page must never replace them with an error or a stale result.
         if (search.result.length > 10 && client.canFetchExtraPage()) {
@@ -431,7 +447,7 @@ export function PriceCheckOverlay({
             .fetchListings(search.result.slice(10, 20), search.id, true)
             .catch(() => []);
           if (revision === searchRevision.current && second.length)
-            publish([...first, ...second]);
+            publish([...first, ...second], 20);
         }
       } catch (cause: unknown) {
         if (revision !== searchRevision.current) return;
@@ -467,6 +483,33 @@ export function PriceCheckOverlay({
     setDirty(true);
   };
 
+  /** Loads the next listings of the finished search, to compare them too. */
+  const checkMore = async () => {
+    if (state.status !== 'done' || state.rest.length === 0) return;
+    const revision = searchRevision.current;
+    setMore('loading');
+    try {
+      const page = await getTradeClient(game).fetchListings(
+        state.rest.slice(0, 10),
+        state.queryId,
+        true,
+      );
+      if (revision !== searchRevision.current) return;
+      const loaded = [...state.loaded, ...toPricedListings(page)];
+      setState({
+        ...state,
+        loaded,
+        listings: compareListings(loaded, state.others),
+        spread: distribution(loaded),
+        rest: state.rest.slice(10),
+        checked: state.checked + Math.min(10, state.rest.length),
+      });
+      setMore('ready');
+    } catch {
+      if (revision === searchRevision.current) setMore('failed');
+    }
+  };
+
   const spread = state.status === 'done' ? state.spread : null;
   /** Chaos in PoE 1, exalted in PoE 2: the unit big prices are restated from. */
   const base = gameProfile(game).baseCurrency;
@@ -499,7 +542,8 @@ export function PriceCheckOverlay({
   }, [league, spread, game, base]);
 
   /**
-   * The listings, in the order the trade site itself would show them.
+   * The listings, in the order the trade site itself would show them, after
+   * those that share the item's other modifiers.
    *
    * The search asks for `price: asc` and the API returns the hashes already
    * ordered, so the rows arrive cheapest first — across currencies, converted
@@ -509,6 +553,7 @@ export function PriceCheckOverlay({
    * first paint and then jumped.
    */
   const rows = state.status === 'done' ? state.listings : [];
+  const others = state.status === 'done' ? state.others.length : 0;
 
   /**
    * The currency the panel quotes in: the largest one the median is worth at
@@ -752,6 +797,16 @@ export function PriceCheckOverlay({
           one keypress. */}
         {rows.length > 0 || state.status === 'searching' ? (
           <View style={styles.table}>
+            {state.status === 'done' && !dirty ? (
+              <ClosestMatches
+                listings={state.listings}
+                others={state.others}
+                checked={state.checked}
+                total={state.total}
+                more={state.rest.length ? more : null}
+                onMore={() => void checkMore()}
+              />
+            ) : null}
             <View style={styles.tableHead}>
               <Text style={[styles.headCell, styles.colPrice]}>Price</Text>
               <Text style={[styles.headCell, styles.colIlvl]}>iLvl</Text>
@@ -764,7 +819,10 @@ export function PriceCheckOverlay({
               show — and making the headline median look wrong against them. */}
             <ScrollView
               key={state.status === 'done' ? state.queryId : 'idle'}
-              style={styles.tableBody}
+              style={[
+                styles.tableBody,
+                rows.some((row) => row.also.length) && styles.tableBodyCompared,
+              ]}
               nestedScrollEnabled
             >
               {rows.length === 0 ? (
@@ -776,35 +834,40 @@ export function PriceCheckOverlay({
                 </View>
               ) : null}
               {rows.map((listing) => (
-                <View key={listing.id} style={styles.tableRow}>
-                  <Text style={[styles.cellPrice, styles.colPrice]} numberOfLines={1}>
-                    {round(listing.amount)}
-                    <Text style={styles.cellUnit}>
-                      {' '}
-                      {shortCurrency(listing.currency)}
+                <View key={listing.id}>
+                  <View style={styles.tableRow}>
+                    <Text style={[styles.cellPrice, styles.colPrice]} numberOfLines={1}>
+                      {round(listing.amount)}
+                      <Text style={styles.cellUnit}>
+                        {' '}
+                        {shortCurrency(listing.currency)}
+                      </Text>
                     </Text>
-                  </Text>
-                  <Text style={[styles.cell, styles.colIlvl]}>{listing.ilvl ?? '—'}</Text>
-                  <View style={[styles.colAccount, styles.accountCell]}>
-                    {/* Presence decides whether a whisper gets answered, so it
+                    <Text style={[styles.cell, styles.colIlvl]}>
+                      {listing.ilvl ?? '—'}
+                    </Text>
+                    <View style={[styles.colAccount, styles.accountCell]}>
+                      {/* Presence decides whether a whisper gets answered, so it
                       earns a place next to the name rather than a legend. */}
-                    <View
-                      style={[
-                        styles.presence,
-                        listing.presence === 'online'
-                          ? styles.presenceOnline
-                          : listing.presence === 'afk'
-                            ? styles.presenceAfk
-                            : styles.presenceOffline,
-                      ]}
-                    />
-                    <Text style={styles.cell} numberOfLines={1}>
-                      {listing.accountName}
+                      <View
+                        style={[
+                          styles.presence,
+                          listing.presence === 'online'
+                            ? styles.presenceOnline
+                            : listing.presence === 'afk'
+                              ? styles.presenceAfk
+                              : styles.presenceOffline,
+                        ]}
+                      />
+                      <Text style={styles.cell} numberOfLines={1}>
+                        {listing.accountName}
+                      </Text>
+                    </View>
+                    <Text style={[styles.cellAge, styles.colAge]}>
+                      {listingAge(listing.indexed)}
                     </Text>
                   </View>
-                  <Text style={[styles.cellAge, styles.colAge]}>
-                    {listingAge(listing.indexed)}
-                  </Text>
+                  <AlsoHas listing={listing} of={others} />
                 </View>
               ))}
             </ScrollView>
@@ -962,6 +1025,8 @@ function makeStyles(theme: Theme) {
     // Five rows before scrolling. The modifiers share the panel now, so the
     // table gives up a row rather than pushing them off the bottom.
     tableBody: { maxHeight: 5 * 21 },
+    // Room for the line naming the other modifiers a listing has.
+    tableBodyCompared: { maxHeight: 5 * 37 },
     // Holds the table open at a steady size while the search runs.
     tablePending: { height: 5 * 21, alignItems: 'center', justifyContent: 'center' },
     tableRow: {

@@ -1,4 +1,4 @@
-import type { FetchResult } from './types';
+import type { FetchResult, ListingRoll } from './types';
 
 /**
  * Summarizes a page of listings.
@@ -19,6 +19,7 @@ export interface PricedListing {
   /** Item level, where the listing reports one. */
   readonly ilvl?: number | undefined;
   readonly whisper?: string | undefined;
+  readonly rolls?: readonly ListingRoll[];
 }
 
 export function toPricedListings(results: readonly FetchResult[]): PricedListing[] {
@@ -37,6 +38,7 @@ export function toPricedListings(results: readonly FetchResult[]): PricedListing
       indexed: result.listing.indexed,
       ilvl: result.item.ilvl,
       whisper: result.listing.whisper,
+      ...(result.item.rolls ? { rolls: result.item.rolls } : {}),
     });
   }
   return listings;

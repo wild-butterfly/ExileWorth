@@ -195,7 +195,7 @@ const RARITY = /^\d+(?:\.\d+)?% increased Rarity of Items found$/i;
  * Life and mana sell an item only at tiers 1 to 3. A lower roll is usually
  * filler on an item bought for its other modifiers.
  */
-const LIFE_OR_MANA = /^[+-]?\d+ to maximum (Life|Mana)$/i;
+export const LIFE_OR_MANA = /^[+-]?\d+ to maximum (Life|Mana)$/i;
 const LOWEST_POOL_TIER = 3;
 /** Above a single resistance, below item rarity. */
 const HIGH_MANA_WEIGHT = 52;
@@ -208,13 +208,13 @@ const ATTRIBUTE =
 const DEFENCE =
   '(?:Armour|Evasion(?: Rating)?|(?:maximum )?Energy Shield|(?:Runic )?Ward)';
 /** A roll that only raises defences the item already prints as totals. */
-const DEFENCE_ROLL = new RegExp(
+export const DEFENCE_ROLL = new RegExp(
   `^(?:[+-]?\\d+ to|\\d+(?:\\.\\d+)?% increased) ${DEFENCE}(?:(?:, | and )${DEFENCE})*$`,
   'i',
 );
 
 /** "Adds 72 to 128 Chaos damage", in any damage type and to any target. */
-const ADDED_DAMAGE = /^Adds (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?) (.*\bDamage\b.*)$/i;
+export const ADDED_DAMAGE = /^Adds (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?) (.*\bDamage\b.*)$/i;
 /** Added damage makes gear, so only life, gem levels and big multipliers beat it. */
 const ADDED_DAMAGE_WEIGHT = 75;
 /** Puts a unique's added damage ahead of how well its other modifiers rolled. */

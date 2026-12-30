@@ -410,6 +410,102 @@ describe('Mac overlay trade cooldowns', () => {
     mockTrade = undefined;
     jest.useRealTimers();
   });
+  it('marks listings with the modifiers it did not search and checks more on request', async () => {
+    const ids = Array.from({ length: 25 }, (_, i) => String(i));
+    const mods = ['Life', 'Mana', 'Armour', 'Evasion', 'Strength', 'Dexterity'];
+    const reply = (body: unknown) => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      text: async () => JSON.stringify(body),
+    });
+    let offline = false;
+    const client = new TradeClient({
+      game: 'poe2',
+      userAgent: 'test',
+      fetch: async (url) => {
+        const path = url.split('?')[0]!;
+        if (path.endsWith('/data/stats'))
+          return reply({
+            result: [
+              {
+                label: 'Explicit',
+                entries: mods.map((name, i) => ({
+                  id: `explicit.stat_${i}`,
+                  text: `# to ${name}`,
+                  type: 'explicit',
+                })),
+              },
+            ],
+          });
+        if (path.endsWith('/data/items'))
+          return reply({ result: [{ entries: [{ type: 'Gold Ring' }] }] });
+        if (path.includes('/search/'))
+          return reply({ id: 'ring', result: ids, total: 25 });
+        if (!path.includes('/fetch/')) return reply({ result: [] });
+        if (offline) throw new Error('offline');
+        return reply({
+          result: path
+            .split('/')
+            .pop()!
+            .split(',')
+            .map((id) => ({
+              id,
+              // Only the last page holds a listing with the item's Strength.
+              item:
+                id === '24'
+                  ? {
+                      explicitMods: [
+                        { hash: 'stat.explicit.stat_4', description: '+33 to Strength' },
+                      ],
+                    }
+                  : {},
+              listing: {
+                account: { name: `Seller${id}` },
+                price: { amount: 10 + Number(id), currency: 'divine' },
+              },
+            })),
+        });
+      },
+    });
+    mockTrade = client;
+    await act(async () => {
+      tree = renderer.create(<Overlay game="poe2" status="securable" />);
+    });
+    await act(async () => {
+      mockCopy.handler!({
+        text: 'Item Class: Rings\nRarity: Rare\nTest Loop\nGold Ring\n--------\nItem Level: 82\n--------\n+30 to Strength',
+        persistent: false,
+        game: 'poe2',
+        switched: false,
+      });
+    });
+    await flush();
+    expect(screenText(tree)).toContain('None of the 20 checked has Strength.');
+    const press = async () => {
+      const button = tree.root.findAll(
+        (node) =>
+          String(node.props.accessibilityLabel).startsWith('Check more listings') &&
+          node.props.onPress,
+      )[0]!;
+      await act(async () => button.props.onPress());
+      await flush();
+    };
+    offline = true;
+    await press();
+    expect(screenText(tree)).toContain('Could not load more.');
+    expect(screenText(tree)).toContain('Seller0');
+    offline = false;
+    await press();
+    expect(screenText(tree)).toContain('Closest matches: 34 divine');
+    expect(screenText(tree)).toContain('✓ Strength 33');
+    // Every listing found has been checked, and the closest one leads.
+    expect(screenText(tree)).not.toContain('Check more');
+    expect(screenText(tree).indexOf('Seller24')).toBeLessThan(
+      screenText(tree).indexOf('Seller0'),
+    );
+  });
+
   it('keeps the first offers visible while the optional second page stalls and fails', async () => {
     let finish!: () => void;
     const stalled = new Promise<void>((resolve) => {

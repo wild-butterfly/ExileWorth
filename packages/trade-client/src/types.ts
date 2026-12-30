@@ -68,6 +68,13 @@ export interface FetchResultItem {
   readonly ilvl?: number;
   readonly corrupted?: boolean;
   readonly identified?: boolean;
+  readonly rolls?: readonly ListingRoll[];
+}
+
+/** One rolled modifier of a listed item, by its stat number. */
+export interface ListingRoll {
+  readonly stat: string;
+  readonly value: number;
 }
 
 export interface FetchResult {
