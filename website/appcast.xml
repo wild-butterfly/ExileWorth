@@ -6,15 +6,15 @@
     <description>Signed, notarized updates for ExileWorth on macOS. Sparkle reads this feed; Windows updates come from GitHub releases.</description>
     <language>en</language>
     <item>
-      <title>ExileWorth 0.1.35</title>
-      <link>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.35-macos</link>
-      <pubDate>Thu, 24 Dec 2026 08:04:02 GMT</pubDate>
-      <sparkle:version>35</sparkle:version>
-      <sparkle:shortVersionString>0.1.35</sparkle:shortVersionString>
+      <title>ExileWorth 0.1.36</title>
+      <link>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.36-macos</link>
+      <pubDate>Wed, 30 Dec 2026 10:59:54 GMT</pubDate>
+      <sparkle:version>36</sparkle:version>
+      <sparkle:shortVersionString>0.1.36</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.35-macos</sparkle:fullReleaseNotesLink>
-      <description><![CDATA[<p>PoE 2 tablet price checks now match the tablet type and exact number of remaining uses. Open ⚙ Item filters to change the type on non-unique tablets, enter a missing count or untick Uses remaining to compare all counts.</p><p>Waystone searches match the tier, up to three farming bonuses, extra monster damage and ground effects. Jewel searches prioritize strong rolls and distinguish unique variants. Untick the exact seed to compare other seeds for the same figure.</p><p>Supported omens, uncut gems and eligible support gems now use completed Currency Exchange trades in your league when available. Hourly averages can differ from current orders. If there is no usable completed price, the app can fall back to bulk offers or trade listings.</p><p>While ExileWorth is running in the background, opening Steam or launching Path of Exile can restore the main window. Enable Open at login on Mac or Start with Windows to keep ExileWorth available after signing in.</p><p>On Mac, the Runeshape guide now keeps the instructions next to the screenshot when space allows. Go to Settings → Help → Report an issue to send feedback on GitHub.</p><p>Thanks to the players who reported the tablet matching issue and helped test these improvements.</p>]]></description>
-      <enclosure url="https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.35-macos/ExileWorth-0.1.35-macOS.zip" length="25990390" type="application/octet-stream" sparkle:edSignature="w6fN+MsmIdtZ5sJokTRdLX8+EbkKmmhOlDldRnBAOtBcRixt0Ps4eVAgq3xUZhsqWziaTdG8iLcOSA8j2WAnDw=="/>
+      <sparkle:fullReleaseNotesLink>https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.36-macos</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<p>The official trade site now limits how complex a search can be. In PoE 1 and PoE 2, searches with more than about three or four modifiers were rejected with “Query is too complex”. This update makes price checks work within that limit.</p><p><strong>Searches that fit.</strong> ExileWorth searches the most valuable modifiers first and tells you which filters it left out. It then checks up to 40 listings for the modifiers that didn’t fit, puts the closest matches first and names what each one is missing. Choose <strong>Check more</strong> to compare another ten.</p><p><strong>Better modifiers ticked for you.</strong> On rare and magic gear, tier 1 to 3 rolls go first, along with item rarity and attack speed. Resistances and added damage lead on rings; skill levels, item rarity and Spirit lead on amulets. You can still tick, untick or edit any modifier.</p><p><strong>Waystones</strong> search by tier, Pack Size, Monster Effectiveness, Item Rarity, Monster Rarity and Waystone Drop Chance instead of their dangerous modifiers.</p><p><strong>Inscribed Ultimatums</strong> match the trial hint, number of trials and area level. <strong>Djinn Barya</strong> match the number of trials and area level.</p><p><strong>Exchange prices</strong> for omens, currency and similar items can be shown in Exalted, Chaos or Divine Orbs. ExileWorth remembers your choice. PoE 1 offers Chaos and Divine.</p><p>If there are no matches, untick a modifier or lower its minimum, then search again. Total Resistance and Total Attributes can stand in for several separate rolls.</p>]]></description>
+      <enclosure url="https://github.com/wild-butterfly/ExileWorth/releases/download/v0.1.36-macos/ExileWorth-0.1.36-macOS.zip" length="26021483" type="application/octet-stream" sparkle:edSignature="ZkwtD/YSRDflTEeYnLv5I0fsVN5daYuURJMmmYr3H/bM4mphZVsCGtRaIiWjFmvqI61O/eAwuT327XJl5d0BCw=="/>
     </item>
   </channel>
 </rss>

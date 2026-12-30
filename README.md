@@ -50,7 +50,8 @@ For identified uniques, ExileWorth selects numeric rolls, prioritizing up to thr
 
 ## What’s new
 
-- **PoE 2 tablet searches** — Price checks match the tablet type and exact uses remaining. Open ⚙ Item filters to edit the count or untick it to compare all counts. See the release notes for [Windows 0.1.48](https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.48) and [macOS 0.1.35](https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.35-macos).
+- **Price checks that fit the trade site’s new search limit** — The official trade site now rejects searches with too many filters. ExileWorth searches the most valuable modifiers first, then compares up to 40 listings with the rest. Waystones, Inscribed Ultimatums and Djinn Barya have their own searches. See the release notes for [Windows 0.1.49](https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.49) and [macOS 0.1.36](https://github.com/wild-butterfly/ExileWorth/releases/tag/v0.1.36-macos).
+- **PoE 2 tablet searches** — Price checks match the tablet type and exact uses remaining. Open ⚙ Item filters to edit the count or untick it to compare all counts.
 
 - **[Faster price checks and editable filters](https://wild-butterfly.github.io/ExileWorth/guides/price-check/#compare)** — Match rarity, adjust item level and unique rolls, or check another item while the trade site responds.
 - **[PoE 2 Expedition price checker](https://wild-butterfly.github.io/ExileWorth/guides/poe2-expedition-price-checker/)** — Scan Runeshape Combinations and compare runes, Expedition Sagas, currency stacks and gems by total value in Exalted Orbs. Open a pinned check with **Control + Option + E** on Mac or **Ctrl + Alt + E** on Windows.
