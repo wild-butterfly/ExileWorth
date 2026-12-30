@@ -10,12 +10,15 @@ import { TradeError } from './types';
  * GGG scores every search and rejects costly ones with HTTP 400 "Query is too
  * complex". The scores are undocumented. These were measured on 2026-12-30
  * from the `complexity` the PoE 2 search returns: 50 is accepted and 55 is
- * not, on both games. Opening a filter section costs more than adding to an open one.
+ * not, on both games. A stat group costs 10 even when it is empty.
  */
-const BASE_COST = 20;
+const BASE_COST = 10;
 const IDENTITY_COST = 5;
+const STAT_GROUP_COST = 10;
 const STAT_COST = 5;
-const SECTION_COST = 10;
+/** Once, for having any filter section at all. */
+const FILTERS_COST = 5;
+const SECTION_COST = 5;
 const FILTER_COST = 5;
 
 export const COMPLEXITY_LIMIT = 50;
@@ -37,14 +40,15 @@ export function queryComplexity(query: TradeQuery): number {
   const { name, type, term } = query.query;
   const identities = [name, type, term].filter(Boolean).length;
   const stats = statsOf(query).reduce(
-    (sum, group) => sum + (group.filters?.length ?? 0),
+    (sum, group) => sum + STAT_GROUP_COST + (group.filters?.length ?? 0) * STAT_COST,
     0,
   );
-  const sections = Object.values(groupsOf(query)).reduce(
+  const groups = Object.values(groupsOf(query));
+  const sections = groups.reduce(
     (sum, { filters }) => sum + SECTION_COST + Object.keys(filters).length * FILTER_COST,
-    0,
+    groups.length ? FILTERS_COST : 0,
   );
-  return BASE_COST + identities * IDENTITY_COST + stats * STAT_COST + sections;
+  return BASE_COST + identities * IDENTITY_COST + stats + sections;
 }
 
 /** "Adds # Passive Skills", which only cluster jewels have. */
@@ -101,7 +105,7 @@ export interface FittedQuery {
 const TOTAL_GROUPS = ['equipment_filters', 'armour_filters', 'weapon_filters'];
 
 /**
- * Keeps the most useful filters that fit the limit. A category costs 15 where
+ * Keeps the most useful filters that fit the limit. A category costs up to 15 where
  * a base type costs 5, so the item's own base takes its place when that saves
  * the item's rolled defence, else a modifier, else another total.
  */
@@ -149,7 +153,12 @@ function keepWithin(query: TradeQuery, limit: number, total?: string): FittedQue
   let stats = main?.filters ?? [];
 
   const build = (): TradeQuery => {
-    const { filters: _all, ...rest } = query.query;
+    const { filters: _all, stats: _stats, ...rest } = query.query;
+    // An empty group finds the same listings, but takes the place of a filter.
+    const groupsOfStats = [
+      ...(stats.length && main ? [{ ...main, filters: stats }] : []),
+      ...others,
+    ];
     const groups = Object.fromEntries(
       Object.entries(groupsOf(query)).flatMap(([group, value]) => {
         const filters = Object.entries(value.filters).filter(([id]) => kept.has(id));
@@ -162,9 +171,9 @@ function keepWithin(query: TradeQuery, limit: number, total?: string): FittedQue
       ...query,
       query: {
         ...rest,
-        ...(main ? { stats: [{ ...main, filters: stats }, ...others] } : {}),
+        ...(groupsOfStats.length ? { stats: groupsOfStats } : {}),
         ...(Object.keys(groups).length ? { filters: groups } : {}),
-      },
+      } as TradeQuery['query'],
     };
   };
 
@@ -179,7 +188,12 @@ function keepWithin(query: TradeQuery, limit: number, total?: string): FittedQue
     omitted.push(stats.at(-1)!.id);
     stats = stats.slice(0, -1);
   }
-  const rank = (id: string) => importance(id, optionOf(query, id));
+  // A waystone's rewards set its price, corrupted or not.
+  const waystone =
+    /^Waystone\b/.test(query.query.type ?? '') ||
+    optionOf(query, 'category') === 'map.waystone';
+  const rank = (id: string) =>
+    waystone && id.startsWith('map_') ? 9 : importance(id, optionOf(query, id));
   const optional = ids
     .filter((id) => !kept.has(id) && !spare.has(id))
     .sort((a, b) => rank(b) - rank(a));
@@ -194,7 +208,9 @@ function keepWithin(query: TradeQuery, limit: number, total?: string): FittedQue
 
 /** The next, smaller limit to try after the API turned a search down. */
 export function lowerLimit(query: TradeQuery, limit: number): number {
-  return Math.min(limit, queryComplexity(query)) - SECTION_COST - FILTER_COST;
+  return (
+    Math.min(limit, queryComplexity(query)) - FILTERS_COST - SECTION_COST - FILTER_COST
+  );
 }
 
 export function isTooComplex(error: unknown): boolean {

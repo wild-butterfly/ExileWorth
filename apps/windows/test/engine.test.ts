@@ -146,12 +146,12 @@ describe('editable minimums', () => {
       id: 'explicit.life',
       value: { min: 70 },
     });
-    // Both fit the trade site's limit only for the exact base, and the player is told.
+    // Both fit the trade site's limit beside the whole category.
+    expect(queries.at(-1).query).not.toHaveProperty('type');
     expect(queries.at(-1).query).toMatchObject({
-      type: 'Driftwood Wand',
       filters: { weapon_filters: { filters: { pdps: { min: 20.25 } } } },
     });
-    expect(edited.limitNotice).toContain('only Driftwood Wand compared.');
+    expect(edited.limitNotice).toBeNull();
     expect(edited.filters.find((f) => f.key === life.key)).toMatchObject({
       value: 80,
       min: 70,
@@ -186,11 +186,11 @@ describe('editable minimums', () => {
       'Standard',
       null,
     );
-    // Only one of the two fits; without rarity a base is priced against rares.
-    expect(queries.at(-1).query.filters).toEqual({
+    expect(queries.at(-1).query.filters).toMatchObject({
       type_filters: { filters: { rarity: { option: 'normal' } } },
+      misc_filters: { filters: { ilvl: { min: 82 } } },
     });
-    expect(plain.limitNotice).toContain('Item level');
+    expect(plain.limitNotice).toBeNull();
     await engine.check(null, 'Standard', ['base:rarity=any', 'base:ilvl'], undefined, {
       'base:ilvl': 81,
     });
@@ -278,7 +278,7 @@ it('filters by currency itself when that no longer fits the search', async () =>
     }),
   );
   const result = await engine.check(
-    'Item Class: Wands\nRarity: Rare\nTest Wand\nDriftwood Wand\n--------\n+80 to maximum Life',
+    'Item Class: Wands\nRarity: Rare\nTest Wand\nDriftwood Wand\n--------\nPhysical Damage: 10-20\nAttacks per Second: 1.50\n--------\n+80 to maximum Life\n50% increased Physical Damage',
     'Standard',
     null,
     'chaos',
@@ -292,6 +292,7 @@ it('filters by currency itself when that no longer fits the search', async () =>
 it('compares listings with the modifiers it did not search, and more on request', async () => {
   const ids = Array.from({ length: 15 }, (_, i) => String(i));
   let offline = false;
+  let used = 1;
   const fetch: FetchLike = async (url) => {
     const path = new URL(url).pathname;
     let body: unknown = { result: [] };
@@ -336,7 +337,16 @@ it('compares listings with the modifiers it did not search, and more on request'
     return {
       ok: true,
       status: 200,
-      headers: { get: () => null },
+      headers: {
+        get: (name) =>
+          !path.includes('/fetch/')
+            ? null
+            : name === 'x-rate-limit-ip'
+              ? '50:300:300'
+              : name === 'x-rate-limit-ip-state'
+                ? `${used}:300:0`
+                : null,
+      },
       text: async () => JSON.stringify(body),
     };
   };
@@ -349,26 +359,39 @@ it('compares listings with the modifiers it did not search, and more on request'
     'Standard',
     null,
   );
+  // Near the request limit, the app stops asking for more by itself.
+  used = 46;
+  const spent = await new PriceCheckEngine(
+    new TradeClient({ fetch, userAgent: 'ExileWorth/test', game: 'poe2' }),
+  ).check(
+    'Item Class: Rings\nRarity: Rare\nTest Loop\nGold Ring\n--------\nItem Level: 82\n--------\n+30 to Strength',
+    'Standard',
+    null,
+  );
+  expect(spent).toMatchObject({ comparison: { more: true, auto: false } });
   expect(first).toMatchObject({
     comparison: {
       title: 'No close matches yet',
       detail: 'None of the 10 checked has Strength.',
       more: true,
+      auto: true,
     },
   });
   offline = true;
   await expect(engine.more()).rejects.toThrow('Could not load more listings');
   offline = false;
+  used = 1;
   const all = await engine.more();
   expect(all.listings).toHaveLength(15);
   expect(all.listings[0]).toMatchObject({
     accountName: 'Seller14',
-    match: { text: '✓ Strength 33', count: '1 of 1' },
+    match: { text: '✓ Strength 33', missing: '' },
   });
   expect(all.listings[0]).not.toHaveProperty('rolls');
   expect(all.comparison).toEqual({
     title: 'Closest matches: 24 divine',
     detail: '1 of 15 checked also has your other modifier.',
     more: false,
+    auto: false,
   });
 });

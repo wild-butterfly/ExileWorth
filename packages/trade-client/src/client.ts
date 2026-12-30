@@ -142,6 +142,11 @@ export class TradeClient {
     return this.delay(this.fetchPolicy, 1) === 0;
   }
 
+  /** Whether listings may be compared unasked, leaving room for the next price checks. */
+  canCompareMore(): boolean {
+    return this.delay(this.fetchPolicy, 5) === 0;
+  }
+
   // Slow background work leaves spare search and fetch capacity for shortcuts.
   backgroundDelayMs(): number {
     return Math.max(

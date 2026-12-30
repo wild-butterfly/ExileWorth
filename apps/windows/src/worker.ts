@@ -67,7 +67,7 @@ function tradeClient(game: Game) {
           ? AbortSignal.any([AbortSignal.timeout(15_000), options.signal])
           : AbortSignal.timeout(15_000),
       }),
-    userAgent: 'ExileWorth/0.1.48 (+https://github.com/wild-butterfly/ExileWorth)',
+    userAgent: 'ExileWorth/0.1.49 (+https://github.com/wild-butterfly/ExileWorth)',
     game,
   });
 }
@@ -89,7 +89,7 @@ const gameOf = (game: unknown): Game => (isGame(game) ? game : 'poe1');
 const engineFor = (game: unknown) => engines[gameOf(game)];
 const historyClient = (game: Game) =>
   new CurrencyHistoryClient({
-    userAgent: 'ExileWorth/0.1.48 (+https://github.com/wild-butterfly/ExileWorth)',
+    userAgent: 'ExileWorth/0.1.49 (+https://github.com/wild-butterfly/ExileWorth)',
     fetch: (url, options) =>
       fetch(url, { ...options, signal: AbortSignal.timeout(15_000) }),
     game,
@@ -107,7 +107,7 @@ function marketCatalog(game: Game, rewards = false): Promise<MarketCatalog> {
   if (catalog === undefined) {
     catalog = loadMarketCatalog(
       (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(20_000) }),
-      'ExileWorth/0.1.48 (+https://github.com/wild-butterfly/ExileWorth)',
+      'ExileWorth/0.1.49 (+https://github.com/wild-butterfly/ExileWorth)',
       rewards ? Promise.resolve(null) : clients[game].getStaticData(),
       game,
     ).catch((error: unknown) => {
@@ -184,6 +184,7 @@ async function run() {
       const request = JSON.parse(line) as {
         action: string;
         progress?: boolean;
+        automatic?: boolean;
         watch?: WatchItem;
         background?: boolean;
         preferred: string | null;
@@ -451,7 +452,12 @@ async function run() {
         request.action === 'leagues'
           ? await target.leagues(request.preferred)
           : request.action === 'more'
-            ? await target.more({ signal: active.signal, preview: () => {} })
+            ? // Without a signal a waiting price check may interrupt it.
+              await target.more(
+                request.automatic === true
+                  ? undefined
+                  : { signal: active.signal, preview: () => {} },
+              )
             : await target.check(
                 request.text ?? null,
                 request.preferred,

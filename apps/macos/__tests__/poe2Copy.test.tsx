@@ -411,7 +411,7 @@ describe('Mac overlay trade cooldowns', () => {
     jest.useRealTimers();
   });
   it('marks listings with the modifiers it did not search and checks more on request', async () => {
-    const ids = Array.from({ length: 25 }, (_, i) => String(i));
+    const ids = Array.from({ length: 45 }, (_, i) => String(i));
     const mods = ['Life', 'Mana', 'Armour', 'Evasion', 'Strength', 'Dexterity'];
     const reply = (body: unknown) => ({
       ok: true,
@@ -441,7 +441,7 @@ describe('Mac overlay trade cooldowns', () => {
         if (path.endsWith('/data/items'))
           return reply({ result: [{ entries: [{ type: 'Gold Ring' }] }] });
         if (path.includes('/search/'))
-          return reply({ id: 'ring', result: ids, total: 25 });
+          return reply({ id: 'ring', result: ids, total: 45 });
         if (!path.includes('/fetch/')) return reply({ result: [] });
         if (offline) throw new Error('offline');
         return reply({
@@ -453,7 +453,7 @@ describe('Mac overlay trade cooldowns', () => {
               id,
               // Only the last page holds a listing with the item's Strength.
               item:
-                id === '24'
+                id === '44'
                   ? {
                       explicitMods: [
                         { hash: 'stat.explicit.stat_4', description: '+33 to Strength' },
@@ -481,7 +481,7 @@ describe('Mac overlay trade cooldowns', () => {
       });
     });
     await flush();
-    expect(screenText(tree)).toContain('None of the 20 checked has Strength.');
+    expect(screenText(tree)).toContain('None of the 40 checked has Strength.');
     const press = async () => {
       const button = tree.root.findAll(
         (node) =>
@@ -497,11 +497,11 @@ describe('Mac overlay trade cooldowns', () => {
     expect(screenText(tree)).toContain('Seller0');
     offline = false;
     await press();
-    expect(screenText(tree)).toContain('Closest matches: 34 divine');
+    expect(screenText(tree)).toContain('Closest matches: 54 divine');
     expect(screenText(tree)).toContain('✓ Strength 33');
     // Every listing found has been checked, and the closest one leads.
     expect(screenText(tree)).not.toContain('Check more');
-    expect(screenText(tree).indexOf('Seller24')).toBeLessThan(
+    expect(screenText(tree).indexOf('Seller44')).toBeLessThan(
       screenText(tree).indexOf('Seller0'),
     );
   });

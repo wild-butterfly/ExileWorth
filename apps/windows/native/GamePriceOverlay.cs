@@ -56,6 +56,9 @@ internal sealed class GamePriceOverlay : Form
     private readonly ComparisonBar comparison = new() { BackColor = WindowTheme.Overlay };
     /// <summary>The ticks no longer match the listings on screen.</summary>
     private bool filtersChanged;
+    public bool FiltersChanged => filtersChanged;
+    /// <summary>More listings are being compared unasked, so the button waits.</summary>
+    public bool Comparing { get; set; }
     /// <summary>What the closest listings ask, shown by the next Present.</summary>
     public Comparison? Comparison { get; set; }
     /// <summary>The player asked to compare more of the found listings.</summary>
@@ -825,7 +828,7 @@ internal sealed class GamePriceOverlay : Form
             modifiers.SetItems(view.Filters);
             UpdateModifierTools();
         }
-        comparison.Show(filtersChanged ? null : Comparison, !view.Busy && cooldownSeconds == 0);
+        comparison.Show(filtersChanged ? null : Comparison, !view.Busy && !Comparing && cooldownSeconds == 0);
         status.Text = message;
         status.ForeColor = WindowTheme.Dim;
         tradeUrl = view.TradeUrl;

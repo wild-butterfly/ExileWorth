@@ -22,7 +22,15 @@ export interface OtherModifier {
 export interface ComparedListing extends PricedListing {
   /** The item's other modifiers this listing has, most valuable first. */
   readonly also: readonly { readonly name: string; readonly value: number }[];
+  /** The ones it does not have, or has with a much lower roll. */
+  readonly lacks: readonly { readonly name: string; readonly low: boolean }[];
 }
+
+/**
+ * How many listings are compared without being asked. Each ten cost a request,
+ * and the trade site allows 50 in five minutes.
+ */
+export const AUTO_COMPARED = 40;
 
 /** A listing's roll counts when it reaches this share of the item's own. */
 const CLOSE_ENOUGH = 0.8;
@@ -36,7 +44,7 @@ const DPS_ROLL =
 
 function shortName(label: string): string {
   return label
-    .replace(/^Adds \d+ to \d+ /i, 'Added ')
+    .replace(/^Adds \d+ to \d+ (.*) Damage\b/i, 'Added $1 Damage')
     .replace(/^[+-]?\d+(?:\.\d+)?%? (?:to |increased )?/i, '')
     .replace(/^maximum /i, '')
     .replace(/ Resistances?$/i, ' Res')
@@ -66,10 +74,13 @@ export function otherModifiers(
     if (row.value === null || row.value <= 0) continue;
     const { label } = row;
     if (!ADDED_DAMAGE.test(label) && label.match(NUMBER)?.length !== 1) continue;
-    if (totals.length && DEFENCE_ROLL.test(label)) continue;
-    if (dps && DPS_ROLL.test(label)) continue;
-    // Low-tier life and mana are not what such an item is bought for.
-    if (row.weight === 0 && LIFE_OR_MANA.test(label)) continue;
+    // A ticked row the search left out is always compared: the player asked for it.
+    if (!row.selected) {
+      if (totals.length && DEFENCE_ROLL.test(label)) continue;
+      if (dps && DPS_ROLL.test(label)) continue;
+      // Low-tier life and mana are not what such an item is bought for.
+      if (row.weight === 0 && LIFE_OR_MANA.test(label)) continue;
+    }
     const same = others.get(stat);
     others.set(stat, {
       stat,
@@ -114,15 +125,16 @@ export function compareListings(
   const weigh = ({ also }: ComparedListing) =>
     also.reduce((sum, { name }) => sum + (worth.get(name) ?? 0), 0);
   return listings
-    .map((listing) => ({
-      ...listing,
-      also: others.flatMap(({ stat, name, value }) => {
-        const roll = listing.rolls?.find((entry) => entry.stat === stat)?.value;
-        return roll !== undefined && roll >= value * CLOSE_ENOUGH
-          ? [{ name, value: roll }]
-          : [];
-      }),
-    }))
+    .map((listing) => {
+      const also: { name: string; value: number }[] = [];
+      const lacks: { name: string; low: boolean }[] = [];
+      for (const { stat, name, value } of others) {
+        const roll = listing.rolls?.find((entry) => entry.stat === stat)?.value ?? 0;
+        if (roll >= value * CLOSE_ENOUGH) also.push({ name, value: roll });
+        else lacks.push({ name, low: roll > 0 });
+      }
+      return { ...listing, also, lacks };
+    })
     .sort((a, b) => b.also.length - a.also.length || weigh(b) - weigh(a));
 }
 
@@ -135,6 +147,16 @@ export function closestListings(listings: readonly ComparedListing[]): ComparedL
 /** "✓ Life 115   ✓ Lightning Res 38", or nothing when the listing shares none. */
 export function matchText({ also }: ComparedListing): string {
   return also.map(({ name, value }) => `✓ ${name} ${formatAmount(value)}`).join('   ');
+}
+
+/** "low Life · no Accuracy, Mana": why a listing that shares some rolls may still differ in price. */
+export function missingText({ lacks }: ComparedListing): string {
+  const names = (low: boolean) =>
+    lacks.filter((entry) => entry.low === low).map(({ name }) => name);
+  return [['low', names(true)] as const, ['no', names(false)] as const]
+    .filter(([, list]) => list.length)
+    .map(([word, list]) => `${word} ${list.join(', ')}`)
+    .join(' · ');
 }
 
 /** What the closest listings ask, in words, or null when there is nothing to compare. */
@@ -155,14 +177,16 @@ export function describeMatches(
     price.max > price.min
       ? `${formatAmount(price.min)}–${formatAmount(price.max)}`
       : formatAmount(price.min);
+  // One overpriced seller stretches the range, so lead with the middle price.
+  const middle = price.count > 2 && price.max > price.min;
+  const share =
+    others.length === 1
+      ? 'your other modifier'
+      : `${closest[0]!.also.length} of your ${others.length} other modifiers`;
   return {
-    title: `Closest matches: ${range} ${price.currency}`,
+    title: `Closest matches: ${middle ? `about ${formatAmount(price.median)}` : range} ${price.currency}`,
     detail: `${closest.length} of ${checked} checked also ${
       closest.length === 1 ? 'has' : 'have'
-    } ${
-      others.length === 1
-        ? 'your other modifier'
-        : `${closest[0]!.also.length} of your ${others.length} other modifiers`
-    }.`,
+    } ${share}${middle ? `, asking ${range}` : ''}.`,
   };
 }

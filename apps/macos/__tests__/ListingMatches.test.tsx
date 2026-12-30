@@ -15,6 +15,9 @@ const listing = (amount: number, also: ComparedListing['also']): ComparedListing
   presence: 'online',
   indexed: '',
   also,
+  lacks: also.length
+    ? [{ name: 'Lightning Res', low: false }]
+    : others.map(({ name }) => ({ name, low: false })),
 });
 const life = { name: 'Life', value: 115 };
 const text = (tree: ReactTestRenderer) =>
@@ -74,11 +77,11 @@ describe('listings compared with the item’s other modifiers', () => {
 
   it('marks what a listing has and stays quiet otherwise', () => {
     act(() => {
-      tree = renderer.create(<AlsoHas listing={listing(10, [life])} of={2} />);
+      tree = renderer.create(<AlsoHas listing={listing(10, [life])} />);
     });
     expect(text(tree)).toContain('✓ Life 115');
-    expect(text(tree)).toContain('1 of 2');
-    act(() => tree.update(<AlsoHas listing={listing(1, [])} of={2} />));
+    expect(text(tree)).toContain(' · no Lightning Res');
+    act(() => tree.update(<AlsoHas listing={listing(1, [])} />));
     expect(text(tree)).toBe('');
   });
 });

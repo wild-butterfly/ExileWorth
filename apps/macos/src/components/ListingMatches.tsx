@@ -1,19 +1,18 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { describeMatches, matchText } from '@vaaluation/trade-client';
+import { describeMatches, matchText, missingText } from '@vaaluation/trade-client';
 import type { ComparedListing, OtherModifier } from '@vaaluation/trade-client';
 import { borders, fonts, radii, semantic, spacing, text } from '@vaaluation/ui';
 
-/** Which of the item's other modifiers one listing also has. */
-export function AlsoHas({ listing, of }: { listing: ComparedListing; of: number }) {
+/** Which of the item's other modifiers one listing also has, and which it lacks. */
+export function AlsoHas({ listing }: { listing: ComparedListing }) {
   if (listing.also.length === 0) return null;
+  const missing = missingText(listing);
   return (
-    <View style={styles.also}>
-      <Text style={styles.names} numberOfLines={1}>
-        {matchText(listing)}
-      </Text>
-      <Text style={styles.count}>{`${listing.also.length} of ${of}`}</Text>
-    </View>
+    <Text style={styles.names} numberOfLines={1}>
+      {matchText(listing)}
+      {missing ? <Text style={styles.missing}>{` · ${missing}`}</Text> : null}
+    </Text>
   );
 }
 
@@ -64,9 +63,13 @@ export function ClosestMatches({
 }
 
 const styles = StyleSheet.create({
-  also: { flexDirection: 'row', gap: spacing.sm, paddingBottom: 3 },
-  names: { flex: 1, fontFamily: fonts.sans, fontSize: 10.5, color: semantic.up },
-  count: { fontFamily: fonts.mono, fontSize: 10, color: text.dim },
+  names: {
+    paddingBottom: 3,
+    fontFamily: fonts.sans,
+    fontSize: 10.5,
+    color: semantic.up,
+  },
+  missing: { color: text.secondary },
   box: {
     flexDirection: 'row',
     alignItems: 'center',

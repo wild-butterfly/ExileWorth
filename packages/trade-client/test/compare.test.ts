@@ -3,7 +3,10 @@ import type { ParsedItem } from '@vaaluation/shared-types';
 import {
   closestListings,
   compareListings,
+  describeMatches,
   listingRolls,
+  matchText,
+  missingText,
   otherModifiers,
 } from '../src/compare';
 import type { SelectableFilter } from '../src/query';
@@ -111,6 +114,25 @@ describe('the modifiers a search had no room for', () => {
     expect(otherModifiers(item, filters).map(({ name }) => name)).toEqual(['Strength']);
   });
 
+  it('compares a ticked roll the search left out, even beside a total', () => {
+    const filters = [
+      row('explicit.stat_1', '24% increased Attack Speed', 24, { selected: true }),
+      row('fractured.stat_2', 'Adds 167 to 287 Chaos damage', 227, { selected: true }),
+      row('explicit.stat_3', '80% increased Physical Damage', 80),
+      row('explicit.stat_4', '+2 to Level of all Attack Skills', 2, { selected: true }),
+      row('dps', 'Total DPS', 900, {
+        kind: 'property',
+        property: 'dps',
+        selected: true,
+      }),
+    ];
+    expect(
+      otherModifiers(item, filters, ['explicit.stat_1', 'fractured.stat_2']).map(
+        ({ name }) => name,
+      ),
+    ).toEqual(['Attack Speed', 'Added Chaos Damage']);
+  });
+
   it('puts the listings most like the item first and keeps price order otherwise', () => {
     const others = otherModifiers(item, [
       row('explicit.stat_1', '+36% to Lightning Resistance', 36, { weight: 78 }),
@@ -133,7 +155,27 @@ describe('the modifiers a search had no room for', () => {
       { name: 'Lightning Res', value: 38 },
       { name: 'Life', value: 115 },
     ]);
+    expect(ranked.map(missingText)).toEqual([
+      '',
+      'no Lightning Res',
+      'no Lightning Res, Life',
+      'low Life · no Lightning Res',
+    ]);
+    expect(matchText(ranked[1]!)).toBe('✓ Life 80');
     expect(closestListings(ranked).map(({ id }) => id)).toEqual(['both']);
     expect(closestListings(compareListings([listing('bare', 1)], others))).toEqual([]);
+    expect(describeMatches(ranked, others, 4)).toEqual({
+      title: 'Closest matches: 12 divine',
+      detail: '1 of 4 checked also has 2 of your 2 other modifiers.',
+    });
+    const life = [{ stat: 'stat_2', value: 100 }];
+    const wide = compareListings(
+      [listing('a', 1, life), listing('b', 20, life), listing('c', 200, life)],
+      others,
+    );
+    expect(describeMatches(wide, others, 40)).toEqual({
+      title: 'Closest matches: about 20 divine',
+      detail: '3 of 40 checked also have 1 of your 2 other modifiers, asking 1–200.',
+    });
   });
 });

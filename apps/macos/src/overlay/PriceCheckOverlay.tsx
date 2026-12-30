@@ -23,6 +23,7 @@ import type {
   ExchangeQuote,
 } from '@vaaluation/trade-client';
 import {
+  AUTO_COMPARED,
   buildPriceFilters,
   buildQuery,
   compareListings,
@@ -421,8 +422,12 @@ export function PriceCheckOverlay({
         );
         if (revision !== searchRevision.current) return;
         const others = otherModifiers(item, applied, search.omitted);
+        // Listings loaded only to be compared are not among the cheapest, so
+        // the headline price and its warnings stay with the first two pages.
+        let headline = toPricedListings(first);
         const publish = (entries: typeof first, checked: number) => {
           const loaded = toPricedListings(entries);
+          if (checked <= 20) headline = loaded;
           const listings = compareListings(loaded, others);
           setState({
             status: 'done',
@@ -433,8 +438,11 @@ export function PriceCheckOverlay({
             others,
             rest: search.result.slice(checked),
             checked: Math.min(checked, search.result.length),
-            spread: distribution(loaded),
-            warnings: [...limitWarnings(search, applied), ...detectPriceWarnings(loaded)],
+            spread: distribution(headline),
+            warnings: [
+              ...limitWarnings(search, applied),
+              ...detectPriceWarnings(headline),
+            ],
           });
         };
         setDirty(false);
@@ -442,13 +450,21 @@ export function PriceCheckOverlay({
         publish(first, 10);
         // The first ten offers are usable immediately. An optional second
         // page must never replace them with an error or a stale result.
-        if (search.result.length > 10 && client.canFetchExtraPage()) {
-          const second = await client
-            .fetchListings(search.result.slice(10, 20), search.id, true)
-            .catch(() => []);
-          if (revision === searchRevision.current && second.length)
-            publish([...first, ...second], 20);
+        let entries = first;
+        const wanted = Math.min(others.length ? AUTO_COMPARED : 20, search.result.length);
+        for (let checked = 10; checked < wanted; checked += 10) {
+          if (checked === 10 ? !client.canFetchExtraPage() : !client.canCompareMore())
+            break;
+          setMore('loading');
+          const page = await client
+            .fetchListings(search.result.slice(checked, checked + 10), search.id, true)
+            .catch(() => null);
+          if (revision !== searchRevision.current) return;
+          if (page === null) break;
+          entries = [...entries, ...page];
+          publish(entries, checked + 10);
         }
+        setMore('ready');
       } catch (cause: unknown) {
         if (revision !== searchRevision.current) return;
         const rateLimited = cooldown.start(
@@ -500,7 +516,6 @@ export function PriceCheckOverlay({
         ...state,
         loaded,
         listings: compareListings(loaded, state.others),
-        spread: distribution(loaded),
         rest: state.rest.slice(10),
         checked: state.checked + Math.min(10, state.rest.length),
       });
@@ -553,7 +568,6 @@ export function PriceCheckOverlay({
    * first paint and then jumped.
    */
   const rows = state.status === 'done' ? state.listings : [];
-  const others = state.status === 'done' ? state.others.length : 0;
 
   /**
    * The currency the panel quotes in: the largest one the median is worth at
@@ -867,7 +881,7 @@ export function PriceCheckOverlay({
                       {listingAge(listing.indexed)}
                     </Text>
                   </View>
-                  <AlsoHas listing={listing} of={others} />
+                  <AlsoHas listing={listing} />
                 </View>
               ))}
             </ScrollView>

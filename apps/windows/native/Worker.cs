@@ -105,11 +105,11 @@ internal record PriceResult(League[] Leagues, string Selected, int Total, Listin
     Modifier[] Filters, string TradeUrl, string? ItemName, TypicalPrice? Typical, ExchangeQuote? Exchange = null, WatchItem? Watch = null, string? MatchWarning = null, string? LimitNotice = null,
     Comparison? Comparison = null);
 /// <summary>More of a finished search's listings, compared with the item's other modifiers.</summary>
-internal record MoreResult(Listing[] Listings, TypicalPrice? Typical, Comparison? Comparison);
-/// <summary>What the listings closest to the item ask; More when the search found others to check.</summary>
-internal record Comparison(string Title, string Detail, bool More);
-/// <summary>The item's other modifiers one listing also has, for example "✓ Life 115" and "1 of 3".</summary>
-internal record ListingMatch(string Text, string Count);
+internal record MoreResult(Listing[] Listings, Comparison? Comparison);
+/// <summary>What the listings closest to the item ask; More when the search found others to check, Auto when the app should check them unasked.</summary>
+internal record Comparison(string Title, string Detail, bool More, bool Auto = false);
+/// <summary>The item's other modifiers one listing also has, for example "✓ Life 115", and those it lacks, "no Accuracy".</summary>
+internal record ListingMatch(string Text, string Missing);
 internal record ExchangeItem(string Id, string Name);
 /// <summary>PerItemChaos and StackChaos are priced in Unit: chaos on PoE 1, exalted on PoE 2.</summary>
 internal record ExchangeQuote(double? PerItemChaos, double? StackChaos, int Quantity, long UpdatedAt, ExchangeItem Item, string Unit = "chaos", string Source = "bulk-exchange", double? TradedUnits = null);

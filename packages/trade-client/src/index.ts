@@ -57,10 +57,12 @@ export type {
   PriceQuote,
 } from './pricing';
 export {
+  AUTO_COMPARED,
   closestListings,
   compareListings,
   describeMatches,
   matchText,
+  missingText,
   otherModifiers,
 } from './compare';
 export type { ComparedListing, OtherModifier } from './compare';

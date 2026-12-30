@@ -1,10 +1,10 @@
+import { hintOf, isTrialKey, trialAreas, trialKeyFilters } from './trialKeys';
 import { rankJewelPairs, jewelVariant, missingVariant } from './jewels';
 import {
   selectWaystoneRewards,
   isWaystone,
   waystoneTier,
   waystoneTotals,
-  waystoneHazard,
 } from './waystones';
 import { tabletType, tabletRows, usesStat } from './tablets';
 import { knownTradeCategory, tradeCategory } from './category';
@@ -47,6 +47,8 @@ export type PropertyFilterId =
   | 'map_magic_monsters'
   | 'map_rare_monsters'
   | 'area_level'
+  | 'trials'
+  | 'ultimatum_hint'
   | 'unidentified_tier'
   | 'sanctum_gold'
   | 'stack_size'
@@ -196,9 +198,26 @@ const RARITY = /^\d+(?:\.\d+)?% increased Rarity of Items found$/i;
  * filler on an item bought for its other modifiers.
  */
 export const LIFE_OR_MANA = /^[+-]?\d+ to maximum (Life|Mana)$/i;
-const LOWEST_POOL_TIER = 3;
+const LOWEST_GOOD_TIER = 3;
 /** Above a single resistance, below item rarity. */
 const HIGH_MANA_WEIGHT = 52;
+
+/**
+ * High tiers sell gear, so a tier 1 to 3 roll no rule names still counts: just
+ * above a single resistance, or lower when few builds look for it.
+ */
+const HIGH_TIER_WEIGHT = 45;
+const MINOR_WEIGHT = 35;
+const MAGNITUDE = /increased (?:Magnitude of|\w+ Magnitude\b)/i;
+const MINOR = /\bAccuracy\b|\bDuration\b/i;
+/** Not worth a place in the search at any tier. */
+const FILLER =
+  /Light Radius|Threshold|Thorns|Regeneration|\bKill(?:ed)?\b|Flask|Charm|Reflect/i;
+const ROLLED_TYPES = ['explicit', 'fractured', 'desecrated', 'crafted'];
+/** Below this, a roll is only picked when the item has nothing better. */
+export const STRONG_WEIGHT = 1;
+/** Sought after at any tier. */
+const ANY_TIER = /% increased (?:Rarity of Items found|Attack Speed)$/i;
 
 /** Above Mana of unknown tier, below every resistance. */
 const ATTRIBUTE_WEIGHT = 30;
@@ -601,8 +620,29 @@ function preselectWeight(
   );
 }
 
-/** The preselect weight on rare and magic items, given what else they print. */
-function rareWeight(
+/** The preselect weight on rare and magic items: tiers 1 to 3 first, where the copy has them. */
+function rareWeight(...args: Parameters<typeof ruleWeight>): number {
+  const [modifier, , defences, jewel, jewellery, , values] = args;
+  const { text, type, annotation } = modifier;
+  const weight = ruleWeight(...args);
+  if (jewel || !ROLLED_TYPES.includes(type) || (defences && DEFENCE_ROLL.test(text)))
+    return weight;
+  const tier = annotation?.tier;
+  if (weight === 0) {
+    if (LIFE_OR_MANA.test(text)) return 0;
+    if (tier === undefined) return MAGNITUDE.test(text) ? HIGH_TIER_WEIGHT : 0;
+    if (tier > LOWEST_GOOD_TIER || values.length !== 1) return 0;
+    if (directionSensitive(text, values[0]!) || FILLER.test(text)) return 0;
+    return MINOR.test(text) ? MINOR_WEIGHT : HIGH_TIER_WEIGHT;
+  }
+  // Resistances on jewellery are bought for their sum, whatever each one rolled.
+  const summed = jewellery && / Resistances?$/i.test(text);
+  return tier === undefined || tier <= LOWEST_GOOD_TIER || summed || ANY_TIER.test(text)
+    ? weight
+    : weight / 1000;
+}
+
+function ruleWeight(
   modifier: Modifier,
   game: Game,
   defences: boolean,
@@ -618,7 +658,7 @@ function rareWeight(
     const rules = amulet ? [...AMULET_RULES, ...JEWELLERY_RULES] : JEWELLERY_RULES;
     const rule = rules.find(({ pattern }) => pattern.test(text));
     const tier = LIFE_OR_MANA.test(text) ? modifier.annotation?.tier : undefined;
-    if (rule) return tier !== undefined && tier > LOWEST_POOL_TIER ? 0 : rule.weight;
+    if (rule) return tier !== undefined && tier > LOWEST_GOOD_TIER ? 0 : rule.weight;
   }
   if (defences && DEFENCE_ROLL.test(text)) return 0;
   if (defences && ATTRIBUTE.test(text)) return ATTRIBUTE_WEIGHT;
@@ -629,7 +669,7 @@ function rareWeight(
     const pool = LIFE_OR_MANA.exec(text)?.[1]?.toLowerCase();
     const tier = modifier.annotation?.tier;
     if (pool && tier !== undefined) {
-      if (tier > LOWEST_POOL_TIER) return 0;
+      if (tier > LOWEST_GOOD_TIER) return 0;
       if (pool === 'mana') return HIGH_MANA_WEIGHT;
     }
   }
@@ -681,6 +721,7 @@ export function buildFilters(
 ): SelectableFilter[] {
   const game = options.game ?? stats.game;
   if (item.kind === 'gem') return baseFilters(item, game);
+  if (isTrialKey(item, game)) return trialKeyFilters(item);
   if (item.kind !== 'equipment' && item.kind !== 'map' && item.kind !== 'catalogue')
     return [];
 
@@ -833,11 +874,8 @@ export function buildFilters(
     const variant = uniqueJewel
       ? jewelVariant(item.baseType, modifier.text, match)
       : undefined;
-    const hazard =
-      waystone &&
-      (waystoneHazard(modifier.text) || /^\d+% more Monster Life$/i.test(modifier.text));
     candidates.push({
-      ...(variant?.required || hazard ? { required: true } : {}),
+      ...(variant?.required ? { required: true } : {}),
       ...(variant?.exact ? { exact: true } : {}),
       ...(variant?.seed ? { seed: true } : {}),
       key: `${index}:${match.id}`,
@@ -899,6 +937,11 @@ export function buildFilters(
     [...candidates]
       .filter((candidate) => !candidate.required && candidate.weight > 0)
       .sort((a, b) => b.weight - a.weight)
+      // Low tiers would only hide listings, unless the item has nothing else.
+      .filter(
+        ({ weight }, _, [best]) =>
+          weight >= STRONG_WEIGHT || best!.weight < STRONG_WEIGHT,
+      )
       .slice(0, jewellery ? MAX_JEWELLERY : MAX_PRESELECTED)
       .map((candidate) => candidate.key),
   );
@@ -1118,9 +1161,9 @@ export function buildQuery(
   const stats = ranked.map(({ stat }) => stat);
 
   const game = options.game ?? 'poe1';
-  const conditions = itemConditions(item, game, filters).filter(
-    (row) => row.choice !== 'any',
-  );
+  const conditions = (
+    isTrialKey(item, game) ? [] : itemConditions(item, game, filters)
+  ).filter((row) => row.choice !== 'any');
   const rarity = conditions.find((row) => row.id === 'rarity')?.choice;
   for (const { id } of conditions) {
     if (id.startsWith('pseudo.')) stats.push({ id });
@@ -1163,6 +1206,8 @@ export function buildQuery(
 
     case 'map':
     case 'equipment': {
+      if (item.kind === 'equipment' && isTrialKey(item, options.game ?? 'poe1'))
+        return { query: { ...base, type: item.baseType }, sort: { price: 'asc' } };
       if (item.rarity === 'unique' && (rarity === 'unique' || rarity === 'uniquefoil')) {
         const identity = baseTypes?.identity(item.name);
         const named = item.name !== item.baseType;
@@ -1344,8 +1389,16 @@ function queryFilterGroups(
       add('map_filters', { map_tier: { min: tier, max: tier } });
   }
   const sockets: Record<string, number> = {};
-  for (const filter of filters) {
+  // When a waystone search has to drop rewards, the weakest go first.
+  const ordered = isWaystone(item, game)
+    ? [...filters].sort((a, b) => b.weight - a.weight)
+    : filters;
+  for (const filter of ordered) {
     if (!filter.selected || filter.kind !== 'property' || filter.property === undefined) {
+      continue;
+    }
+    if (filter.property === 'ultimatum_hint') {
+      add('map_filters', { ultimatum_hint: { option: hintOf(item) } });
       continue;
     }
     const bound: { min?: number; max?: number } = {};
@@ -1395,8 +1448,25 @@ function queryFilterGroups(
         add('map_filters', { [property]: bound });
         break;
       case 'area_level':
-        add(game === 'poe1' ? 'map_filters' : 'misc_filters', { [property]: bound });
+      case 'trials': {
+        const group = game === 'poe1' ? 'map_filters' : 'misc_filters';
+        const limits: typeof bound | null =
+          property === 'trials' ? trialAreas(item, bound.min!) : bound;
+        if (!limits)
+          throw new TradeError('not_searchable', 'No trial key has that many trials.');
+        const other = groups[group]?.filters.area_level as typeof bound | undefined;
+        const min = Math.max(limits.min ?? 0, other?.min ?? 0);
+        const max = Math.min(limits.max ?? Infinity, other?.max ?? Infinity);
+        if (min > max)
+          throw new TradeError(
+            'not_searchable',
+            'That area level has a different number of trials. Untick one of them.',
+          );
+        add(group, {
+          area_level: { ...(min ? { min } : {}), ...(max < Infinity ? { max } : {}) },
+        });
         break;
+      }
       case 'sanctum_gold':
         if (game === 'poe2') add('misc_filters', { [property]: bound });
         break;

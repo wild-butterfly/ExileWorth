@@ -437,7 +437,8 @@ internal static class Program
                     VerifyOverlayHeader(overlay, sellersGame);
                     if (sellersGame == "poe2")
                     {
-                        Assert(HasLabel(overlay, "Closest matches: 10 divine"), "The overlay does not show the closest matches.");
+                        await Until(() => HasLabel(overlay, "Closest matches: 10 divine") &&
+                            FindButton(overlay, "Check more listings")?.Current.IsEnabled == true, "automatic comparison");
                         var button = FindButton(overlay, "Check more listings")!.Current.BoundingRectangle;
                         Click(new Point((int)(button.Left + button.Width / 2), (int)(button.Top + button.Height / 2)));
                         await Until(() => HasLabel(overlay, "Closest matches: 12 divine"), "closer match after Check more");
@@ -445,6 +446,7 @@ internal static class Program
                         await Until(() => GetForegroundWindow() == game.Handle, "game focus after Check more");
                         await Task.Delay(300);
                         CaptureOverlay(overlay, Path.Combine(Path.GetDirectoryName(args[1])!, "windows-compare-overlay.png"));
+                        await VerifyListingHeader(overlay);
                         Console.WriteLine("PASS: Check more compared further listings without taking game focus.");
                     }
                     InvokeSellers(overlay);
@@ -854,6 +856,36 @@ internal static class Program
     private static bool HasLabel(nint window, string text) =>
         AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
             new PropertyCondition(AutomationElement.NameProperty, text)) != null;
+
+    /// <summary>Scrolled rows must stay under the PRICE / ACCOUNT / LISTED header, not on top of it.</summary>
+    private static async Task VerifyListingHeader(nint overlay)
+    {
+        var list = AutomationElement.FromHandle(overlay).FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.NameProperty, "Trade listings"))
+            ?? throw new InvalidOperationException("Could not find the listings.");
+        var area = list.Current.BoundingRectangle;
+        int header = (int)(22 * GetDpiForWindow(overlay) / 96.0) - 1;
+        byte[] Pixels(int top, int height)
+        {
+            using var image = new Bitmap((int)area.Width, height);
+            using var graphics = Graphics.FromImage(image);
+            graphics.CopyFromScreen((int)area.Left, (int)area.Top + top, 0, 0, image.Size);
+            using var stream = new MemoryStream();
+            image.Save(stream, System.Drawing.Imaging.ImageFormat.Bmp);
+            return stream.ToArray();
+        }
+        int rows = (int)area.Height - header - 2;
+        var headerBefore = Pixels(0, header);
+        var rowsBefore = Pixels(header + 2, rows);
+        // One wheel notch down leaves a row partly under the header.
+        PostMessageW(list.Current.NativeWindowHandle, 0x020A, unchecked((nint)(int)0xFF880000), 0);
+        await Task.Delay(400);
+        Assert(!rowsBefore.AsSpan().SequenceEqual(Pixels(header + 2, rows)), "The listings did not scroll.");
+        Assert(headerBefore.AsSpan().SequenceEqual(Pixels(0, header)), "Scrolled listings drew over their header.");
+        PostMessageW(list.Current.NativeWindowHandle, 0x020A, 0x00780000, 0);
+        await Task.Delay(400);
+        Console.WriteLine("PASS: Scrolled listings stay under their header.");
+    }
 
     private static async Task HideDesktopToTray(nint desktop, string description)
     {

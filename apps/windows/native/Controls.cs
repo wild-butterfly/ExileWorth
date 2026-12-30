@@ -548,9 +548,9 @@ internal abstract class ScrollList : Control
         var g = e.Graphics;
         g.Clear(BackColor);
         int header = HeaderHeight;
-        if (header > 0) DrawHeader(g, new Rectangle(0, 0, Width, header));
         if (Count == 0)
         {
+            if (header > 0) DrawHeader(g, new Rectangle(0, 0, Width, header));
             if (placeholder.Length > 0)
                 TextRenderer.DrawText(g, placeholder, WindowTheme.Sans(9.5f),
                     Rectangle.FromLTRB(this.Px(8), header, Width - this.Px(8), Height), WindowTheme.Dim,
@@ -568,6 +568,13 @@ internal abstract class ScrollList : Control
             top += height;
         }
         g.ResetClip();
+        if (header > 0)
+        {
+            // Last, on its own background: row text ignores the clip above and would cover it.
+            using var back = new SolidBrush(BackColor);
+            g.FillRectangle(back, 0, 0, Width, header);
+            DrawHeader(g, new Rectangle(0, 0, Width, header));
+        }
         if (MaxOffset > 0)
         {
             var thumb = Thumb();
@@ -763,12 +770,12 @@ internal sealed class ListingView : ScrollList
         if (listing.Match is { } match)
         {
             var line = Rectangle.FromLTRB(price.Left, bounds.Bottom - this.Px(4), age.Right, row.Bottom - this.Px(2));
-            int countWidth = this.Px(44);
-            WindowTheme.Text(g, match.Text, WindowTheme.Sans(7.5f),
-                Rectangle.FromLTRB(line.Left, line.Top, line.Right - countWidth, line.Bottom), WindowTheme.UpText);
-            WindowTheme.Text(g, match.Count, WindowTheme.Mono(7f),
-                Rectangle.FromLTRB(line.Right - countWidth, line.Top, line.Right, line.Bottom), WindowTheme.Dim,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+            var font = WindowTheme.Sans(7.5f);
+            WindowTheme.Text(g, match.Text, font, line, WindowTheme.UpText);
+            // Measured with the padding it is drawn with, which leaves the gap between the two.
+            int missingLeft = line.Left + TextRenderer.MeasureText(g, match.Text, font, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width;
+            if (match.Missing.Length > 0 && missingLeft < line.Right)
+                WindowTheme.Text(g, match.Missing, font, Rectangle.FromLTRB(missingLeft, line.Top, line.Right, line.Bottom), WindowTheme.Muted);
         }
 
         if (!compact && index < listings.Count - 1)

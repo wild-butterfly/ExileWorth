@@ -68,7 +68,7 @@ function check(text: string) {
 const stone =
   'Item Class: Waystones\nRarity: Rare\nAsh Road\nWaystone (Tier 15)\n--------\n';
 describe('Waystone price matching', () => {
-  it('keeps the best three copied bonuses plus both hazards and preserves reported zero', () => {
+  it('keeps every copied bonus, not the hazards, and preserves reported zero', () => {
     const { rows, mods, query } = check(
       stone +
         [
@@ -91,17 +91,25 @@ describe('Waystone price matching', () => {
         map_bonus: { min: 250 },
         map_packsize: { min: 35 },
         map_iir: { min: 80 },
+        map_magic_monsters: { min: 9 },
       },
     });
-    expect(mods()).toEqual([
-      { id: 'explicit.stat_512071314', value: { min: 21 } },
-      { id: 'explicit.stat_133340941' },
-    ]);
+    expect(mods()).toEqual([]);
     expect(rows.find((r) => r.property === 'map_revives')).toMatchObject({
       selected: false,
       value: 0,
     });
     expect(rows.some((r) => r.property === 'map_rare_monsters')).toBe(false);
+    // The rewards lead the list, and the minimum preset reaches them.
+    expect(rows.slice(0, 4).map((r) => r.key)).toEqual([
+      'property:map_packsize',
+      'property:map_iir',
+      'property:map_bonus',
+      'property:map_magic_monsters',
+    ]);
+    expect(query(applyMinimumPreset(rows, 10)).filters?.map_filters).toMatchObject({
+      filters: { map_bonus: { min: 225 }, map_iir: { min: 72 } },
+    });
     expect(rows.some((r) => r.matchWarning)).toBe(false);
     expect(query().filters?.misc_filters).toHaveProperty(
       'filters.corrupted.option',

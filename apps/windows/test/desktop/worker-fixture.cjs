@@ -5,35 +5,47 @@ const { join } = require('node:path');
 const { createInterface } = require('node:readline');
 const { setTimeout } = require('node:timers');
 
-// PoE 2 results come with a comparison, whose Check more finds a closer listing.
-const compared = (more) => {
-  const seller = (amount, accountName, text, count) => ({
+// PoE 2 results come with a comparison: the app checks one more page by itself,
+// and Check more then finds a closer listing.
+const compared = (step) => {
+  const seller = (amount, accountName, text, missing) => ({
     amount,
     currency: 'divine',
     accountName,
     presence: 'online',
-    ...(text ? { match: { text, count } } : {}),
+    ...(text ? { match: { text, missing } } : {}),
   });
   return {
     listings: [
-      ...(more
-        ? [seller(12, 'FixtureClosest', '✓ Life 115   ✓ Lightning Res 38', '2 of 3')]
+      ...(step === 2
+        ? [seller(12, 'FixtureClosest', '✓ Life 115   ✓ Lightning Res 38', 'no Accuracy')]
         : []),
-      seller(10, 'FixtureClose', '✓ Life 112', '1 of 3'),
+      ...(step > 0
+        ? [seller(10, 'FixtureClose', '✓ Life 112', 'low Lightning Res · no Accuracy')]
+        : []),
       seller(1, 'Fixture'),
       seller(2, 'FixtureTwo'),
+      // Enough rows to scroll.
+      ...[3, 4, 5, 6, 7, 8, 9].map((amount) => seller(amount, 'Fixture' + amount)),
     ],
-    comparison: more
-      ? {
-          title: 'Closest matches: 12 divine',
-          detail: '1 of 20 checked also has 2 of your 3 other modifiers.',
-          more: false,
-        }
-      : {
-          title: 'Closest matches: 10 divine',
-          detail: '1 of 10 checked also has 1 of your 3 other modifiers.',
-          more: true,
-        },
+    comparison: [
+      {
+        title: 'No close matches yet',
+        detail: 'None of the 10 checked has Life, Lightning Res, Accuracy.',
+        more: true,
+        auto: true,
+      },
+      {
+        title: 'Closest matches: 10 divine',
+        detail: '1 of 20 checked also has 1 of your 3 other modifiers.',
+        more: true,
+      },
+      {
+        title: 'Closest matches: 12 divine',
+        detail: '1 of 30 checked also has 2 of your 3 other modifiers.',
+        more: false,
+      },
+    ][step],
   };
 };
 
@@ -130,7 +142,7 @@ lines.on('line', (line) => {
     writeFileSync(process.env.EXILEWORTH_TEST_FILTERS, 'verified');
   }
   if (request.action === 'more') {
-    console.log(JSON.stringify({ result: compared(true) }));
+    console.log(JSON.stringify({ result: compared(request.automatic ? 1 : 2) }));
     return;
   }
   if (request.action === 'watch') {
@@ -219,7 +231,7 @@ lines.on('line', (line) => {
             },
           ],
           tradeUrl: 'https://www.pathofexile.com/trade/search/Covens/fixture',
-          ...(request.game === 'poe2' ? compared(false) : {}),
+          ...(request.game === 'poe2' ? compared(0) : {}),
         },
       }),
     );

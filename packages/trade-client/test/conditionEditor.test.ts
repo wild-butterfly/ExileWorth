@@ -34,7 +34,9 @@ function editor(text = heart, game: 'poe1' | 'poe2' = 'poe2') {
     },
     bound(id: string, min: number) {
       rows = rows.map((row: SelectableFilter) =>
-        row.key === 'base:' + id ? { ...row, selected: true, min } : row,
+        /^(?:base|property):/.test(row.key) && row.key.endsWith(':' + id)
+          ? { ...row, selected: true, min }
+          : row,
       );
     },
   };

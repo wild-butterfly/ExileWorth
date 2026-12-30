@@ -3,6 +3,7 @@ import type { ParsedItem } from '@vaaluation/shared-types';
 import {
   JEWELLERY_RESISTANCE,
   MAX_JEWELLERY,
+  STRONG_WEIGHT,
   buildFilters,
   isJewellery,
   type SelectableFilter,
@@ -205,7 +206,7 @@ function preferResistanceTotal(filters: SelectableFilter[]): SelectableFilter[] 
   if (rolls.length < 2) return filters;
   const chosen = new Set(
     filters
-      .filter((row) => row.kind === 'stat' && row.weight > 0)
+      .filter((row) => row.kind === 'stat' && row.weight >= STRONG_WEIGHT)
       .filter((row) => !row.key.startsWith('combined:') && !keys.has(row.key))
       .sort((a, b) => b.weight - a.weight)
       .slice(0, MAX_JEWELLERY - 1),

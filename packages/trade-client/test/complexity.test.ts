@@ -289,6 +289,80 @@ ${mana}+80 to maximum Mana
     expect(picked('', '')).toEqual([life, fire, cold]);
   });
 
+  it('picks tier 1 to 3 rolls first on gloves, and rarity and attack speed at any tier', () => {
+    const texts = [
+      '#% increased Ignite Magnitude',
+      '#% increased Magnitude of Bleeding you inflict',
+      '#% to Cold Resistance',
+      '#% to Fire Resistance',
+      '#% increased Duration of Damaging Ailments on Enemies',
+      '#% increased Light Radius',
+      '#% increased Rarity of Items found',
+      '#% increased Attack Speed',
+      '# to maximum Life',
+    ];
+    const gloveStats = new StatIndex(
+      parseStatGroups({
+        result: [
+          {
+            label: 'Explicit',
+            entries: texts.map((text, i) => ({
+              id: `explicit.${i}`,
+              text,
+              type: 'explicit',
+            })),
+          },
+        ],
+      }),
+      { game: 'poe2' },
+    );
+    const picked = (...mods: [string, number?][]) => {
+      const parsed = parseItemText(`Item Class: Gloves
+Rarity: Rare
+Ghoul Talons
+Noble Sabatons
+--------
+Evasion Rating: 139
+--------
+Item Level: 80
+--------
+${mods
+  .map(
+    ([text, tier]) => (tier ? `{ Prefix Modifier "Test" (Tier: ${tier}) }\n` : '') + text,
+  )
+  .join('\n')}`);
+      if (!parsed.ok) throw new Error(parsed.message);
+      return buildPriceFilters(parsed.item, gloveStats)
+        .filter((row) => row.selected && row.kind === 'stat')
+        .map((row) => row.label);
+    };
+    const life = '+93 to maximum Life';
+    const ignite = '44% increased Ignite Magnitude';
+    const bleed = '42% increased Magnitude of Bleeding you inflict';
+    const cold = '+38% to Cold Resistance';
+    const fire = '+12% to Fire Resistance';
+    const duration = '23% increased Duration of Damaging Ailments on Enemies';
+    const light = '15% increased Light Radius';
+    const rarity = '8% increased Rarity of Items found';
+    const speed = '7% increased Attack Speed';
+
+    expect(picked([life, 5], [ignite, 1], [bleed, 2], [cold, 2], [duration, 1])).toEqual([
+      ignite,
+      bleed,
+      cold,
+    ]);
+    // Low tiers stay out even with room left, except what sells at any tier.
+    expect(picked([ignite, 4], [cold, 2], [fire, 7])).toEqual([cold]);
+    expect(picked([cold, 6], [rarity, 5], [speed, 4], [light, 1])).toEqual([
+      rarity,
+      speed,
+    ]);
+    // With nothing better, the best of the low tiers are still a start.
+    expect(picked([cold, 6], [fire, 7])).toEqual([cold, fire]);
+    // A plain copy prints no tiers.
+    expect(picked([ignite], [bleed], [cold], [duration])).toEqual([ignite, bleed, cold]);
+  });
+
   it('totals added damage the way the trade site compares it', () => {
     const { rows, query } = weapon(`Item Class: Daggers
 Rarity: Rare
@@ -729,6 +803,14 @@ Item Level: 80
     expect(score(2, { type_filters: { filters: { category } } })).toBe(45);
     expect(score(2, { type_filters: { filters: { category, rarity } } })).toBe(50);
     expect(score(0, { type_filters: { filters: { rarity, ilvl: {} } } }, base)).toBe(45);
+    const corrupted = { filters: { corrupted: { option: 'true' } } };
+    const total = { filters: { es: { min: 50 } } };
+    const gloves = { type_filters: { filters: { category } }, equipment_filters: total };
+    expect(score(1, gloves)).toBe(50);
+    expect(score(2, gloves)).toBe(55);
+    expect(
+      score(1, { type_filters: { filters: { rarity } }, misc_filters: corrupted }, base),
+    ).toBe(55);
   });
 
   it('keeps unusual states ahead of common ones', () => {
@@ -754,9 +836,47 @@ Item Level: 80
           map_bonus: { min: 90 },
         },
       },
+      type_filters: { filters: { rarity: { option: 'rare' } } },
     });
     expect(omitted).not.toContain('map_tier');
     expect(omitted).not.toContain('category');
+  });
+
+  it('searches a corrupted waystone by tier and all five rewards', () => {
+    const text =
+      'Item Class: Waystones\nRarity: Rare\nStorm Road\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\nRevives Available: 1\nMonster Pack Size: +16%\nItem Rarity: +13%\nWaystone Drop Chance: +95%\nMonster Effectiveness: +13%\nMonster Rarity: +41%\n--------\nCorrupted';
+    const { query } = search(text);
+    const { query: fitted, omitted } = fitQuery(query, LIMIT);
+    expect(fitted.query.type).toBe('Waystone (Tier 15)');
+    expect(fitted.query.filters).toEqual({
+      map_filters: {
+        filters: {
+          map_packsize: { min: 16 },
+          map_iir: { min: 13 },
+          map_bonus: { min: 95 },
+          map_magic_monsters: { min: 13 },
+          map_rare_monsters: { min: 41 },
+        },
+      },
+    });
+    expect(queryComplexity(fitted)).toBe(LIMIT);
+    // An empty modifier list would cost as much as two rewards.
+    expect(fitted.query).not.toHaveProperty('stats');
+    expect(omitted).toContain('corrupted');
+    // A sixth filter makes the weakest reward give way.
+    const { rows } = search(text);
+    const revives = rows.map((row) =>
+      row.property === 'map_revives' ? { ...row, selected: true, weight: 99 } : row,
+    );
+    const parsed = parseItemText(text);
+    if (!parsed.ok) throw new Error(parsed.message);
+    const six = fitQuery(
+      buildQuery(parsed.item, revives, { baseTypes, game: 'poe2' }),
+      LIMIT,
+    );
+    expect(
+      six.omitted.filter((id) => id.startsWith('map_') && id !== 'map_tier'),
+    ).toEqual(['map_magic_monsters']);
   });
 
   it('keeps a named unique and its unidentified state', () => {

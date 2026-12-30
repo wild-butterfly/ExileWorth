@@ -6,10 +6,12 @@ import {
   resolveLeagueId,
 } from '@vaaluation/shared-types';
 import {
+  AUTO_COMPARED,
   buildQuery,
   compareListings,
   describeMatches,
   matchText,
+  missingText,
   otherModifiers,
   firstAsk,
   itemIcon,
@@ -34,7 +36,6 @@ export class PriceCheckEngine {
   private filters: WindowsFilter[] = [];
   /** The last finished search, so more of its listings can be compared. */
   private last: {
-    readonly league: string;
     readonly queryId: string;
     /** Set when the listings must be filtered by currency here. */
     readonly currency?: string | undefined;
@@ -201,7 +202,6 @@ export class PriceCheckEngine {
       }),
     );
     this.last = {
-      league: selected,
       queryId: search.id,
       ...(byCurrency ? { currency } : {}),
       others: otherModifiers(item, filters, search.omitted),
@@ -217,7 +217,8 @@ export class PriceCheckEngine {
       selected,
       status: listingStatus,
       total: search.total,
-      ...(await this.compared()),
+      ...this.compared(),
+      typical: await this.typical(selected, loaded),
       itemName,
       filters: filters.map(
         ({
@@ -281,24 +282,28 @@ export class PriceCheckEngine {
   }
 
   /** The loaded listings, closest to the item first, as the app shows them. */
-  private async compared() {
-    const { league, others, loaded, rest, checked } = this.last!;
+  private compared() {
+    const { others, loaded, rest, checked } = this.last!;
     const listings = compareListings(loaded, others);
     const summary = describeMatches(listings, others, checked);
     return {
-      listings: listings.map(({ rolls: _rolls, also, ...listing }) => ({
+      listings: listings.map(({ rolls: _rolls, also, lacks, ...listing }) => ({
         ...listing,
         ...(also.length
           ? {
               match: {
-                text: matchText({ ...listing, also }),
-                count: `${also.length} of ${others.length}`,
+                text: matchText({ ...listing, also, lacks }),
+                missing: missingText({ ...listing, also, lacks }),
               },
             }
           : {}),
       })),
-      comparison: summary && { ...summary, more: rest.length > 0 },
-      typical: await this.typical(league, loaded),
+      comparison: summary && {
+        ...summary,
+        more: rest.length > 0,
+        // The app asks for these by itself, so the first prices never wait.
+        auto: rest.length > 0 && checked < AUTO_COMPARED && this.client.canCompareMore(),
+      },
     };
   }
 
