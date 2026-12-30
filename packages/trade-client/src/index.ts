@@ -56,6 +56,16 @@ export type {
   PriceDistribution,
   PriceQuote,
 } from './pricing';
+export {
+  AUTO_COMPARED,
+  closestListings,
+  compareListings,
+  describeMatches,
+  matchText,
+  missingText,
+  otherModifiers,
+} from './compare';
+export type { ComparedListing, OtherModifier } from './compare';
 export { RateLimitPolicy, parseRules, parseState } from './rateLimit';
 export type { RateLimitRule, RateLimitState } from './rateLimit';
 export { TradeError } from './types';
@@ -75,6 +85,8 @@ export {
   buildPriceFilters,
   applyMinimumPreset,
   matchingMinimumPreset,
+  FILTERS_CHANGED,
+  noMatchHint,
 } from './priceFilters';
 export {
   CurrencyHistoryClient,
@@ -124,3 +136,4 @@ export {
 } from './watch';
 
 export { setFilterChoice } from './conditions';
+export { fitQuery, limitWarnings, omittedNotice, queryComplexity } from './complexity';

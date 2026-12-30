@@ -214,6 +214,7 @@ interface ScanState {
   criticalChance?: number | undefined;
   physicalAverage?: number | undefined;
   elementalAverage?: number | undefined;
+  chaosAverage?: number | undefined;
   quality?: number | undefined;
   mapTier?: number | undefined;
   gemLevel?: number | undefined;
@@ -441,6 +442,9 @@ function scanSections(
             break;
           case 'Elemental Damage':
             state.elementalAverage = averageDamage(kv.value) ?? undefined;
+            break;
+          case 'Chaos Damage':
+            state.chaosAverage = averageDamage(kv.value) ?? undefined;
             break;
           // Path of Exile 2 prints each element on its own line; the trade
           // site's elemental DPS is their sum.
@@ -760,6 +764,7 @@ function itemProperties(state: {
   criticalChance?: number | undefined;
   physicalAverage?: number | undefined;
   elementalAverage?: number | undefined;
+  chaosAverage?: number | undefined;
 }): ItemProperties {
   const round = (value: number) => Math.round(value * 10) / 10;
   const aps = state.attacksPerSecond;
@@ -772,9 +777,14 @@ function itemProperties(state: {
     aps !== undefined && state.elementalAverage !== undefined
       ? round(state.elementalAverage * aps)
       : undefined;
+  // Chaos has no DPS filter of its own, but the trade site's total includes it.
+  const chaosDps =
+    aps !== undefined && state.chaosAverage !== undefined
+      ? round(state.chaosAverage * aps)
+      : undefined;
   const totalDps =
-    physicalDps !== undefined || elementalDps !== undefined
-      ? round((physicalDps ?? 0) + (elementalDps ?? 0))
+    physicalDps !== undefined || elementalDps !== undefined || chaosDps !== undefined
+      ? round((physicalDps ?? 0) + (elementalDps ?? 0) + (chaosDps ?? 0))
       : undefined;
 
   return {

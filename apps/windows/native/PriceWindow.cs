@@ -39,6 +39,13 @@ internal sealed class PriceWindow : Form
     private readonly TradeWatcher tradeWatcher;
     private readonly UsageCounter usageCounter;
     private Listing[] currentListings = [];
+    private Comparison? comparison;
+    private readonly ComparisonBar comparisonBar = new() { BackColor = WindowTheme.Card };
+    /// <summary>The ticks no longer match the listings on screen.</summary>
+    private bool filtersChanged;
+    /// <summary>Counts price checks, so a late comparison never lands on a newer one.</summary>
+    private int comparisonRun;
+    private bool comparing;
     /// <summary>Each game remembers its own league: PoE 1 keeps the original file.</summary>
     private static string LeaguePath(string game) => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -136,7 +143,13 @@ internal sealed class PriceWindow : Form
         league.Click += (_, _) => leagueMenu.Show(league, new Point(0, league.Height + 4));
         listings.Placeholder = "Listings appear here after a price check.";
         filters.Placeholder = "Modifiers you can match appear here.";
-        filters.Changed += () => search.Enabled = hasItem && !busy && CooldownSeconds == 0 && filters.HasValidMinimums;
+        filters.Changed += () =>
+        {
+            search.Enabled = hasItem && !busy && CooldownSeconds == 0 && filters.HasValidMinimums;
+            filtersChanged = true;
+            comparisonBar.Show(null, false);
+        };
+        comparisonBar.MoreRequested += () => _ = RunAsync(CheckMoreAsync);
         listings.RowClicked += (index, _) => CopyWhisper(listings.Listings[index]);
 
         pricePage = BuildPricePage();
@@ -195,6 +208,7 @@ internal sealed class PriceWindow : Form
         pages.UpdateRequested += () => _ = InstallUpdateAsync();
         pages.Updates.ManualCheckCompleted += () => dismissedUpdate = null;
         pages.Updates.Changed += OnUpdatesChanged;
+        overlay.MoreRequested += () => _ = RunAsync(CheckMoreAsync);
         overlay.UpdateRequested += () => { Reveal(); _ = InstallUpdateAsync(); };
 
         paste.Click += async (_, _) => await RunAsync(async () =>
@@ -416,8 +430,10 @@ internal sealed class PriceWindow : Form
         listTop.Controls.Add(currencyFilter, 2, 0);
         RefreshSellersFilter();
         list.Controls.Add(listTop, 0, 0);
-        listings.Margin = new Padding(0, 0, 0, S(8));
-        list.Controls.Add(listings, 0, 1);
+        var listHost = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, S(8)) };
+        listHost.Controls.Add(listings);
+        listHost.Controls.Add(comparisonBar);
+        list.Controls.Add(listHost, 0, 1);
         var listBottom = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = Padding.Empty };
         listBottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         listBottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -1035,6 +1051,9 @@ internal sealed class PriceWindow : Form
         total = 0;
         tradeUrl = null;
         currentListings = [];
+        comparison = null;
+        comparisonRun++;
+        comparing = false;
     }
 
     private Task CaptureAsync(nint game, bool pinOnOpen = false) => RunAsync(async () =>
@@ -1177,10 +1196,13 @@ internal sealed class PriceWindow : Form
         listingHint.Text = currentListings.Any(listing => listing.Whisper is not null)
             ? "Click a listing to copy its whisper." : "";
         if (!ReferenceEquals(listings.Listings, currentListings)) listings.Listings = currentListings;
+        comparisonBar.Show(filtersChanged ? null : comparison, !busy && !comparing && seconds == 0);
         listings.Placeholder = rewardSummary ?? (busy ? "Searching…" : exchange?.Source == "completed-exchange" ? statusText : exchange is not null && exchange.Item.Id == exchange.Unit ? ReferenceText(exchange) : exchange is not null ? $"No exchange offers in {UnitName(exchange.Unit)}. The source remains Exchange; try again later." : hasItem ? "No asking prices matched. Try fewer modifiers or All currencies."
             : "Listings appear here after a price check.");
         if (overlay.Visible)
         {
+            overlay.Comparison = comparison;
+            overlay.Comparing = comparing;
             overlay.Present(new PriceView(itemName ?? "ExileWorth", meta.Length > 0 && seconds == 0 ? meta : message, currentListings,
                 currentFilters, typical, total, listingCurrency, busy, hasItem, tradeUrl, seconds, exchange is not null,
                 exchange?.Unit ?? "chaos", ListingStatus, game, rewardSummary), message, leagueName);
@@ -1222,6 +1244,9 @@ internal sealed class PriceWindow : Form
         total = 0;
         meta = "";
         currentListings = [];
+        comparison = null;
+        comparisonRun++;
+        comparing = false;
         statusText = "Checking item or exchange prices…";
         Render();
         PriceResult result;
@@ -1251,6 +1276,8 @@ internal sealed class PriceWindow : Form
         hasItem = true;
         filters.SetItems(result.Filters);
         currentFilters = result.Filters;
+        filtersChanged = false;
+        comparison = result.Comparison;
         itemName = result.ItemName ?? "Price Check";
         typical = result.Typical;
         exchange = result.Exchange;
@@ -1285,13 +1312,74 @@ internal sealed class PriceWindow : Form
         string scope = listingCurrency is null ? $"{result.Selected} · {sellers}" : $"{result.Selected} · {sellers} · {currency} only";
         meta = result.Total == 0 ? $"Trade · {scope} · no matches" : $"Trade · {scope} · {result.Total:N0} matches";
         statusText = result.Total == 0
-            ? filters.HasProperties ? "No matches. Open ⚙ to lower or untick an item filter, then Search." : $"Trade · no matches in {scope}. Try All currencies or fewer modifiers."
+            ? filters.HasProperties ? "No matches. Lower or untick a minimum, then Search." + (filters.HasTotals ? " Or tick a Total instead of the exact roll." : "") : $"Trade · no matches in {scope}. Try All currencies or fewer modifiers."
             : $"Trade · {scope} · {result.Total:N0} matches · showing the {result.Listings.Length} cheapest asking prices.";
+        if (result.LimitNotice is { Length: > 0 } notice) statusText = notice + "  " + statusText;
         if (result.MatchWarning is { Length: > 0 } warning)
         {
             meta = "⚠ " + warning;
             statusText = meta + "  " + statusText;
         }
+        _ = CompareMoreAsync();
+    }
+
+    /// <summary>Compares ten more of the listings the last search found; the shown ones stay on failure.</summary>
+    private async Task CheckMoreAsync()
+    {
+        if (comparing || comparison is not { More: true }) return;
+        string before = statusText;
+        statusText = "Checking more listings…";
+        Render();
+        MoreResult result;
+        try
+        {
+            // A new item can take over, as it can during a price check.
+            waitingForPrice = true;
+            worker.Interrupt(superseded: false);
+            result = await worker.SendAsync<MoreResult>(new { action = "more", game });
+        }
+        finally { waitingForPrice = false; }
+        if (IsDisposed || nextCapture != null) return;
+        statusText = before;
+        ShowMore(result);
+    }
+
+    /// <summary>
+    /// Compares further listings after the first prices are up. Nothing waits for it: a new
+    /// check interrupts it, and changed ticks or a failure leave what is already shown.
+    /// </summary>
+    private async Task CompareMoreAsync()
+    {
+        int run = comparisonRun;
+        bool Current() => run == comparisonRun && !IsDisposed && !filtersChanged && !overlay.FiltersChanged;
+        try
+        {
+            while (Current() && comparison is { Auto: true })
+            {
+                comparing = true;
+                var result = await worker.SendAsync<MoreResult>(new { action = "more", automatic = true, game });
+                if (!Current()) return;
+                ShowMore(result);
+                if (!busy) Render();
+            }
+        }
+        catch (Exception error) when (error is TradeException or IOException or TimeoutException or InvalidOperationException) { }
+        finally
+        {
+            if (run == comparisonRun)
+            {
+                comparing = false;
+                if (Current() && !busy) Render();
+            }
+        }
+    }
+
+    private void ShowMore(MoreResult result)
+    {
+        currentListings = result.Listings;
+        comparison = result.Comparison;
+        statusText = System.Text.RegularExpressions.Regex.Replace(statusText, @"showing the \d+", $"showing the {currentListings.Length}");
+        _ = CurrencyIcons.LoadAsync(pages.Worker, game, currentListings.Select(listing => listing.Currency).Distinct());
     }
 
     private void CopyWhisper(Listing listing)

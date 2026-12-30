@@ -548,9 +548,9 @@ internal abstract class ScrollList : Control
         var g = e.Graphics;
         g.Clear(BackColor);
         int header = HeaderHeight;
-        if (header > 0) DrawHeader(g, new Rectangle(0, 0, Width, header));
         if (Count == 0)
         {
+            if (header > 0) DrawHeader(g, new Rectangle(0, 0, Width, header));
             if (placeholder.Length > 0)
                 TextRenderer.DrawText(g, placeholder, WindowTheme.Sans(9.5f),
                     Rectangle.FromLTRB(this.Px(8), header, Width - this.Px(8), Height), WindowTheme.Dim,
@@ -568,6 +568,13 @@ internal abstract class ScrollList : Control
             top += height;
         }
         g.ResetClip();
+        if (header > 0)
+        {
+            // Last, on its own background: row text ignores the clip above and would cover it.
+            using var back = new SolidBrush(BackColor);
+            g.FillRectangle(back, 0, 0, Width, header);
+            DrawHeader(g, new Rectangle(0, 0, Width, header));
+        }
         if (MaxOffset > 0)
         {
             var thumb = Thumb();
@@ -688,6 +695,8 @@ internal sealed class ListingView : ScrollList
     protected override int Count => listings.Count;
     protected override int RowHeight => this.Px(compact ? 24 : 30);
     protected override int HeaderHeight => this.Px(compact ? 22 : 26);
+    /// <summary>A second line names the item's other modifiers the listing has.</summary>
+    protected override int HeightOf(int index) => RowHeight + (listings[index].Match is null ? 0 : this.Px(15));
 
     private (Rectangle price, Rectangle level, Rectangle account, Rectangle age) Columns(Rectangle row)
     {
@@ -720,6 +729,8 @@ internal sealed class ListingView : ScrollList
         var listing = listings[index];
         if (hovered && listing.Whisper is not null)
             WindowTheme.FillRounded(g, Rectangle.Inflate(bounds, 0, -1), this.Px(5), WindowTheme.Hover);
+        var row = bounds;
+        bounds.Height = RowHeight;
         var (price, level, account, age) = Columns(bounds);
 
         int icon = this.Px(compact ? 16 : 18);
@@ -756,10 +767,21 @@ internal sealed class ListingView : ScrollList
         WindowTheme.Text(g, Exchange ? listing.Stock?.ToString("0.##") ?? "—" : Age(listing.Indexed), WindowTheme.Mono(8f), age, WindowTheme.Dim,
             TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
 
+        if (listing.Match is { } match)
+        {
+            var line = Rectangle.FromLTRB(price.Left, bounds.Bottom - this.Px(4), age.Right, row.Bottom - this.Px(2));
+            var font = WindowTheme.Sans(7.5f);
+            WindowTheme.Text(g, match.Text, font, line, WindowTheme.UpText);
+            // Measured with the padding it is drawn with, which leaves the gap between the two.
+            int missingLeft = line.Left + TextRenderer.MeasureText(g, match.Text, font, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width;
+            if (match.Missing.Length > 0 && missingLeft < line.Right)
+                WindowTheme.Text(g, match.Missing, font, Rectangle.FromLTRB(missingLeft, line.Top, line.Right, line.Bottom), WindowTheme.Muted);
+        }
+
         if (!compact && index < listings.Count - 1)
         {
             using var line = new Pen(WindowTheme.Hairline);
-            g.DrawLine(line, bounds.Left + this.Px(8), bounds.Bottom - 1, bounds.Right - this.Px(8), bounds.Bottom - 1);
+            g.DrawLine(line, row.Left + this.Px(8), row.Bottom - 1, row.Right - this.Px(8), row.Bottom - 1);
         }
     }
 
@@ -785,6 +807,56 @@ internal sealed class ListingView : ScrollList
     }
 }
 
+/// <summary>Above the listings: what the closest ones ask, and a button that checks ten more.</summary>
+internal sealed class ComparisonBar : TableLayoutPanel
+{
+    private readonly Label title = Ui.Label("", WindowTheme.Sans(8.5f, FontStyle.Bold), WindowTheme.Foreground);
+    private readonly Label detail = Ui.Label("", WindowTheme.Sans(7.5f), WindowTheme.Secondary);
+    private readonly FlatButton more = new(ButtonKind.Chip, "Check more")
+    {
+        TabStop = false, Anchor = AnchorStyles.Right, Margin = Padding.Empty, AccessibleName = "Check more listings",
+    };
+
+    public ComparisonBar()
+    {
+        Dock = DockStyle.Top;
+        Height = this.Px(38);
+        Visible = false;
+        ColumnCount = 2;
+        RowCount = 2;
+        ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        foreach (var label in new[] { title, detail })
+        {
+            label.AutoSize = false;
+            label.AutoEllipsis = true;
+            label.Dock = DockStyle.Fill;
+            label.Margin = new Padding(this.Px(4), 0, this.Px(6), 0);
+        }
+        title.TextAlign = ContentAlignment.BottomLeft;
+        detail.TextAlign = ContentAlignment.TopLeft;
+        Controls.Add(title, 0, 0);
+        Controls.Add(detail, 0, 1);
+        Controls.Add(more, 1, 0);
+        SetRowSpan(more, 2);
+        more.Click += (_, _) => MoreRequested?.Invoke();
+    }
+
+    public event Action? MoreRequested;
+
+    public void Show(Comparison? comparison, bool enabled)
+    {
+        Visible = comparison is not null;
+        if (comparison is null) return;
+        title.Text = comparison.Title;
+        detail.Text = comparison.Detail;
+        more.Visible = comparison.More;
+        more.Enabled = enabled;
+    }
+}
+
 /// <summary>Item modifiers as compact chips with a checkbox, like the macOS panel.</summary>
 internal sealed class ModifierView : ScrollList
 {
@@ -795,6 +867,7 @@ internal sealed class ModifierView : ScrollList
     private readonly ToolTip modifierTip = new() { InitialDelay = 250, ShowAlways = true };
     private static bool IsProperty(Modifier item) => item.Key.StartsWith("base:", StringComparison.Ordinal);
     public bool HasProperties => sourceItems.Any(IsProperty);
+    public bool HasTotals => sourceItems.Any(item => item.Key.StartsWith("combined:", StringComparison.Ordinal) && item.Value is > 0);
     public bool PropertiesOpen { get; private set; }
     public bool HasFilters => sourceItems.Count > 0;
 

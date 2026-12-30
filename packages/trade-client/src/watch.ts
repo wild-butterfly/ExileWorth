@@ -104,6 +104,8 @@ export async function lookupWatch(
   const query: TradeQuery = {
     query: { ...source.query, status: { option: sellerStatus } },
     sort: { price: 'asc' },
+    ...(source.base ? { base: source.base } : {}),
+    ...(source.total ? { total: source.total } : {}),
   };
   const search = await client.search(league, query, background);
   // Keep the original URL as the watch key even when the filtered search ID changes.

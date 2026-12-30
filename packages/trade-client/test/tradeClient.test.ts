@@ -269,9 +269,11 @@ describe('query building', () => {
     const selected = filters.filter((filter) => filter.selected);
     expect(selected.length).toBeGreaterThan(0);
     expect(selected.length).toBeLessThanOrEqual(3);
-    expect(selected[0]?.label).toContain('maximum Life');
+    // The ring's life is a low tier, so its resistance counts instead.
+    expect(selected.map((filter) => filter.label)).not.toContain('+18 to maximum Life');
+    expect(selected[0]?.label).toBe('+11% to Cold Resistance');
     // The rolled value becomes the minimum, which is the usual intent.
-    expect(selected[0]?.min).toBe(18);
+    expect(selected[0]?.min).toBe(11);
   });
 
   it("resolves a boot's own defences to the local stats", () => {

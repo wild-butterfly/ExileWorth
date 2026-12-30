@@ -1,7 +1,7 @@
 {
-  "id": "tablet-uses-1",
-  "title": "Tablet types, remaining uses and Watchlist shortcuts",
-  "summary": "Compare PoE 2 tablets with the same type and number of uses left. Open saved searches from your Watchlist.",
+  "id": "search-limit-1",
+  "title": "Price checks work with the trade site’s new search limit",
+  "summary": "The official trade site now rejects searches with too many filters. ExileWorth searches your item’s most valuable modifiers first, then compares the listings with the rest.",
   "caption": "In this example, Saqawal’s Rune of the Sky leads at 15.41 ex. Best Seen highlights the highest total among the rewards priced so far.",
   "steps": [
     "Select PoE 2 and your league. Open Runeshape Combinations in the English client. Hover over a reward, use your price check shortcut, then click the pin.",
@@ -12,15 +12,16 @@
   "display": "If Fullscreen hides the overlay or returns a blank scan, try Windowed Fullscreen or Windowed.",
   "partial": "A partial scan can miss a higher offer. Check names, levels and quantities. Uncover any hidden rows and scroll back to retry, or enter rewards under Currency → Runeshapes.",
   "changes": [
-    "Price Check now matches the tablet type and exact remaining uses. A Breach Tablet with 2 uses left is compared with other Breach Tablets with 2 uses left.",
-    "Open ⚙ Item filters to edit the count or change the type on a non-unique tablet. If the copied text omits the count, enter it manually and tick Uses remaining. Untick it to compare all counts.",
-    "Choose Open Trade on a watched item to see matching listings. For Instant Buyout, select Travel to Hideout on the trade site.",
-    "Price alerts now show the seller and asking price. Turn on sound in the Watchlist to hear when a listing meets your target.",
-    "Magic and rare PoE 2 tablets start with all recognized modifiers checked, including Gold, Ritual reroll costs and additional Rare Chests. Untick a modifier to see more listings. The overlay shows the chest count, but trade can only check whether the modifier is present.",
-    "Total Elemental Resistance now shows the Fire, Cold and Lightning breakdown below the total. Select Chaos Resistance separately."
+    "Why we updated: the trade site began answering “Query is too complex” in PoE 1 and PoE 2, usually after about three or four modifiers. ExileWorth now fits each search to that limit and tells you which filters it left out.",
+    "Modifiers that didn’t fit still count. ExileWorth checks up to 40 listings for them, puts the closest matches first and names what each one is missing. Choose Check more to compare another ten.",
+    "Better modifiers are ticked for you. On rare and magic gear, tier 1 to 3 rolls go first, along with item rarity and attack speed. Resistances and added damage lead on rings; skill levels, item rarity and Spirit lead on amulets. Light Radius, reduced Attribute Requirements and similar rolls start unticked.",
+    "Waystones now search by tier, Pack Size, Monster Effectiveness, Item Rarity, Monster Rarity and Waystone Drop Chance instead of their dangerous modifiers.",
+    "Inscribed Ultimatums now match the trial hint, number of trials and area level. Djinn Barya match the number of trials and area level.",
+    "See omen, currency and other exchange prices in Exalted, Chaos or Divine Orbs. Pick one from the menu beside the price and ExileWorth remembers it. PoE 1 offers Chaos and Divine.",
+    "No matches? Untick a modifier or lower its minimum, then search again. Total Resistance and Total Attributes can stand in for several separate rolls."
   ],
-  "mac": "Improved item copying for Control + E price checks. Open Accessibility and Screen Recording settings directly from the sidebar.",
-  "windows": "Each watched item now groups its price and target together, with larger Open Trade and Live Search buttons.",
+  "mac": "The main price stays put while ExileWorth compares more listings below it.",
+  "windows": "Large exchange prices now show in full, such as 35190 instead of 3.519E+04.",
   "watchlist": {
     "title": "Watchlist price alerts",
     "intro": "Track a trade search in PoE or PoE 2 and get a desktop alert when a listing meets your target.",
@@ -33,6 +34,21 @@
     "live": "For new listings between checks, open Live Search. Sign in on the trade site, set your maximum price there, activate the search and keep the tab open. Your Watchlist target stays in ExileWorth."
   },
   "previous": [
+    {
+      "version": "Windows 0.1.48 · Mac 0.1.35",
+      "title": "Tablet types, remaining uses and Watchlist shortcuts",
+      "summary": "Compare PoE 2 tablets with the same type and number of uses left. Open saved searches from your Watchlist.",
+      "changes": [
+        "Price Check now matches the tablet type and exact remaining uses. A Breach Tablet with 2 uses left is compared with other Breach Tablets with 2 uses left.",
+        "Open ⚙ Item filters to edit the count or change the type on a non-unique tablet. If the copied text omits the count, enter it manually and tick Uses remaining. Untick it to compare all counts.",
+        "Choose Open Trade on a watched item to see matching listings. For Instant Buyout, select Travel to Hideout on the trade site.",
+        "Price alerts now show the seller and asking price. Turn on sound in the Watchlist to hear when a listing meets your target.",
+        "Magic and rare PoE 2 tablets start with all recognized modifiers checked, including Gold, Ritual reroll costs and additional Rare Chests. Untick a modifier to see more listings. The overlay shows the chest count, but trade can only check whether the modifier is present.",
+        "Total Elemental Resistance now shows the Fire, Cold and Lightning breakdown below the total. Select Chaos Resistance separately."
+      ],
+      "mac": "Improved item copying for Control + E price checks. Open Accessibility and Screen Recording settings directly from the sidebar.",
+      "windows": "Each watched item now groups its price and target together, with larger Open Trade and Live Search buttons."
+    },
     {
       "version": "Windows 0.1.45 · Mac 0.1.31",
       "title": "Faster price checks and editable filters",

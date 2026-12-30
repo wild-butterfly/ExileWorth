@@ -1,3 +1,4 @@
+import { listingRolls } from './compare';
 import type {
   FetchResponse,
   FetchResult,
@@ -123,6 +124,7 @@ export function parseFetchResponse(body: unknown): FetchResponse {
     const listing = parseListing(entry.listing);
     if (listing === null || typeof entry.id !== 'string') return null;
     const item = isRecord(entry.item) ? entry.item : {};
+    const rolls = listingRolls(item);
     return {
       id: entry.id,
       listing,
@@ -134,6 +136,7 @@ export function parseFetchResponse(body: unknown): FetchResponse {
         ...(typeof item.ilvl === 'number' ? { ilvl: item.ilvl } : {}),
         ...(typeof item.corrupted === 'boolean' ? { corrupted: item.corrupted } : {}),
         ...(typeof item.identified === 'boolean' ? { identified: item.identified } : {}),
+        ...(rolls.length ? { rolls } : {}),
       },
     };
   });

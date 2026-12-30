@@ -136,9 +136,9 @@ describe('cluster jewels with copied explanations', () => {
       null,
     );
     expect(queries[0]!.query.type).toBeUndefined();
-    expect(queries[0]!.query.filters).toMatchObject({
-      type_filters: { filters: { category: { option: 'jewel.cluster' } } },
-    });
+    // The passive count only exists on cluster jewels. Leaving the category
+    // out makes room for every modifier within the trade site's limit.
+    expect(queries[0]!.query.filters).toBeUndefined();
     expect(filtersOf(queries[0]!)).toEqual(LARGE);
     expect(first.tradeUrl).toBe(
       'https://www.pathofexile.com/trade/search/Standard/search-1',

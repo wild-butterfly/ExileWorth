@@ -13,12 +13,6 @@ export function waystoneTier(item: MapItem) {
   return item.mapTier ?? Number(/Waystone \(Tier (\d+)\)/i.exec(item.baseType)?.[1] ?? 0);
 }
 
-export function waystoneHazard(text: string) {
-  return /^Monsters deal .* as Extra\b|^(?:Area|Map) has patches of .*Ground\b/i.test(
-    text,
-  );
-}
-
 // Compare differently scaled percentages using relative weights. Keep explicit
 // zeroes editable, and leave absent properties out of the copied totals.
 export function waystoneTotals(properties: Map<string, number>): SelectableFilter[] {
@@ -45,7 +39,8 @@ export function waystoneTotals(properties: Map<string, number>): SelectableFilte
     const value = keys.map((key) => properties.get(key)).find((v) => v !== undefined);
     if (value === undefined) continue;
     rows.push({
-      key: 'base:' + property,
+      // Listed with the modifiers instead of among the item filters.
+      key: 'property:' + property,
       property,
       kind: 'property',
       statId: '',
@@ -53,7 +48,7 @@ export function waystoneTotals(properties: Map<string, number>): SelectableFilte
       value,
       min: value,
       max: null,
-      selected: property === 'map_revives' && value > 0,
+      selected: false,
       weight: factor * value,
       relaxable: false,
     });
@@ -71,6 +66,10 @@ const rewardPatterns: [PropertyFilterId | undefined, RegExp, number][] = [
   ['map_rare_monsters', /increased number of Rare Monsters$/i, 2],
   [undefined, /increased Magic Monsters$/i, 1],
 ];
+/**
+ * Waystones are bought for their tier and what they reward. All five rewards
+ * fit in one search; the dangers they add are left for the player to tick.
+ */
 export function selectWaystoneRewards(rows: SelectableFilter[]) {
   const totals = rows.filter(
     (r) => r.property?.startsWith('map_') && r.property !== 'map_tier',
@@ -84,9 +83,11 @@ export function selectWaystoneRewards(rows: SelectableFilter[]) {
     scores.set(row, row.value * rule[2]);
   }
   const chosen = new Set(
-    [...scores.keys()].sort((a, b) => scores.get(b)! - scores.get(a)!).slice(0, 3),
+    [...scores.keys()].sort((a, b) => scores.get(b)! - scores.get(a)!).slice(0, 5),
   );
-  return rows.map((row) =>
+  const rewards = totals.filter((row) => row.key.startsWith('property:'));
+  const ordered = [...rewards, ...rows.filter((row) => !rewards.includes(row))];
+  return ordered.map((row) =>
     chosen.has(row)
       ? { ...row, selected: true, min: row.value, weight: scores.get(row)! }
       : row,

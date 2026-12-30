@@ -53,6 +53,16 @@ internal sealed class GamePriceOverlay : Form
         Dock = DockStyle.Fill, BackColor = WindowTheme.Overlay, ShowLevel = false,
         Placeholder = "Hover an item in Path of Exile and press the shortcut.",
     };
+    private readonly ComparisonBar comparison = new() { BackColor = WindowTheme.Overlay };
+    /// <summary>The ticks no longer match the listings on screen.</summary>
+    private bool filtersChanged;
+    public bool FiltersChanged => filtersChanged;
+    /// <summary>More listings are being compared unasked, so the button waits.</summary>
+    public bool Comparing { get; set; }
+    /// <summary>What the closest listings ask, shown by the next Present.</summary>
+    public Comparison? Comparison { get; set; }
+    /// <summary>The player asked to compare more of the found listings.</summary>
+    public event Action? MoreRequested;
     private readonly FlatButton currency = new(ButtonKind.Chip, "All  ▾") { TabStop = false, AccessibleName = "Listing currency" };
     private readonly CurrencyPicker picker = new();
     private readonly FlatButton properties = new(ButtonKind.Chip, "⚙ Item filters") { TabStop = false, AccessibleName = "Edit item filters", Anchor = AnchorStyles.Left };
@@ -466,6 +476,8 @@ internal sealed class GamePriceOverlay : Form
             UpdateSearch();
             UpdateModifierTools();
             tradeSite.Enabled = false;
+            filtersChanged = true;
+            comparison.Show(null, false);
             status.Text = "Filters changed · Search to update prices.";
         };
         tradeSite.Click += (_, _) =>
@@ -488,6 +500,13 @@ internal sealed class GamePriceOverlay : Form
         var listHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(S(8), S(4), S(4), 0), Margin = Padding.Empty };
         listHost.Controls.Add(listings);
         listHost.Controls.Add(rewards);
+        listHost.Controls.Add(comparison);
+        comparison.MoreRequested += () =>
+        {
+            // Pressing a button can take keyboard focus: hand it back, so the player keeps moving.
+            if (HasKeyboardFocus && game != 0) SetForegroundWindow(game);
+            MoreRequested?.Invoke();
+        };
         listings.RowClicked += (index, _) => CopyWhisper(listings.Listings[index]);
 
         priceLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -805,9 +824,11 @@ internal sealed class GamePriceOverlay : Form
         if (!ReferenceEquals(shownFilters, view.Filters))
         {
             shownFilters = view.Filters;
+            filtersChanged = false;
             modifiers.SetItems(view.Filters);
             UpdateModifierTools();
         }
+        comparison.Show(filtersChanged ? null : Comparison, !view.Busy && !Comparing && cooldownSeconds == 0);
         status.Text = message;
         status.ForeColor = WindowTheme.Dim;
         tradeUrl = view.TradeUrl;
