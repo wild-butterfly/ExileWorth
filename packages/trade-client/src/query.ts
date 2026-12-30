@@ -152,6 +152,26 @@ const PRESELECT_RULES: readonly PreselectRule[] = [
 
 const MAX_PRESELECTED = 3;
 
+/** Below every other rule, so attributes fill a place nothing better wants. */
+const ATTRIBUTE_WEIGHT = 20;
+const ATTRIBUTE =
+  /^[+-]?\d+ to (?:all Attributes|(?:Strength|Dexterity|Intelligence)(?: and (?:Strength|Dexterity|Intelligence))?)$/i;
+
+const DEFENCE =
+  '(?:Armour|Evasion(?: Rating)?|(?:maximum )?Energy Shield|(?:Runic )?Ward)';
+/** A roll that only raises defences the item already prints as totals. */
+const DEFENCE_ROLL = new RegExp(
+  `^(?:[+-]?\\d+ to|\\d+(?:\\.\\d+)?% increased) ${DEFENCE}(?:(?:, | and )${DEFENCE})*$`,
+  'i',
+);
+
+/** Whether the item prints the totals its local defence rolls feed into. */
+function printsDefences(item: ParsedItem): boolean {
+  if (item.kind !== 'equipment' || !usesLocalStats(item)) return false;
+  const p = item.properties;
+  return !!(p?.armour || p?.evasion || p?.energyShield || p?.ward);
+}
+
 /**
  * Item classes that never carry the item's own defences or weapon stats, so
  * their modifiers are the global forms. Inverted deliberately: the list of
@@ -272,10 +292,18 @@ const DEFAULT_TOTALS = new Set<PropertyFilterId>([
   'spirit',
 ]);
 
+const DEFENCE_TOTALS = new Set<PropertyFilterId>(['ar', 'ev', 'es', 'ward']);
+
 function propertyFilters(item: ParsedItem, game: Game): SelectableFilter[] {
   if (item.kind === 'map') return isWaystone(item, game) ? [] : mapTotals(item, game);
   if (item.kind !== 'equipment') return [];
   const properties = item.properties ?? {};
+  // Rolled defences are part of what the item sells for, so their total
+  // speaks for those rolls. A plain base's defences say much less.
+  const rolledDefences =
+    (item.rarity === 'rare' || item.rarity === 'magic') &&
+    printsDefences(item) &&
+    item.modifiers.some((mod) => mod.type !== 'rune' && DEFENCE_ROLL.test(mod.text));
   return PROPERTY_ROWS.flatMap((row) => {
     if (game !== 'poe2' && (row.id === 'spirit' || row.id === 'total_augment_sockets'))
       return [];
@@ -297,7 +325,7 @@ function propertyFilters(item: ParsedItem, game: Game): SelectableFilter[] {
         value,
         min: value,
         max: null,
-        weight: 0,
+        weight: rolledDefences && DEFENCE_TOTALS.has(row.id) ? 100 : 0,
       },
     ];
   });
@@ -562,6 +590,7 @@ export function buildFilters(
     preselectAllowed &&
     knownTradeCategory(game, item.itemClass, item.baseType) === 'map.tablet';
   const local = usesLocalStats(item);
+  const defences = printsDefences(item);
   const staff =
     game === 'poe2' &&
     item.kind === 'equipment' &&
@@ -702,7 +731,10 @@ export function buildFilters(
         unique && match.option === undefined
           ? uniqueWeight(modifier, match.values)
           : preselectAllowed && !(game === 'poe2' && modifier.type === 'rune')
-            ? preselectWeight(modifier, jewel, match.values)
+            ? defences && DEFENCE_ROLL.test(modifier.text)
+              ? 0
+              : preselectWeight(modifier, jewel, match.values) ||
+                (defences && ATTRIBUTE.test(modifier.text) ? ATTRIBUTE_WEIGHT : 0)
             : 0,
       ...(uniqueJewel && match.equivalentOptions
         ? { equivalentOptions: match.equivalentOptions }
@@ -887,7 +919,7 @@ export function buildQuery(
     item.kind === 'equipment' &&
     item.rarity === 'unique' &&
     /^Jewels?$/i.test(item.itemClass);
-  const stats: StatFilter[] = [];
+  const ranked: { stat: StatFilter; weight: number }[] = [];
   const alternatives: TradeQuery['query']['stats'][number][] = [];
   for (const filter of filters) {
     if (
@@ -929,8 +961,13 @@ export function buildQuery(
         value: { min: 1 },
         filters: filter.equivalentOptions.map(entry),
       });
-    } else stats.push(entry(filter.option));
+    } else ranked.push({ stat: entry(filter.option), weight: filter.weight });
   }
+  // A search over the trade site's limit loses its last modifiers. A leading
+  // defence total leaves room for few, so the strongest go first.
+  const total = leadingTotal(filters);
+  if (total) ranked.sort((a, b) => b.weight - a.weight);
+  const stats = ranked.map(({ stat }) => stat);
 
   const game = options.game ?? 'poe1';
   const conditions = itemConditions(item, game, filters).filter(
@@ -1018,6 +1055,7 @@ export function buildQuery(
         query: { ...base, ...(exactBase ? { type: resolved } : {}) },
         sort: { price: 'asc' },
         ...(!exactBase && baseTypes?.isKnown(resolved) ? { base: resolved } : {}),
+        ...(total ? { total } : {}),
       };
     }
 
@@ -1029,6 +1067,19 @@ export function buildQuery(
       );
     }
   }
+}
+
+/**
+ * The rolled defence to search ahead of the modifiers. One is enough: on the
+ * same base type, armour, evasion and energy shield rise together.
+ */
+function leadingTotal(filters: readonly SelectableFilter[]): string | undefined {
+  return filters
+    .filter(
+      (row) =>
+        row.selected && row.kind === 'property' && row.weight > 0 && row.min !== null,
+    )
+    .sort((a, b) => b.min! - a.min!)[0]?.property;
 }
 
 /**

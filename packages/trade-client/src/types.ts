@@ -113,6 +113,11 @@ export interface TradeQuery {
    * search over the complexity limit may use it as the cheaper `type`.
    */
   readonly base?: string;
+  /**
+   * API id of the rolled defence total that outranks the modifiers when the
+   * search has to shrink. Never sent.
+   */
+  readonly total?: string;
 }
 
 export type TradeErrorCode =

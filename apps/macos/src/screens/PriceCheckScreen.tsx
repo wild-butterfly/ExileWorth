@@ -47,7 +47,7 @@ import { onItemCopied } from '../native/VLEvents';
 import { readClipboardText } from '../native/VLClipboard';
 import { log } from '../native/VLLog';
 import { useTradeCooldown } from '../hooks/useTradeCooldown';
-import { PriceModifiers, PriceFilterActions } from '../components/PriceModifiers';
+import { PriceModifiers } from '../components/PriceModifiers';
 import { ExchangePriceCard } from '../components/ExchangePriceCard';
 import { itemIcon, readWatch, saveWatch, type WatchItem } from '../state/home';
 import { recordDesktopCheck } from '../native/VLTrade';
@@ -461,11 +461,6 @@ export function PriceCheckScreen({
               onChange={(status) => update(listingStatusChange(game, status))}
               size="page"
               disabled={state.status === 'searching'}
-            />
-            <PriceFilterActions
-              filters={filters}
-              onChange={editFilters}
-              disabled={state.status === 'searching' || !validMinimums}
             />
             <Pressable
               style={styles.button}

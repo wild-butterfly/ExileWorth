@@ -123,7 +123,85 @@ describe('trade search complexity', () => {
     expect(fitted).not.toHaveProperty('base');
   });
 
-  it('compares the whole category when the exact base saves no total', () => {
+  it('searches a rolled defence by its total, then resistances and attributes', () => {
+    const robe = `Item Class: Body Armours
+Rarity: Rare
+Soul Ward
+Dragonscale Boots
+--------
+Energy Shield: 971 (augmented)
+--------
+Item Level: 81
+--------
+54% increased Armour, Evasion and Energy Shield
++92 to maximum Energy Shield
+84% increased Energy Shield
++31 to Intelligence
++35% to Fire Resistance`;
+    const { rows, query } = search(robe);
+    expect(
+      rows.filter((r) => r.selected && r.kind === 'stat').map((r) => r.label),
+    ).toEqual(['+31 to Intelligence', '+35% to Fire Resistance']);
+    const { query: fitted, matchedBase, omitted } = fitQuery(query, LIMIT);
+    expect(queryComplexity(fitted)).toBeLessThanOrEqual(LIMIT);
+    expect(matchedBase).toBe('Dragonscale Boots');
+    expect(fitted.query.filters).toEqual({
+      equipment_filters: { filters: { es: { min: 971 } } },
+    });
+    expect(fitted.query.stats[0]!.filters).toHaveLength(2);
+    expect(omitted).not.toContain('es');
+    expect(fitted).not.toHaveProperty('total');
+    expect(fitted).not.toHaveProperty('base');
+  });
+
+  it('keeps modifiers ahead of defences that were not rolled', () => {
+    const { query } = search(`Item Class: Gloves
+Rarity: Rare
+Ghoul Talons
+Noble Sabatons
+--------
+Armour: 98
+Evasion Rating: 90
+--------
+Item Level: 80
+--------
++154 to maximum Life
++33 to Strength
++36% to Fire Resistance
++24% to Cold Resistance`);
+    expect(query).not.toHaveProperty('total');
+    // Life leads and Strength, the weakest, is not among the three picked.
+    expect(query.query.stats[0]!.filters.map((stat) => stat.value?.min)).toEqual([
+      154, 36, 24,
+    ]);
+  });
+
+  it('keeps up to five modifiers by comparing the exact base', () => {
+    const { query } = search(bootsText);
+    const withStats = (count: number): TradeQuery => ({
+      ...query,
+      query: {
+        ...query.query,
+        stats: [
+          {
+            type: 'and',
+            filters: Array.from({ length: count }, (_, i) => ({ id: 'stat' + i })),
+          },
+        ],
+      },
+    });
+    const kept = (count: number) => {
+      const { query: fitted, matchedBase } = fitQuery(withStats(count), LIMIT);
+      expect(queryComplexity(fitted)).toBeLessThanOrEqual(LIMIT);
+      return [fitted.query.stats[0]!.filters.length, matchedBase];
+    };
+    expect(kept(3)).toEqual([3, undefined]);
+    expect(kept(4)).toEqual([4, 'Dragonscale Boots']);
+    expect(kept(5)).toEqual([5, 'Dragonscale Boots']);
+    expect(kept(6)).toEqual([5, 'Dragonscale Boots']);
+  });
+
+  it('compares the whole category when the exact base saves nothing', () => {
     const { query } = search(bootsText);
     const { equipment_filters: _totals, ...filters } = query.query.filters!;
     const plain = { ...query, query: { ...query.query, filters } };

@@ -55,7 +55,7 @@ import {
 } from '../services/trade';
 import { onHotkey, onItemCopied, type ItemCopiedPayload } from '../native/VLEvents';
 import { useTradeCooldown } from '../hooks/useTradeCooldown';
-import { PriceModifiers, PriceFilterActions } from '../components/PriceModifiers';
+import { PriceModifiers } from '../components/PriceModifiers';
 import { ExchangePriceCard } from '../components/ExchangePriceCard';
 import { SellersMenu } from '../components/SellersMenu';
 
@@ -852,15 +852,7 @@ export function PriceCheckOverlay({
           opensUp
           disabled={state.status === 'searching'}
         />
-        <View style={{ marginLeft: 'auto', zIndex: 30 }}>
-          {state.status !== 'exchange' ? (
-            <PriceFilterActions
-              filters={filters}
-              onChange={editFilters}
-              disabled={state.status === 'searching' || !validMinimums}
-            />
-          ) : null}
-        </View>
+        <View style={{ marginLeft: 'auto' }} />
         <Pressable
           style={[styles.ghost, siteDisabled && styles.disabled]}
           onPress={() => {

@@ -103,11 +103,15 @@ const TOTAL_GROUPS = ['equipment_filters', 'armour_filters', 'weapon_filters'];
 /**
  * Keeps the most useful filters that fit the limit. A category costs 15 where
  * a base type costs 5, so the item's own base takes its place when that saves
- * a defence or damage total without giving up a modifier.
+ * the item's rolled defence, else a modifier, else another total.
  */
-export function fitQuery({ base, ...query }: TradeQuery, limit: number): FittedQuery {
+export function fitQuery(
+  { base, total, ...query }: TradeQuery,
+  limit: number,
+): FittedQuery {
   if (queryComplexity(query) <= limit) return { query, omitted: [] };
-  const fitted = keepWithin(query, limit);
+  // Beside a category, a defence total would leave no room for any modifier.
+  const fitted = keepWithin(query, limit, query.query.type ? total : undefined);
   if (!base || query.query.type) return fitted;
 
   const groups = groupsOf(query);
@@ -119,20 +123,28 @@ export function fitQuery({ base, ...query }: TradeQuery, limit: number): FittedQ
   );
   const lost = ({ omitted }: FittedQuery, ids: ReadonlySet<string>) =>
     omitted.filter((id) => ids.has(id)).length;
-  const exact = keepWithin({ ...query, query: { ...query.query, type: base } }, limit);
-  return lost(exact, totals) < lost(fitted, totals) &&
-    lost(exact, stats) <= lost(fitted, stats)
-    ? { ...exact, matchedBase: base }
-    : fitted;
+  const exact = keepWithin(
+    { ...query, query: { ...query.query, type: base } },
+    limit,
+    total,
+  );
+  const lead = new Set(total ? [total] : []);
+  const saved =
+    lost(fitted, lead) - lost(exact, lead) ||
+    lost(fitted, stats) - lost(exact, stats) ||
+    lost(fitted, totals) - lost(exact, totals);
+  return saved > 0 ? { ...exact, matchedBase: base } : fitted;
 }
 
 /** Drops the least useful filters until the rest fit, in their original order. */
-function keepWithin(query: TradeQuery, limit: number): FittedQuery {
+function keepWithin(query: TradeQuery, limit: number, total?: string): FittedQuery {
   const ids = Object.values(groupsOf(query)).flatMap(({ filters }) =>
     Object.keys(filters),
   );
   const spare = new Set(ids.filter((id) => redundant(id, query)));
-  const kept = new Set(ids.filter((id) => ESSENTIAL.has(id) && !spare.has(id)));
+  const kept = new Set(
+    ids.filter((id) => (ESSENTIAL.has(id) || id === total) && !spare.has(id)),
+  );
   const [main, ...others] = statsOf(query);
   let stats = main?.filters ?? [];
 
@@ -157,6 +169,12 @@ function keepWithin(query: TradeQuery, limit: number): FittedQuery {
   };
 
   const omitted: string[] = [];
+  if (total) {
+    const all = stats;
+    stats = [];
+    if (queryComplexity(build()) > limit) kept.delete(total);
+    stats = all;
+  }
   while (stats.length && queryComplexity(build()) > limit) {
     omitted.push(stats.at(-1)!.id);
     stats = stats.slice(0, -1);
