@@ -9,6 +9,7 @@ import {
   buildQuery,
   firstAsk,
   itemIcon,
+  omittedNotice,
   distribution,
   relaxWeakest,
   setFilterChoice,
@@ -155,12 +156,16 @@ export class PriceCheckEngine {
       search = await this.client.search(selected, query, false, check);
     }
     this.filters = filters;
-    const fetched = await this.client.fetchListings(
+    const offers = await this.client.fetchListings(
       search.result,
       search.id,
       false,
       check,
     );
+    // The currency did not fit the trade site's limit, so apply it here.
+    const fetched = search.omitted?.includes('price')
+      ? offers.filter((offer) => offer.listing.price?.currency === currency)
+      : offers;
     const itemName = item.name + itemStateSuffix(item);
     const first = firstAsk(search.result, fetched);
     const byId = new Map(fetched.map((entry) => [entry.id, entry]));
@@ -174,6 +179,7 @@ export class PriceCheckEngine {
       leagues,
       exchange: null,
       matchWarning: filters.find((row) => row.matchWarning)?.matchWarning,
+      limitNotice: omittedNotice(search.omitted, filters),
       selected,
       status: listingStatus,
       total: search.total,

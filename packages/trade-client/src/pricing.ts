@@ -103,7 +103,7 @@ function middlePrice(sorted: readonly number[]): number {
 }
 
 export interface PriceWarning {
-  readonly kind: 'cluster' | 'single-seller';
+  readonly kind: 'cluster' | 'single-seller' | 'search-limit';
   readonly message: string;
 }
 

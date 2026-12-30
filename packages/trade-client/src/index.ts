@@ -124,3 +124,4 @@ export {
 } from './watch';
 
 export { setFilterChoice } from './conditions';
+export { fitQuery, limitWarnings, omittedNotice, queryComplexity } from './complexity';

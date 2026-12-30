@@ -72,7 +72,12 @@ jest.mock('../src/services/trade', () => {
             )
           )
             return Promise.resolve({ id: 'runegem', result: ['match'], total: 1 });
-          return Promise.resolve({ id: 'q', result: [], total: 0 });
+          return Promise.resolve({
+            id: 'q',
+            result: [],
+            total: 0,
+            omitted: ['mirrored'],
+          });
         },
         fetchListings: (_ids: string[], id: string) =>
           Promise.resolve(
@@ -155,6 +160,7 @@ describe('a PoE 2 item copied while PoE 1 is chosen', () => {
       await flush();
       expect(mockCalls.filter((c) => c.method === 'search')).toHaveLength(1);
       expect(screenText(tree)).toContain('Heavy Belt');
+      expect(screenText(tree)).toContain('Not matched on: Mirrored.');
       act(() =>
         mockCopy.handler!({
           text: ring,

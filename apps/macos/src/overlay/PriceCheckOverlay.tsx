@@ -24,6 +24,7 @@ import {
   buildPriceFilters,
   buildQuery,
   detectPriceWarnings,
+  limitWarnings,
   distribution,
   formatAmount,
   listingAge,
@@ -412,7 +413,10 @@ export function PriceCheckOverlay({
             queryId: search.id,
             listings,
             spread: distribution(listings),
-            warnings: detectPriceWarnings(listings),
+            warnings: [
+              ...limitWarnings(search.omitted, applied),
+              ...detectPriceWarnings(listings),
+            ],
           });
         };
         setDirty(false);

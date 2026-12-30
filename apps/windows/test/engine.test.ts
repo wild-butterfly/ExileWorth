@@ -146,13 +146,16 @@ describe('editable minimums', () => {
       id: 'explicit.life',
       value: { min: 70 },
     });
-    expect(queries.at(-1).query.filters.weapon_filters.filters.pdps.min).toBe(20.25);
+    // Both together exceed the trade site's limit, and the player is told.
+    expect(edited.limitNotice).toContain('Physical DPS');
     expect(edited.filters.find((f) => f.key === life.key)).toMatchObject({
       value: 80,
       min: 70,
     });
     expect(edited.tradeUrl).toContain('/Standard/edited');
-    await engine.check(null, 'Standard', [life.key, dps.key]);
+    await engine.check(null, 'Standard', [dps.key]);
+    expect(queries.at(-1).query.filters.weapon_filters.filters.pdps.min).toBe(20.25);
+    await engine.check(null, 'Standard', [life.key]);
     expect(queries.at(-1).query.stats[0].filters[0].value.min).toBe(70);
 
     for (const [rarity, name] of [
@@ -174,30 +177,34 @@ describe('editable minimums', () => {
 
     // The first search has no matches. Retrying with a lower level or
     // clearing it entirely must preserve the other item conditions.
-    await engine.check(
+    const plain = await engine.check(
       'Item Class: Wands\nRarity: Normal\nDriftwood Wand\n--------\nItem Level: 82',
       'Standard',
       null,
     );
-    expect(queries.at(-1).query.filters.misc_filters.filters.ilvl).toEqual({ min: 82 });
-    await engine.check(null, 'Standard', ['base:ilvl'], undefined, { 'base:ilvl': 81 });
+    // Only one of the two fits; without rarity a base is priced against rares.
+    expect(queries.at(-1).query.filters).toEqual({
+      type_filters: { filters: { rarity: { option: 'normal' } } },
+    });
+    expect(plain.limitNotice).toContain('Item level');
+    await engine.check(null, 'Standard', ['base:rarity=any', 'base:ilvl'], undefined, {
+      'base:ilvl': 81,
+    });
     expect(queries.at(-1).query.filters.misc_filters.filters.ilvl).toEqual({ min: 81 });
-    await engine.check(null, 'Standard', []);
-    expect(queries.at(-1).query.filters.misc_filters.filters.ilvl).toBeUndefined();
+    await engine.check(null, 'Standard', ['base:rarity=normal'], 'chaos');
+    expect(queries.at(-1).query.filters.misc_filters?.filters.ilvl).toBeUndefined();
     expect(queries.at(-1).query.filters.type_filters.filters.rarity.option).toBe(
       'normal',
     );
     const changed = await engine.check(
       null,
       'Standard',
-      ['base:identified=false', 'base:corrupted=any', 'base:rarity=magic', 'base:ilvl'],
-      'chaos',
+      ['base:identified=false', 'base:corrupted=any', 'base:rarity=any', 'base:ilvl'],
+      undefined,
       { 'base:ilvl': 81 },
     );
     expect(queries.at(-1).query.filters).toMatchObject({
-      type_filters: { filters: { rarity: { option: 'magic' } } },
       misc_filters: { filters: { identified: { option: 'false' }, ilvl: { min: 81 } } },
-      trade_filters: { filters: { price: { option: 'chaos' } } },
     });
     expect(queries.at(-1).query.filters.misc_filters.filters).not.toHaveProperty(
       'corrupted',
@@ -221,4 +228,59 @@ describe('editable minimums', () => {
       ]),
     );
   });
+});
+
+it('filters by currency itself when that no longer fits the search', async () => {
+  const queries: ReturnType<typeof JSON.parse>[] = [];
+  const offer = (id: string, currency: string) => ({
+    id,
+    item: {},
+    listing: { account: { name: id }, price: { amount: 5, currency } },
+  });
+  const engine = new PriceCheckEngine(
+    new TradeClient({
+      userAgent: 'test',
+      fetch: async (url, init) => {
+        const path = new URL(url).pathname;
+        let body: unknown = { result: [] };
+        if (path.endsWith('/data/leagues'))
+          body = { result: [{ id: 'Standard', realm: 'pc' }] };
+        if (path.endsWith('/data/items'))
+          body = { result: [{ entries: [{ type: 'Driftwood Wand' }] }] };
+        if (path.endsWith('/data/stats'))
+          body = {
+            result: [
+              {
+                label: 'Explicit',
+                entries: [
+                  { id: 'explicit.life', text: '+# to maximum Life', type: 'explicit' },
+                ],
+              },
+            ],
+          };
+        if (path.endsWith('/search/Standard')) {
+          queries.push(JSON.parse(init?.body ?? '{}'));
+          body = { id: 'q', total: 2, result: ['a', 'b'] };
+        }
+        if (path.includes('/fetch/'))
+          body = { result: [offer('a', 'divine'), offer('b', 'chaos')] };
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => null },
+          text: async () => JSON.stringify(body),
+        };
+      },
+    }),
+  );
+  const result = await engine.check(
+    'Item Class: Wands\nRarity: Rare\nTest Wand\nDriftwood Wand\n--------\n+80 to maximum Life',
+    'Standard',
+    null,
+    'chaos',
+  );
+  expect(queries[0].query.stats[0].filters).toHaveLength(1);
+  expect(queries[0].query.filters.trade_filters).toBeUndefined();
+  expect(result.listings.map((listing) => listing.currency)).toEqual(['chaos']);
+  expect(result.limitNotice).toContain('Listing currency');
 });

@@ -1,0 +1,232 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parseItemText } from '@vaaluation/item-parser';
+import {
+  BaseTypeIndex,
+  StatIndex,
+  TradeClient,
+  buildPriceFilters,
+  buildQuery,
+  fitQuery,
+  limitWarnings,
+  lookupWatch,
+  queryComplexity,
+  type FetchLike,
+  type TradeQuery,
+} from '../src';
+import { parseStatGroups } from '../src/validate';
+
+const read = (path: string) => readFileSync(join(__dirname, path), 'utf8');
+const stats = new StatIndex(
+  parseStatGroups(JSON.parse(read('fixtures/poe2/stats-response.json'))),
+  { game: 'poe2' },
+);
+const baseTypes = new BaseTypeIndex([
+  {
+    entries: [
+      { type: 'Dragonscale Boots' },
+      { type: 'Diamond' },
+      { type: 'Waystone (Tier 15)' },
+      { type: 'Diamond', name: 'Heart of the Well' },
+    ],
+  },
+]);
+const LIMIT = 50;
+const bootsText = read('../../item-parser/test/fixtures/poe2-rare-boots.txt');
+
+function search(text: string) {
+  const parsed = parseItemText(text);
+  if (!parsed.ok) throw new Error(parsed.message);
+  const rows = buildPriceFilters(parsed.item, stats);
+  return { rows, query: buildQuery(parsed.item, rows, { baseTypes, game: 'poe2' }) };
+}
+
+/** Answers like the live site: HTTP 400 for any search scoring over the limit. */
+function site(limit: number) {
+  const sent: TradeQuery[] = [];
+  const fetch: FetchLike = async (_url, init) => {
+    const query = JSON.parse(init?.body ?? '{}') as TradeQuery;
+    sent.push(query);
+    const ok = queryComplexity(query) <= limit;
+    return {
+      ok,
+      status: ok ? 200 : 400,
+      headers: { get: () => null },
+      text: async () =>
+        JSON.stringify(
+          ok
+            ? { id: 'q', result: [], total: 0 }
+            : {
+                error: {
+                  code: 2,
+                  message:
+                    'Query is too complex. Please reduce the amount of filters used.\nLogging in will increase this limit.',
+                },
+              },
+        ),
+    };
+  };
+  return { sent, fetch };
+}
+
+describe('trade search complexity', () => {
+  it('searches the rare boots that every default filter pushed over the limit', async () => {
+    const { rows, query } = search(bootsText);
+    expect(queryComplexity(query)).toBeGreaterThan(LIMIT);
+
+    const { sent, fetch } = site(LIMIT);
+    const client = new TradeClient({ fetch, userAgent: 'test', game: 'poe2' });
+    const result = await client.search('Conquerors of Wraeclast', query);
+    // Accepted first time: a rejected attempt would spend rate limit.
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.query).toEqual({
+      status: { option: 'securable' },
+      stats: [
+        {
+          type: 'and',
+          filters: [
+            { id: 'explicit.stat_2250533757', value: { min: 30 } },
+            { id: 'explicit.stat_3372524247', value: { min: 34 } },
+          ],
+        },
+      ],
+      filters: {
+        type_filters: {
+          filters: { rarity: { option: 'rare' }, category: { option: 'armour.boots' } },
+        },
+      },
+    });
+    expect(limitWarnings(result.omitted, rows)).toEqual([
+      {
+        kind: 'search-limit',
+        message:
+          'Trade search limit reached. Not matched on: Evasion Rating, Corrupted, Identified, Sanctified, Mirrored.',
+      },
+    ]);
+    // Repeating the search reuses the result and still explains it.
+    expect((await client.search('Conquerors of Wraeclast', query)).omitted).toEqual(
+      result.omitted,
+    );
+    expect(sent).toHaveLength(1);
+  });
+
+  it('scores searches as the live site did', () => {
+    const score = (stats: number, filters: object, type?: string) =>
+      queryComplexity({
+        query: {
+          status: { option: 'securable' },
+          ...(type ? { type } : {}),
+          stats: [{ type: 'and', filters: Array(stats).fill({ id: 'x' }) }],
+          filters: filters as Record<string, unknown>,
+        },
+        sort: { price: 'asc' },
+      });
+    const category = { option: 'armour.boots' };
+    const rarity = { option: 'rare' };
+    const base = 'Dragonscale Boots';
+    expect(score(0, {}, base)).toBe(25);
+    expect(score(2, {}, base)).toBe(35);
+    expect(score(2, { type_filters: { filters: { rarity } } }, base)).toBe(50);
+    expect(score(2, { type_filters: { filters: { category } } })).toBe(45);
+    expect(score(2, { type_filters: { filters: { category, rarity } } })).toBe(50);
+    expect(score(0, { type_filters: { filters: { rarity, ilvl: {} } } }, base)).toBe(45);
+  });
+
+  it('keeps unusual states ahead of common ones', () => {
+    const { query } = search(bootsText + '--------\nCorrupted\n');
+    expect(fitQuery(query, queryComplexity(query) - 15).omitted).toEqual([
+      'identified',
+      'sanctified',
+      'mirrored',
+    ]);
+  });
+
+  it('drops tier and category filters a waystone base already implies', () => {
+    const { query } = search(
+      'Item Class: Waystones\nRarity: Rare\nStorm Road\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\nMonster Pack Size: +22% (augmented)\nItem Rarity: +30% (augmented)\nWaystone Drop Chance: +90% (augmented)',
+    );
+    const { query: fitted, omitted } = fitQuery(query, LIMIT);
+    expect(fitted.query.type).toBe('Waystone (Tier 15)');
+    expect(fitted.query.filters).toEqual({
+      map_filters: {
+        filters: {
+          map_packsize: { min: 22 },
+          map_iir: { min: 30 },
+          map_bonus: { min: 90 },
+        },
+      },
+    });
+    expect(omitted).not.toContain('map_tier');
+    expect(omitted).not.toContain('category');
+  });
+
+  it('keeps a named unique and its unidentified state', () => {
+    const { query } = search(
+      'Item Class: Jewels\nRarity: Unique\nHeart of the Well\nDiamond\n--------\nItem Level: 82\n--------\nUnidentified',
+    );
+    const fitted = fitQuery(query, 50).query.query;
+    expect(fitted).toMatchObject({
+      name: 'Heart of the Well',
+      type: 'Diamond',
+      filters: { misc_filters: { filters: { identified: { option: 'false' } } } },
+    });
+    expect(queryComplexity(fitQuery(query, 50).query)).toBeLessThanOrEqual(50);
+  });
+
+  it('keeps linked sockets, then as many modifiers as fit', () => {
+    const query: TradeQuery = {
+      query: {
+        status: { option: 'available' },
+        stats: [{ type: 'and', filters: ['a', 'b', 'c'].map((id) => ({ id })) }],
+        type: 'Astral Plate',
+        filters: { socket_filters: { filters: { links: { min: 6 } } } },
+      },
+      sort: { price: 'asc' },
+    };
+    const { query: fitted, omitted } = fitQuery(query, LIMIT);
+    expect(omitted).toEqual(['c']);
+    expect(fitted.query.stats[0]!.filters).toHaveLength(2);
+    expect(fitted.query.filters).toEqual(query.query.filters);
+  });
+
+  it('leaves searches within the limit untouched', () => {
+    const { query } = search(bootsText);
+    expect(fitQuery(query, Infinity)).toEqual({ query, omitted: [] });
+  });
+
+  it('retries once if the site lowers its limit, then remembers it', async () => {
+    const { query } = search(bootsText);
+    const { sent, fetch } = site(40);
+    const client = new TradeClient({ fetch, userAgent: 'test', game: 'poe1' });
+    const first = await client.search('Standard', query);
+    expect(sent.map(queryComplexity)).toEqual([50, 35]);
+    expect(first.omitted).toContain('rarity');
+    await client.search('Hardcore', query);
+    expect(sent).toHaveLength(3);
+  });
+
+  it('stops after one retry and explains what to do', async () => {
+    const { query } = search(bootsText);
+    const { sent, fetch } = site(0);
+    const client = new TradeClient({ fetch, userAgent: 'test', game: 'poe2' });
+    await expect(client.search('Standard', query)).rejects.toMatchObject({
+      code: 'too_complex',
+      message: expect.stringContaining('Untick some'),
+    });
+    expect(sent).toHaveLength(2);
+  });
+
+  it('fits Watchlist searches saved before the limit applied', async () => {
+    const { query } = search(bootsText);
+    const { sent, fetch } = site(LIMIT);
+    const client = new TradeClient({ fetch, userAgent: 'test', game: 'poe2' });
+    await lookupWatch(client, async () => '', 'poe2', 'Standard', {
+      url: 'https://www.pathofexile.com/trade2/search/poe2/Standard/abc',
+      name: 'Boots',
+      currency: 'exalted',
+      query,
+    });
+    expect(sent).toHaveLength(1);
+  });
+});

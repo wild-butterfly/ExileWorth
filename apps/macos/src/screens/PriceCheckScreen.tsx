@@ -21,6 +21,7 @@ import {
   buildPriceFilters,
   buildQuery,
   detectPriceWarnings,
+  limitWarnings,
   summarize,
   toPricedListings,
   tradeSearchUrl,
@@ -310,7 +311,10 @@ export function PriceCheckScreen({
           listings,
           summary,
           watch,
-          warnings: detectPriceWarnings(listings),
+          warnings: [
+            ...limitWarnings(search.omitted, applied),
+            ...detectPriceWarnings(listings),
+          ],
         });
         log('info', 'trade', `Search returned ${search.total} listings`);
       } catch (cause: unknown) {

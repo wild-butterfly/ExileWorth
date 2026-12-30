@@ -27,6 +27,8 @@ export interface SearchResponse {
   /** Result hashes, most relevant first for the requested sort. */
   readonly result: readonly string[];
   readonly total: number;
+  /** Filters left out to fit the trade site's complexity limit, by API id. */
+  readonly omitted?: readonly string[];
 }
 
 export interface ListingPrice {
@@ -107,7 +109,12 @@ export interface TradeQuery {
 }
 
 export type TradeErrorCode =
-  'rate_limited' | 'network' | 'unexpected_response' | 'not_searchable' | 'http_error';
+  | 'rate_limited'
+  | 'network'
+  | 'unexpected_response'
+  | 'not_searchable'
+  | 'too_complex'
+  | 'http_error';
 
 export class TradeError extends Error {
   constructor(

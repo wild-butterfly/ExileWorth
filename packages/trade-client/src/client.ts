@@ -11,6 +11,14 @@ import {
   parseStatGroups,
 } from './validate';
 import { firstAsk } from './watch';
+import {
+  COMPLEXITY_LIMIT,
+  fitQuery,
+  isTooComplex,
+  lowerLimit,
+  queryComplexity,
+  type FittedQuery,
+} from './complexity';
 import { TradeLimits, RateLimitPolicy } from './rateLimit';
 import { StatIndex } from './stats';
 import { BaseTypeIndex, parseItemCatalog } from './baseTypes';
@@ -128,6 +136,7 @@ export class TradeClient {
   }
   private reserveUntil = 0;
   private lastRequest = -Infinity;
+  private complexityLimit = COMPLEXITY_LIMIT;
 
   canFetchExtraPage(): boolean {
     return this.delay(this.fetchPolicy, 1) === 0;
@@ -300,6 +309,11 @@ export class TradeClient {
       } catch {
         // Body was not JSON; the status alone will have to do.
       }
+      if (response.status === 400 && /too complex/i.test(detail))
+        throw new TradeError(
+          'too_complex',
+          'This search has too many filters for the trade site. Untick some and search again.',
+        );
       throw new TradeError(
         'http_error',
         `The trade API rejected the search (HTTP ${response.status}).${detail}`,
@@ -560,7 +574,7 @@ export class TradeClient {
   }
 
   // Keep a small, display-only snapshot, never feed stale listings to watch alerts.
-  private async withRecent(key: string | undefined, task: Promise<unknown>) {
+  private async withRecent<T>(key: string | undefined, task: Promise<T>): Promise<T> {
     try {
       return await task;
     } catch (error) {
@@ -601,15 +615,16 @@ export class TradeClient {
       'search',
       this.withRecent(
         key,
-        this.request(
-          this.urls.search(league),
-          { method: 'POST', body },
-          this.searchPolicy,
-          { background, ...(check ? { signal: check.signal } : {}) },
-        ),
+        this.fittedSearch(league, query, {
+          background,
+          ...(check ? { signal: check.signal } : {}),
+        }),
       ),
     );
-    const parsed = parseSearchResponse(response);
+    const parsed = {
+      ...parseSearchResponse(response.body),
+      ...(response.omitted.length ? { omitted: response.omitted } : {}),
+    };
     this.store(key, parsed);
     if (!parsed.result.length) {
       this.recent.delete(key);
@@ -619,6 +634,39 @@ export class TradeClient {
     if (this.queries.size > 100) this.queries.delete(this.queries.keys().next().value!);
     this.rememberTerm(parsed.id, query);
     return parsed;
+  }
+
+  /**
+   * Sends a search small enough for the trade site to accept. If GGG lowers
+   * its limit, one smaller retry follows and later searches start from there,
+   * so an outdated limit does not cost a rejected request every time.
+   */
+  private async fittedSearch(
+    league: string,
+    query: TradeQuery,
+    options: { background: boolean; signal?: AbortSignal },
+  ): Promise<{ body: unknown; omitted: readonly string[] }> {
+    const send = async (fitted: FittedQuery) => ({
+      body: await this.request(
+        this.urls.search(league),
+        { method: 'POST', body: JSON.stringify(fitted.query) },
+        this.searchPolicy,
+        options,
+      ),
+      omitted: fitted.omitted,
+    });
+    const first = fitQuery(query, this.complexityLimit);
+    try {
+      return await send(first);
+    } catch (error) {
+      if (!isTooComplex(error)) throw error;
+      const limit = lowerLimit(first.query, this.complexityLimit);
+      const smaller = fitQuery(query, limit);
+      if (queryComplexity(smaller.query) >= queryComplexity(first.query)) throw error;
+      const result = await send(smaller);
+      this.complexityLimit = limit;
+      return result;
+    }
   }
 
   /** Term searches are free text; their listings must match the name exactly. */

@@ -1,0 +1,180 @@
+import type { SelectableFilter } from './query';
+import type { TradeQuery } from './types';
+import type { PriceWarning } from './pricing';
+import { TradeError } from './types';
+
+/**
+ * Keeps searches within the trade site's limit for visitors who are not
+ * logged in.
+ *
+ * GGG scores every search and rejects costly ones with HTTP 400 "Query is too
+ * complex". The scores are undocumented. These were measured on 2026-12-30
+ * from the `complexity` the PoE 2 search returns: 50 is accepted and 55 is
+ * not, on both games. Opening a filter section costs more than adding to an open one.
+ */
+const BASE_COST = 20;
+const IDENTITY_COST = 5;
+const STAT_COST = 5;
+const SECTION_COST = 10;
+const FILTER_COST = 5;
+
+export const COMPLEXITY_LIMIT = 50;
+
+type Groups = Record<string, { filters: Record<string, unknown> }>;
+
+/** Watched searches can come from pasted links, so tolerate missing parts. */
+const groupsOf = (query: TradeQuery): Groups =>
+  Object.fromEntries(
+    Object.entries((query.query.filters ?? {}) as Partial<Groups>).map(([id, group]) => [
+      id,
+      { ...group, filters: group?.filters ?? {} },
+    ]),
+  );
+const statsOf = (query: TradeQuery): TradeQuery['query']['stats'] =>
+  query.query.stats ?? [];
+
+export function queryComplexity(query: TradeQuery): number {
+  const { name, type, term } = query.query;
+  const identities = [name, type, term].filter(Boolean).length;
+  const stats = statsOf(query).reduce(
+    (sum, group) => sum + (group.filters?.length ?? 0),
+    0,
+  );
+  const sections = Object.values(groupsOf(query)).reduce(
+    (sum, { filters }) => sum + SECTION_COST + Object.keys(filters).length * FILTER_COST,
+    0,
+  );
+  return BASE_COST + identities * IDENTITY_COST + stats * STAT_COST + sections;
+}
+
+/** "Adds # Passive Skills", which only cluster jewels have. */
+const CLUSTER_SIZE = 'enchant.stat_3086156145';
+
+/** Already implied by the rest of the search, so leaving it out loses nothing. */
+function redundant(id: string, query: TradeQuery): boolean {
+  const { name, type, filters } = query.query;
+  if (id === 'category')
+    return (
+      !!type ||
+      statsOf(query).some((g) => g.filters?.some((stat) => stat.id === CLUSTER_SIZE)) ||
+      !!(filters as Groups | undefined)?.map_filters?.filters?.map_tier
+    );
+  if (id === 'map_tier') return /\(Tier \d+\)/.test(type ?? '');
+  return id === 'rarity' && !!name && optionOf(query, id) === 'unique';
+}
+
+function optionOf(query: TradeQuery, id: string): unknown {
+  for (const { filters } of Object.values(groupsOf(query)))
+    if (id in filters) return (filters[id] as { option?: unknown } | null)?.option;
+  return undefined;
+}
+
+/** These define what is being priced, so they outrank even the modifiers. */
+const ESSENTIAL = new Set(['category', 'map_tier', 'gem_level', 'links']);
+
+/**
+ * How much a filter narrows the price; the highest is kept first. Nearly every
+ * listing is unmirrored, unsanctified and identified, so those say little.
+ */
+function importance(id: string, option: unknown): number {
+  if (id === 'price') return 10;
+  // Without its rarity, a plain crafting base would be priced against rares.
+  if (option === 'normal' || option === 'magic') return 11;
+  if (id === 'ilvl') return 8;
+  if (id === 'identified') return option === 'false' ? 8 : 1;
+  if (id === 'rarity') return 6;
+  if (id === 'quality') return 3;
+  if (option === 'false') return id === 'corrupted' ? 4 : 0;
+  // Unusual states such as mirrored, then item totals and map bonuses.
+  return option === undefined ? 7 : 8;
+}
+
+export interface FittedQuery {
+  readonly query: TradeQuery;
+  /** API ids of the filters and modifiers left out. */
+  readonly omitted: readonly string[];
+}
+
+/** Keeps the most useful filters that fit the limit, in their original order. */
+export function fitQuery(query: TradeQuery, limit: number): FittedQuery {
+  if (queryComplexity(query) <= limit) return { query, omitted: [] };
+
+  const ids = Object.values(groupsOf(query)).flatMap(({ filters }) =>
+    Object.keys(filters),
+  );
+  const spare = new Set(ids.filter((id) => redundant(id, query)));
+  const kept = new Set(ids.filter((id) => ESSENTIAL.has(id) && !spare.has(id)));
+  const [main, ...others] = statsOf(query);
+  let stats = main?.filters ?? [];
+
+  const build = (): TradeQuery => {
+    const { filters: _all, ...rest } = query.query;
+    const groups = Object.fromEntries(
+      Object.entries(groupsOf(query)).flatMap(([group, value]) => {
+        const filters = Object.entries(value.filters).filter(([id]) => kept.has(id));
+        return filters.length
+          ? [[group, { ...value, filters: Object.fromEntries(filters) }]]
+          : [];
+      }),
+    );
+    return {
+      ...query,
+      query: {
+        ...rest,
+        ...(main ? { stats: [{ ...main, filters: stats }, ...others] } : {}),
+        ...(Object.keys(groups).length ? { filters: groups } : {}),
+      },
+    };
+  };
+
+  const omitted: string[] = [];
+  while (stats.length && queryComplexity(build()) > limit) {
+    omitted.push(stats.at(-1)!.id);
+    stats = stats.slice(0, -1);
+  }
+  const rank = (id: string) => importance(id, optionOf(query, id));
+  const optional = ids
+    .filter((id) => !kept.has(id) && !spare.has(id))
+    .sort((a, b) => rank(b) - rank(a));
+  for (const id of optional) {
+    kept.add(id);
+    if (queryComplexity(build()) <= limit) continue;
+    kept.delete(id);
+    omitted.push(id);
+  }
+  return { query: build(), omitted };
+}
+
+/** The next, smaller limit to try after the API turned a search down. */
+export function lowerLimit(query: TradeQuery, limit: number): number {
+  return Math.min(limit, queryComplexity(query)) - SECTION_COST - FILTER_COST;
+}
+
+export function isTooComplex(error: unknown): boolean {
+  return error instanceof TradeError && error.code === 'too_complex';
+}
+
+/** Tells the player which of their filters the search had to leave out. */
+export function omittedNotice(
+  omitted: readonly string[] | undefined,
+  filters: readonly SelectableFilter[],
+): string | null {
+  if (!omitted?.length) return null;
+  const names = omitted.map((id) => {
+    const row = filters.find(
+      (filter) =>
+        filter.selected &&
+        (filter.key === 'base:' + id || filter.property === id || filter.statId === id),
+    );
+    return row?.label ?? (id === 'price' ? 'Listing currency' : id.replace(/_/g, ' '));
+  });
+  return `Trade search limit reached. Not matched on: ${[...new Set(names)].join(', ')}.`;
+}
+
+export function limitWarnings(
+  omitted: readonly string[] | undefined,
+  filters: readonly SelectableFilter[],
+): PriceWarning[] {
+  const message = omittedNotice(omitted, filters);
+  return message ? [{ kind: 'search-limit', message }] : [];
+}

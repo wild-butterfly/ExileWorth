@@ -1287,6 +1287,7 @@ internal sealed class PriceWindow : Form
         statusText = result.Total == 0
             ? filters.HasProperties ? "No matches. Open ⚙ to lower or untick an item filter, then Search." : $"Trade · no matches in {scope}. Try All currencies or fewer modifiers."
             : $"Trade · {scope} · {result.Total:N0} matches · showing the {result.Listings.Length} cheapest asking prices.";
+        if (result.LimitNotice is { Length: > 0 } notice) statusText = notice + "  " + statusText;
         if (result.MatchWarning is { Length: > 0 } warning)
         {
             meta = "⚠ " + warning;
