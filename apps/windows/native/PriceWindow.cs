@@ -15,6 +15,7 @@ internal sealed class PriceWindow : Form
     ];
     private readonly FlatButton sellersFilter = new(ButtonKind.Chip, "Instant  ▾") { AccessibleName = "Sellers" };
     private readonly ContextMenuStrip sellersMenu = WindowTheme.Menu();
+    private readonly ContextMenuStrip priceInMenu = WindowTheme.Menu();
     private Modifier[] currentFilters = [];
     private string? listingCurrency;
     private readonly PriceHeader hero = new(compact: false) { Dock = DockStyle.Fill, BackColor = WindowTheme.Card };
@@ -163,6 +164,7 @@ internal sealed class PriceWindow : Form
         // The price page marked the game before the overlay existed; mark it there too, so a Trades popup
         // opened by a whisper (before any price check) shows the right game.
         overlay.ShowGame(game);
+        overlay.ExchangeCurrencyChosen += SelectExchangeCurrency;
         overlay.RewardsScrolled += target =>
         {
             int revision = overlay.ComparisonRevision;
@@ -372,6 +374,8 @@ internal sealed class PriceWindow : Form
 
         var heroCard = new Card { Dock = DockStyle.Fill, Padding = new Padding(S(18), S(14), S(18), S(12)) };
         heroCard.Controls.Add(hero);
+        new ToolTip().SetToolTip(hero.PriceIn, "Show the price in another currency");
+        hero.PriceIn.Click += (_, _) => OpenPriceInMenu();
         page.Controls.Add(heroCard, 0, 1);
         page.SetColumnSpan(heroCard, 2);
 
@@ -1176,13 +1180,23 @@ internal sealed class PriceWindow : Form
         open.Enabled = tradeUrl is not null && !busy;
     }
 
+    /// <summary>The price card grows for the stack and currency choice and shrinks back without them.</summary>
+    private void FitHero()
+    {
+        if (hero.Parent is not { Parent: TableLayoutPanel page } card) return;
+        int height = Math.Max(112 * DeviceDpi / 96, hero.MeasuredHeight + card.Padding.Vertical + card.Margin.Vertical);
+        if (page.RowStyles[1].Height != height) page.RowStyles[1].Height = height;
+    }
+
     /// <summary>Pushes the current state to the desktop page and the overlay.</summary>
     private void Render()
     {
         int seconds = CooldownSeconds;
         string message = seconds > 0 ? CooldownMessage(seconds) : statusText;
         string title = itemName ?? (busy ? "Checking prices…" : hasItem ? "Unknown item" : "No item checked yet");
-        hero.Show(title, rewardSummary is not null || exchange is not null && seconds == 0 ? meta : message, typical, total, exchange is not null);
+        hero.Show(title, rewardSummary is not null || exchange is not null && seconds == 0 ? meta : message, typical, total, exchange is not null, exchange,
+            preferences.ExchangeCurrency);
+        FitHero();
         listings.Exchange = exchange is not null;
         listings.ExchangeUnit = exchange?.Unit ?? "chaos";
         pricesHeading.Text = exchange?.Source == "completed-exchange" ? "COMPLETED TRADES" : exchange is null ? "TRADE LISTINGS" : "EXCHANGE OFFERS";
@@ -1205,8 +1219,35 @@ internal sealed class PriceWindow : Form
             overlay.Comparing = comparing;
             overlay.Present(new PriceView(itemName ?? "ExileWorth", meta.Length > 0 && seconds == 0 ? meta : message, currentListings,
                 currentFilters, typical, total, listingCurrency, busy, hasItem, tradeUrl, seconds, exchange is not null,
-                exchange?.Unit ?? "chaos", ListingStatus, game, rewardSummary), message, leagueName);
+                exchange?.Unit ?? "chaos", ListingStatus, game, rewardSummary, exchange,
+                preferences.ExchangeCurrency), message, leagueName);
         }
+    }
+
+    private void OpenPriceInMenu()
+    {
+        if (exchange?.PriceIn(preferences.ExchangeCurrency) is not { } shown) return;
+        while (priceInMenu.Items.Count > 0) priceInMenu.Items[0].Dispose();
+        foreach (var price in exchange.Prices())
+        {
+            var option = new ToolStripMenuItem($"{ExchangeQuote.NameOf(price.Currency)} · {WindowTheme.ExchangeAmount(price.PerItem)}")
+            {
+                Checked = price.Currency == shown.Currency,
+            };
+            option.Click += (_, _) => SelectExchangeCurrency(price.Currency);
+            priceInMenu.Items.Add(option);
+        }
+        priceInMenu.Show(hero.PriceIn, new Point(hero.PriceIn.Width, hero.PriceIn.Height + 4), ToolStripDropDownDirection.BelowLeft);
+    }
+
+    /// <summary>Shows exchange prices in another currency. The quote already has every rate, so nothing is searched.</summary>
+    private void SelectExchangeCurrency(string id)
+    {
+        var updated = preferences with { ExchangeCurrency = id };
+        try { SavePreferences(updated); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { preferences = updated; }
+        pages.SyncStartup(preferences);
+        Render();
     }
 
     private async Task SelectCurrencyAsync(string? id, string[]? selected = null, Dictionary<string, double>? minimums = null)
@@ -1283,7 +1324,8 @@ internal sealed class PriceWindow : Form
         exchange = result.Exchange;
         total = result.Total;
         currentListings = result.Listings;
-        _ = CurrencyIcons.LoadAsync(pages.Worker, game, currentListings.Select(listing => listing.Currency).Distinct());
+        _ = CurrencyIcons.LoadAsync(pages.Worker, game, currentListings.Select(listing => listing.Currency)
+            .Concat(exchange?.Prices().Select(price => price.Currency) ?? []).Distinct());
         if (Uri.TryCreate(result.TradeUrl, UriKind.Absolute, out var url) &&
             url.Scheme == Uri.UriSchemeHttps && url.Host == "www.pathofexile.com")
             tradeUrl = url;
@@ -1292,10 +1334,13 @@ internal sealed class PriceWindow : Form
             meta = exchange.PerItemChaos is null ? $"Exchange · no offers in {UnitName(exchange.Unit)}"
                 : exchange.Quantity > 1 && exchange.StackChaos is double stack
                     ? $"Stack {exchange.Quantity} ≈ {WindowTheme.ExchangeAmount(stack)} {exchange.Unit}" : "Exchange · bulk offers";
+            // The header shows the stack itself when there is a currency choice.
+            bool converted = exchange is { PerItemChaos: not null, Equivalents.Length: > 0 };
+            if (converted) meta = "Exchange · bulk offers";
             var checkedAt = DateTimeOffset.FromUnixTimeMilliseconds(exchange.UpdatedAt).ToLocalTime();
             if (exchange.Source == "completed-exchange")
             {
-                if (exchange.Quantity == 1) meta = "Currency Exchange · completed trades";
+                if (converted || exchange.Quantity == 1) meta = "Currency Exchange · completed trades";
                 statusText = $"{exchange.TradedUnits:N0} traded · hourly average ending {checkedAt:g}";
                 filters.Placeholder = "Currency Exchange\nCompleted trades in the selected league.";
                 return;
@@ -1513,6 +1558,7 @@ internal sealed class PriceWindow : Form
             WindowTheme.ThemeChanged -= OnThemeChanged;
             currencyMenu.Dispose();
             sellersMenu.Dispose();
+            priceInMenu.Dispose();
             gameWatch.Dispose();
             tradeWatcher.Dispose();
             usageCounter.Dispose();

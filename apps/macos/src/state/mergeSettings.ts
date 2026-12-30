@@ -27,6 +27,8 @@ export function settingsFromJSON(json: string | null): AppSettings {
       poe2ListingStatus: isListingStatus(merged.poe2ListingStatus)
         ? merged.poe2ListingStatus
         : null,
+      exchangeCurrency:
+        typeof merged.exchangeCurrency === 'string' ? merged.exchangeCurrency : null,
     };
   } catch {
     return DEFAULT_SETTINGS;

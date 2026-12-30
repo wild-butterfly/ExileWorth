@@ -148,6 +148,8 @@ export function PriceCheckOverlay({
   game,
   listingStatus,
   onListingStatusChange,
+  exchangeCurrency = null,
+  onExchangeCurrencyChange,
 }: {
   league: string | null;
   /** Which game's trade site the league belongs to. */
@@ -155,6 +157,8 @@ export function PriceCheckOverlay({
   /** Which sellers to count: Instant Buyout, In Person, or both. */
   listingStatus: ListingStatus;
   onListingStatusChange: (status: ListingStatus) => void;
+  exchangeCurrency?: string | null;
+  onExchangeCurrencyChange?: (currency: string) => void;
   leagueError: string | null;
   onContentHeight: (height: number) => void;
 }) {
@@ -681,7 +685,13 @@ export function PriceCheckOverlay({
         </View>
 
         <View style={styles.body}>
-          {state.status === 'exchange' ? <ExchangePriceCard quote={state.quote} /> : null}
+          {state.status === 'exchange' ? (
+            <ExchangePriceCard
+              quote={state.quote}
+              currency={exchangeCurrency}
+              onCurrencyChange={onExchangeCurrencyChange}
+            />
+          ) : null}
           {item === null ? (
             readingRewards &&
             estimate &&

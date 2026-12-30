@@ -7,6 +7,13 @@ export interface ExchangeItem {
   readonly name: string;
 }
 
+/** The same price in another currency, at that league's own rate. */
+export interface ExchangeEquivalent {
+  readonly currency: string;
+  readonly perItem: number;
+  readonly stack: number;
+}
+
 export interface ExchangeQuote {
   readonly item: ExchangeItem;
   readonly source: 'bulk-exchange' | 'completed-exchange';
@@ -20,6 +27,8 @@ export interface ExchangeQuote {
   readonly perItemChaos: number | null;
   readonly quantity: number;
   readonly stackChaos: number | null;
+  /** The game's other main currencies, cheapest first; unknown rates are left out. */
+  readonly equivalents: readonly ExchangeEquivalent[];
   readonly rate: CurrencyRate | null;
   readonly offers: readonly ExchangeOffer[];
   readonly updatedAt: number;
@@ -125,6 +134,23 @@ export class ExchangeItemIndex {
 export function exchangeQuantity(item: ParsedItem): number {
   const value = item.stackSize?.current ?? 1;
   return Number.isSafeInteger(value) && value > 0 ? value : 1;
+}
+
+/** Restates a base-unit price. `rates` holds base units per currency unit. */
+export function exchangeEquivalents(
+  itemId: string | undefined,
+  perItem: number | null,
+  quantity: number,
+  currencies: readonly string[],
+  rates: ReadonlyMap<string, number>,
+): ExchangeEquivalent[] {
+  if (perItem === null) return [];
+  return currencies.flatMap((currency) => {
+    // One Divine Orb is exactly one divine, whatever its average trade says.
+    const each = currency === itemId ? 1 : perItem / (rates.get(currency) ?? 0);
+    const stack = each * quantity;
+    return each > 0 && Number.isFinite(stack) ? [{ currency, perItem: each, stack }] : [];
+  });
 }
 
 /** Preserve sub-chaos rates; a cheap exchange item must never display as zero. */

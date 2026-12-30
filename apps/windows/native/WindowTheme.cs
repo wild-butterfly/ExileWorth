@@ -196,7 +196,15 @@ internal static class WindowTheme
         : value >= 10 ? value.ToString("0.#")
         : value.ToString("0.##");
 
-    public static string ExchangeAmount(double value) => value.ToString("G4");
+    /// <summary>
+    /// Four significant digits, as on macOS, so a tiny price never reads as zero.
+    /// Written out in full: plain "G4" shows 35190 as 3.519E+04.
+    /// </summary>
+    public static string ExchangeAmount(double value)
+    {
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        return double.Parse(value.ToString("G4", invariant), invariant).ToString("0.################");
+    }
 
     /// <summary>Dark title bar whose caption matches the window, with Windows 11 rounding.</summary>
     public static void ApplyTitleBar(nint handle, Color caption)

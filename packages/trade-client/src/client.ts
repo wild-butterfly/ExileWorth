@@ -1,4 +1,4 @@
-import { completedPrice, type ExchangeData } from './completedPrice';
+import { completedPrice, completedRates, type ExchangeData } from './completedPrice';
 import type { League } from '@vaaluation/shared-types';
 import { permanentLeagues } from '@vaaluation/shared-types';
 import type { ParsedItem } from '@vaaluation/shared-types';
@@ -26,6 +26,7 @@ import type { CurrencyRate, ExchangeOffer } from './exchange';
 import { parseExchangeResponse, summarizeBatch, summarizeRates } from './exchange';
 import { parseStaticIcons } from './icons';
 import {
+  exchangeEquivalents,
   exchangeName,
   ExchangeItemIndex,
   exchangeQuantity,
@@ -500,19 +501,32 @@ export class TradeClient {
           item.kind === 'catalogue' ||
           /^(?:Soul Cores?|Runes?|Idols?|Omens?)$/i.test(item.itemClass) ||
           /^Uncut /i.test(name)));
-    if (this.options.exchangeData && entry?.id !== unit && checkHistory) {
-      const data = this.options.exchangeData();
-      const completed =
-        data.history.game === this.game
-          ? await completedPrice(
-              data,
-              league,
-              name,
-              item.kind === 'gem' && !/^Uncut /i.test(name)
-                ? 'Support Skill Gem'
-                : undefined,
-            ).catch(() => null)
-          : null;
+    const data = checkHistory ? this.options.exchangeData?.() : undefined;
+    const sameGame = data?.history.game === this.game;
+    // Shares the hourly digest with the price below, so it costs no trade request.
+    const hourlyRates =
+      data && sameGame
+        ? completedRates(data, league).catch(() => new Map<string, number>())
+        : null;
+    const equivalents = async (perItem: number | null) => {
+      const currencies = this.profile.quoteCurrencies;
+      const rates = new Map<string, number>();
+      for (const [id, rate] of this.cachedRates(league, currencies, unit) ?? [])
+        rates.set(id, rate.median);
+      for (const [id, rate] of (await hourlyRates) ?? []) rates.set(id, rate);
+      return exchangeEquivalents(entry?.id, perItem, quantity, currencies, rates);
+    };
+    if (data && entry?.id !== unit) {
+      const completed = sameGame
+        ? await completedPrice(
+            data,
+            league,
+            name,
+            item.kind === 'gem' && !/^Uncut /i.test(name)
+              ? 'Support Skill Gem'
+              : undefined,
+          ).catch(() => null)
+        : null;
       if (completed) {
         const stack = completed.price * quantity;
         return {
@@ -522,6 +536,7 @@ export class TradeClient {
           quantity,
           perItemChaos: completed.price,
           stackChaos: Number.isFinite(stack) ? stack : null,
+          equivalents: await equivalents(completed.price),
           tradedUnits: completed.units,
           updatedAt: completed.end,
           offers: [],
@@ -571,6 +586,7 @@ export class TradeClient {
         perItemChaos === null || !Number.isFinite(perItemChaos * quantity)
           ? null
           : perItemChaos * quantity,
+      equivalents: await equivalents(perItemChaos),
       offers,
       rate,
       updatedAt: this.cache.get(key)?.at ?? this.now(),

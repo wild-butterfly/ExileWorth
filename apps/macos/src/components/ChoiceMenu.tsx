@@ -53,6 +53,7 @@ export function ChoiceMenu({
   choices,
   selected,
   onChange,
+  onToggle,
   note,
   opensUp = false,
   disabled = false,
@@ -67,6 +68,8 @@ export function ChoiceMenu({
   choices: readonly Choice[];
   selected: string | null;
   onChange: (id: string) => void;
+  /** Told when the list opens or closes, for a parent that must make room for it. */
+  onToggle?: (open: boolean) => void;
   /** Shown under the list, e.g. why only some choices exist. */
   note?: string | null;
   /** Open above the button, for a control at the bottom of a panel. */
@@ -79,6 +82,10 @@ export function ChoiceMenu({
   menuMinWidth?: number;
 }) {
   const [open, setOpen] = useState(false);
+  const toggle = (next: boolean) => {
+    setOpen(next);
+    onToggle?.(next);
+  };
   const off = disabled || choices.length === 0;
 
   return (
@@ -89,7 +96,7 @@ export function ChoiceMenu({
         accessibilityState={{ expanded: open, disabled: off }}
         disabled={off}
         style={[styles.button, size === 'page' && styles.pageButton, off && styles.off]}
-        onPress={() => setOpen((value) => !value)}
+        onPress={() => toggle(!open)}
       >
         <Text style={[styles.text, size === 'page' && styles.pageText]} numberOfLines={1}>
           {label} ▾
@@ -113,7 +120,7 @@ export function ChoiceMenu({
                 label={choice.label}
                 active={active}
                 onPress={() => {
-                  setOpen(false);
+                  toggle(false);
                   if (!active) onChange(choice.id);
                 }}
               />

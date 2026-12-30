@@ -5,7 +5,7 @@ export {
   exchangeQuantity,
   formatExchangeAmount,
 } from './exchangeItems';
-export type { ExchangeItem, ExchangeQuote } from './exchangeItems';
+export type { ExchangeEquivalent, ExchangeItem, ExchangeQuote } from './exchangeItems';
 export type { FetchLike, TradeClientOptions, CatalogStore, PriceRequest } from './client';
 export { buildFilters, buildQuery, relaxWeakest } from './query';
 export {

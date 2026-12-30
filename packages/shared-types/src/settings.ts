@@ -57,6 +57,11 @@ export interface AppSettings {
    * its own. Null uses the PoE 2 default, Instant Buyout.
    */
   readonly poe2ListingStatus: ListingStatus | null;
+  /**
+   * Currency that exchange prices are shown in, such as "divine". Null, or a
+   * currency the game does not price in, uses the game's base currency.
+   */
+  readonly exchangeCurrency: string | null;
   readonly copyModifiers: CopyModifiers;
   /**
    * Watch the client log for trade whispers. Off by default: the log also
@@ -98,6 +103,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   poe2LeagueId: null,
   listingStatus: null,
   poe2ListingStatus: null,
+  exchangeCurrency: null,
   copyModifiers: 'control-option',
   tradeWhispersEnabled: false,
   showOverlayOnTradeWhisper: true,

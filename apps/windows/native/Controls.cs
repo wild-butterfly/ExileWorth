@@ -1534,6 +1534,8 @@ internal sealed class PriceHeader : Control
     private TypicalPrice? typical;
     private int total;
     private bool exchange;
+    private ExchangeQuote? quote;
+    private ExchangeEquivalent? price;
     private readonly bool compact;
 
     public PriceHeader(bool compact)
@@ -1542,8 +1544,13 @@ internal sealed class PriceHeader : Control
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
         AccessibleRole = AccessibleRole.StaticText;
+        PriceIn = new(ButtonKind.Chip) { AutoSize = false, Visible = false, TabStop = !compact };
+        Controls.Add(PriceIn);
         CurrencyIcons.Changed += Invalidate;
     }
+
+    /// <summary>Opens the list of currencies an exchange price can be shown in.</summary>
+    public FlatButton PriceIn { get; }
 
     private Font PriceFont => WindowTheme.Mono(compact ? 14f : 20f, FontStyle.Bold);
     private Font DetailFont => WindowTheme.Mono(compact ? 7.5f : 8f);
@@ -1557,7 +1564,13 @@ internal sealed class PriceHeader : Control
     /// The height both the title block and the price block need at this DPI.
     /// A fixed row height clipped the "typical · listings" line at 125–150 % scaling.
     /// </summary>
-    public int MeasuredHeight
+    public int MeasuredHeight => BaseHeight + (HasStackRow ? StackRow : 0);
+
+    private bool HasChoice => quote is { Equivalents.Length: > 0 } && price is not null;
+    private bool HasStackRow => HasChoice || quote is { Quantity: > 1 } && price is not null;
+    private int StackRow => this.Px(36);
+
+    private int BaseHeight
     {
         get
         {
@@ -1568,16 +1581,43 @@ internal sealed class PriceHeader : Control
         }
     }
 
-    public void Show(string title, string meta, TypicalPrice? typical, int total, bool exchange = false)
+    public void Show(string title, string meta, TypicalPrice? typical, int total, bool exchange = false,
+        ExchangeQuote? quote = null, string? currency = null)
     {
         this.title = title;
         this.meta = meta;
+        this.quote = quote;
+        price = quote?.PriceIn(currency);
+        if (price is not null) typical = new TypicalPrice(price.PerItem, price.Currency, null);
         this.typical = typical;
         this.total = total;
         this.exchange = exchange;
+        PriceIn.Visible = HasChoice;
+        if (price is not null)
+        {
+            PriceIn.Text = $"{ExchangeQuote.NameOf(price.Currency)}  ▾";
+            PriceIn.AccessibleName = $"Price in: {ExchangeQuote.NameOf(price.Currency)}";
+            PlacePriceIn();
+        }
         AccessibleName = typical is null ? title
-            : $"{title}, {(exchange ? "Exchange rate per item" : "typical price")} {WindowTheme.Amount(typical.Amount)} {typical.Currency}";
+            : $"{title}, {(exchange ? "Exchange rate per item" : "typical price")} {(exchange ? WindowTheme.ExchangeAmount(typical.Amount) : WindowTheme.Amount(typical.Amount))} {typical.Currency}"
+                + (StackText is { } stack ? $", stack of {quote!.Quantity}: {stack}" : "");
         Invalidate();
+    }
+
+    private string? StackText => quote is { Quantity: > 1 } && price is not null
+        ? $"{WindowTheme.ExchangeAmount(price.Stack)} {price.Currency}" : null;
+
+    private void PlacePriceIn()
+    {
+        PriceIn.Size = PriceIn.GetPreferredSize(Size.Empty);
+        PriceIn.Location = new Point(Width - this.Px(compact ? 12 : 4) - PriceIn.Width, BaseHeight + (StackRow - PriceIn.Height) / 2);
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        PlacePriceIn();
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -1642,11 +1682,29 @@ internal sealed class PriceHeader : Control
         int titleTop = this.Px(compact ? 8 : 4);
         var titleBox = new Rectangle(pad, titleTop, Math.Max(0, Width - pad * 2 - priceWidth), Line(titleFont) + this.Px(2));
         WindowTheme.Text(g, title, titleFont, titleBox, WindowTheme.Foreground, TextFormatFlags.Top | TextFormatFlags.NoPadding);
-        var metaBox = new Rectangle(pad, titleBox.Bottom + this.Px(1), titleBox.Width, Math.Max(0, Height - titleBox.Bottom - this.Px(1)));
+        var metaBox = new Rectangle(pad, titleBox.Bottom + this.Px(1), titleBox.Width,
+            Math.Max(0, (HasStackRow ? BaseHeight : Height) - titleBox.Bottom - this.Px(1)));
         // The compact panel has room for one line; the desktop card may wrap to two.
         TextRenderer.DrawText(g, meta, MetaFont, metaBox, WindowTheme.Secondary,
-            (compact ? TextFormatFlags.SingleLine : TextFormatFlags.WordBreak) |
+            (compact || HasStackRow ? TextFormatFlags.SingleLine : TextFormatFlags.WordBreak) |
             TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+        DrawStack(g, pad);
+    }
+
+    /// <summary>What the whole stack is worth, beside the currency choice.</summary>
+    private void DrawStack(Graphics g, int pad)
+    {
+        if (!HasStackRow) return;
+        using (var line = new Pen(WindowTheme.Hairline)) g.DrawLine(line, pad, BaseHeight, Width - pad, BaseHeight);
+        int right = PriceIn.Visible ? PriceIn.Left - this.Px(8) : Width - pad;
+        var label = new Rectangle(pad, BaseHeight, Math.Max(0, right - pad), StackRow);
+        string text = StackText is null ? "Show price in" : $"Your stack of {quote!.Quantity}";
+        WindowTheme.Text(g, text, MetaFont, label, WindowTheme.Secondary,
+            TextFormatFlags.VerticalCenter | (StackText is null ? TextFormatFlags.Right : TextFormatFlags.Left));
+        if (StackText is not { } stack) return;
+        int offset = TextRenderer.MeasureText(g, text, MetaFont, Size.Empty, TextFormatFlags.NoPadding).Width + this.Px(14);
+        WindowTheme.Text(g, stack, WindowTheme.Sans(compact ? 10f : 11.5f, FontStyle.Bold),
+            Rectangle.FromLTRB(pad + offset, label.Top, Math.Max(pad + offset, right), label.Bottom), WindowTheme.Foreground);
     }
 
     protected override void Dispose(bool disposing)
