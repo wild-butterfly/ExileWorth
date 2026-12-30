@@ -577,7 +577,11 @@ export function PriceCheckScreen({
 
           {state.status === 'exchange' ? (
             <View style={styles.card}>
-              <ExchangePriceCard quote={state.quote} />
+              <ExchangePriceCard
+                quote={state.quote}
+                currency={settings.exchangeCurrency}
+                onCurrencyChange={(exchangeCurrency) => update({ exchangeCurrency })}
+              />
               <Pressable
                 style={styles.button}
                 onPress={() => {

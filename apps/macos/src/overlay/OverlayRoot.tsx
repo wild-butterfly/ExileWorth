@@ -261,6 +261,8 @@ function Shell() {
             onListingStatusChange={(status) =>
               update(listingStatusChange(settings.game, status))
             }
+            exchangeCurrency={settings.exchangeCurrency}
+            onExchangeCurrencyChange={(exchangeCurrency) => update({ exchangeCurrency })}
             leagueError={leagueError}
           />
         ) : (

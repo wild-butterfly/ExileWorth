@@ -607,7 +607,7 @@ describe('Mac overlay trade cooldowns', () => {
       if (two) {
         expect(screenText(tree)).toContain('No exchange offers in Exalted');
         expect(screenText(tree)).not.toContain('0 exalted each');
-      } else expect(screenText(tree)).toContain('3 in stack ≈ 15 chaos');
+      } else expect(screenText(tree)).toContain('Your stack of 3\n15 chaos');
       await act(async () => {
         mockCopy.handler!({ text, persistent: false, game, switched: false });
       });

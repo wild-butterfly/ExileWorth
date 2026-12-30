@@ -1,91 +1,138 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { formatExchangeAmount, type ExchangeQuote } from '@vaaluation/trade-client';
-import { useTheme, spacing, radii, typography } from '@vaaluation/ui';
+import { colors, fonts, spacing, surfaces, radii, typography } from '@vaaluation/ui';
+import { ChoiceMenu } from './ChoiceMenu';
 
-/** Exchange quotes never reuse the trade-listing headline or its labels. */
-const UNIT_NAMES: Record<string, string> = { chaos: 'Chaos', exalted: 'Exalted' };
+const UNIT_NAMES: Record<string, string> = {
+  chaos: 'Chaos',
+  exalted: 'Exalted',
+  divine: 'Divine',
+};
+const nameOf = (currency: string) => UNIT_NAMES[currency] ?? currency;
+const timeOf = (at: number) =>
+  new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-export function ExchangePriceCard({ quote }: { quote: ExchangeQuote }) {
-  const theme = useTheme();
-  // Chaos on PoE 1, exalted on PoE 2.
+/**
+ * One exchange price in the currency the player chose. Exchange quotes never
+ * reuse the trade-listing headline or its labels.
+ */
+export function ExchangePriceCard({
+  quote,
+  currency = null,
+  onCurrencyChange,
+}: {
+  quote: ExchangeQuote;
+  /** The remembered choice. Null, or one without a rate, shows the game's base. */
+  currency?: string | null;
+  onCurrencyChange?: (currency: string) => void;
+}) {
+  const [choosing, setChoosing] = useState(false);
   const completed = quote.source === 'completed-exchange';
-  const unit = quote.unit;
-  const unitName = UNIT_NAMES[unit] ?? unit;
-  // The other main currencies; one without a known rate is simply not listed.
-  const others = (amount: 'perItem' | 'stack') =>
-    quote.equivalents
-      .map((other) => `${formatExchangeAmount(other[amount])} ${other.currency}`)
-      .join(' · ');
-  return (
-    <View style={styles.card}>
-      <View style={styles.source}>
-        <Text
-          style={[styles.tag, { color: theme.accentText, borderColor: theme.accent }]}
-        >
-          Exchange
-        </Text>
+  const { unit, perItemChaos, stackChaos } = quote;
+  if (perItemChaos === null)
+    return (
+      <View style={styles.card}>
+        <Text style={styles.none}>No exchange offers in {nameOf(unit)}</Text>
         <Text style={styles.detail}>
-          {completed ? 'Completed trades · ' : 'Bulk offers · '}
-          {unitName}
+          Exchange · bulk offers · checked {timeOf(quote.updatedAt)}
         </Text>
       </View>
-      <Text style={styles.price}>
-        {quote.perItemChaos === null
-          ? `No exchange offers in ${unitName}`
-          : `${formatExchangeAmount(quote.perItemChaos)} ${unit} each`}
-      </Text>
-      {quote.perItemChaos !== null && quote.equivalents.length > 0 ? (
-        <Text style={styles.equivalents}>≈ {others('perItem')} each</Text>
-      ) : null}
-      {quote.stackChaos !== null && quote.quantity > 1 ? (
-        <Text style={styles.stack}>
-          {quote.quantity} in stack ≈ {formatExchangeAmount(quote.stackChaos)} {unit}
-          {quote.equivalents.length > 0 ? ` · ${others('stack')}` : ''}
+    );
+
+  const prices = [
+    { currency: unit, perItem: perItemChaos, stack: stackChaos },
+    ...quote.equivalents,
+  ];
+  const shown = prices.find((price) => price.currency === currency) ?? prices[0]!;
+  // The in-game panel is only as tall as its content and would cut the list off.
+  const room = choosing ? { minHeight: 76 + prices.length * 25 } : null;
+  return (
+    <View style={[styles.card, room]}>
+      <View style={styles.headline}>
+        <Text style={styles.price} numberOfLines={1} adjustsFontSizeToFit>
+          {formatExchangeAmount(shown.perItem)}
+          <Text style={styles.unit}>{` ${shown.currency} each`}</Text>
         </Text>
+        {prices.length > 1 && onCurrencyChange ? (
+          <ChoiceMenu
+            name="Price in"
+            label={nameOf(shown.currency)}
+            choices={prices.map((price) => ({
+              id: price.currency,
+              label: `${nameOf(price.currency)} · ${formatExchangeAmount(price.perItem)}`,
+            }))}
+            selected={shown.currency}
+            onChange={onCurrencyChange}
+            onToggle={setChoosing}
+            size="page"
+            alignRight
+            menuMinWidth={170}
+          />
+        ) : null}
+      </View>
+      {shown.stack !== null && quote.quantity > 1 ? (
+        <View style={styles.stack}>
+          <Text style={styles.stackLabel}>{`Your stack of ${quote.quantity}`}</Text>
+          <Text style={styles.stackPrice}>
+            {`${formatExchangeAmount(shown.stack)} ${shown.currency}`}
+          </Text>
+        </View>
       ) : null}
       {completed ? (
         <Text style={styles.detail}>
-          {quote.tradedUnits} traded · hourly average ending{' '}
-          {new Date(quote.updatedAt).toLocaleString()}
+          {`Exchange · completed trades · ${quote.tradedUnits?.toLocaleString() ?? 0} traded in the hour to ${timeOf(quote.updatedAt)}`}
         </Text>
       ) : (
-        <>
-          <Text style={styles.detail}>
-            {quote.item.id === unit
-              ? `${unitName} is the reference currency.`
-              : `${quote.rate?.sampleSize ?? 0} sampled offers · sellers may require bulk purchases.`}
-          </Text>
-          <Text style={styles.detail}>
-            Checked{' '}
-            {new Date(quote.updatedAt).toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}{' '}
-            · cached up to 5 min
-          </Text>
-          <Text style={styles.detail}>
-            Bulk asking rates, not live in-game exchange orders.
-          </Text>
-        </>
+        <Text style={styles.detail}>
+          {quote.item.id === unit
+            ? `Exchange · ${nameOf(unit)} is the reference currency.`
+            : `Exchange · bulk offers · ${quote.rate?.sampleSize ?? 0} sampled at ${timeOf(quote.updatedAt)}. Asking rates, not live in-game exchange orders; sellers may require bulk purchases.`}
+        </Text>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { padding: spacing.lg, gap: spacing.sm },
-  source: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  tag: {
-    fontSize: 11,
-    fontWeight: '700',
-    borderWidth: 1,
-    borderRadius: radii.sm,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+  // Above what follows, so the open currency list is never covered by it.
+  card: { padding: spacing.md, gap: spacing.md, zIndex: 20 },
+  headline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    zIndex: 20,
   },
-  price: { color: '#f1e9eb', fontSize: 22, fontWeight: '600' },
-  equivalents: { color: '#f1e9eb', fontSize: typography.sizeBody, fontWeight: '600' },
-  stack: { color: '#e0d0d4', fontSize: typography.sizeBody },
-  detail: { color: '#a8999e', fontSize: 11 },
+  price: {
+    flexShrink: 1,
+    color: colors.textPrimary,
+    fontFamily: fonts.sans,
+    fontSize: 32,
+    fontWeight: '700',
+  },
+  unit: {
+    color: colors.textSecondary,
+    fontSize: typography.sizeTitle,
+    fontWeight: '400',
+  },
+  stack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    backgroundColor: surfaces.chip,
+    borderColor: surfaces.chipBorder,
+    borderWidth: 1,
+    borderRadius: radii.input,
+  },
+  stackLabel: { color: colors.textSecondary, fontSize: typography.sizeBody },
+  stackPrice: {
+    color: colors.textPrimary,
+    fontSize: typography.sizeTitle,
+    fontWeight: '600',
+  },
+  none: { color: colors.textPrimary, fontSize: typography.sizeTitle, fontWeight: '600' },
+  detail: { color: colors.textSecondary, fontSize: typography.sizeCaption },
 });

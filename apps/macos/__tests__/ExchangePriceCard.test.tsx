@@ -28,6 +28,7 @@ describe('Mac exchange quote', () => {
       .findAllByType(Text)
       .map((node) => node.props.children)
       .flat(Infinity)
+      .filter((child) => typeof child !== 'object')
       .join(' ');
   }
   it('distinguishes completed volumes from bulk asks', () => {
@@ -38,17 +39,17 @@ describe('Mac exchange quote', () => {
         />,
       );
     });
-    expect(text()).toContain('Completed trades');
-    expect(text()).toContain('hourly average');
-    expect(text()).not.toContain('Bulk');
+    expect(text()).toContain('completed trades');
+    expect(text()).toContain('50 traded in the hour to');
+    expect(text()).not.toContain('bulk');
   });
   it('labels the source Exchange and shows fractional per-item and stack values', () => {
     act(() => {
       tree = renderer.create(<ExchangePriceCard quote={quote} />);
     });
     expect(text()).toContain('Exchange');
-    expect(text()).toContain('Bulk offers');
-    expect(text()).toContain('0.0025 chaos each');
+    expect(text()).toContain('bulk offers');
+    expect(text()).toContain('0.0025  chaos each');
     expect(text()).toContain('0.05');
     expect(text()).toContain('not live in-game exchange orders');
   });
@@ -58,9 +59,9 @@ describe('Mac exchange quote', () => {
         <ExchangePriceCard quote={{ ...quote, perItemChaos: null, stackChaos: null }} />,
       );
     });
-    expect(text()).toContain('No exchange offers in Chaos');
+    expect(text()).toMatch(/No exchange offers in\s+Chaos/);
     expect(text()).not.toContain('0 chaos each');
-    expect(text()).not.toContain('in stack');
+    expect(text()).not.toContain('Your stack');
   });
   it('prices Path of Exile 2 exchange quotes in exalted orbs', () => {
     act(() => {
@@ -77,47 +78,54 @@ describe('Mac exchange quote', () => {
         />,
       );
     });
-    expect(text()).toMatch(/Bulk offers ·\s+Exalted/);
-    expect(text()).toContain('410 exalted each');
+    expect(text()).toContain('410  exalted each');
     expect(text()).not.toContain('chaos');
   });
-  it('lists each and stack prices in Exalted, Chaos and Divine', () => {
-    act(() => {
-      tree = renderer.create(
-        <ExchangePriceCard
-          quote={{
-            ...quote,
-            source: 'completed-exchange',
-            unit: 'exalted',
-            perItemChaos: 3519,
-            stackChaos: 7038,
-            quantity: 2,
-            equivalents: [
-              { currency: 'chaos', perItem: 703.8, stack: 1407.6 },
-              { currency: 'divine', perItem: 0.00879, stack: 0.01758 },
-            ],
-          }}
-        />,
-      );
-    });
-    expect(text()).toContain('3519 exalted each');
-    expect(text()).toMatch(/≈\s+703\.8 chaos · 0\.00879 divine\s+each/);
-    expect(text()).toMatch(
-      /2\s+in stack ≈\s+7038\s+exalted\s+· 1408 chaos · 0\.01758 divine/,
+  const omen: ExchangeQuote = {
+    ...quote,
+    source: 'completed-exchange',
+    tradedUnits: 50,
+    unit: 'exalted',
+    perItemChaos: 2560,
+    stackChaos: 7680,
+    quantity: 3,
+    equivalents: [
+      { currency: 'chaos', perItem: 93.26, stack: 279.8 },
+      { currency: 'divine', perItem: 7.198, stack: 21.6 },
+    ],
+  };
+  it('shows one price and switches it with the currency picker', () => {
+    const change = jest.fn();
+    const show = (currency: string | null) => (
+      <ExchangePriceCard quote={omen} currency={currency} onCurrencyChange={change} />
     );
+    act(() => {
+      tree = renderer.create(show(null));
+    });
+    expect(text()).toContain('2560  exalted each');
+    expect(text()).toContain('7680 exalted');
+    expect(text()).not.toContain('divine');
+    const press = (accessibilityLabel: string) =>
+      act(() => tree.root.findByProps({ accessibilityLabel }).props.onPress());
+    press('Price in: Exalted. Change');
+    press('Divine · 7.198');
+    expect(change).toHaveBeenCalledWith('divine');
+    act(() => tree.update(show('divine')));
+    expect(text()).toContain('7.198  divine each');
+    expect(text()).toContain('21.6 divine');
+    expect(text()).not.toContain('exalted');
   });
-  it('leaves out a currency without a rate', () => {
+  it('falls back to the base currency when the chosen one has no rate', () => {
     act(() => {
       tree = renderer.create(
         <ExchangePriceCard
-          quote={{
-            ...quote,
-            equivalents: [{ currency: 'divine', perItem: 0.0000125, stack: 0.00025 }],
-          }}
+          quote={{ ...omen, equivalents: [] }}
+          currency="divine"
+          onCurrencyChange={() => {}}
         />,
       );
     });
-    expect(text()).toContain('0.0000125 divine');
-    expect(text()).not.toContain('exalted');
+    expect(text()).toContain('2560  exalted each');
+    expect(tree.root.findAllByProps({ accessibilityRole: 'button' })).toHaveLength(0);
   });
 });
