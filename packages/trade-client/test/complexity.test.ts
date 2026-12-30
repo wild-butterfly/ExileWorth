@@ -444,6 +444,83 @@ Leech 6.14% of Physical Attack Damage as Mana`;
     ]);
   });
 
+  it('searches several resistances on a ring as one total, keeping rarity', () => {
+    const texts = [
+      'Adds # to # Physical Damage to Attacks',
+      '#% increased Chaos Damage',
+      'Remnants you create have #% increased effect',
+      '#% to Cold Resistance',
+      '#% increased Rarity of Items found',
+      '#% to Fire Resistance',
+    ];
+    const ringStats = new StatIndex(
+      parseStatGroups({
+        result: [
+          {
+            label: 'Pseudo',
+            entries: [
+              {
+                id: 'pseudo.pseudo_total_elemental_resistance',
+                text: '+#% total Elemental Resistance',
+                type: 'pseudo',
+              },
+            ],
+          },
+          {
+            label: 'Implicit',
+            entries: [
+              { id: 'implicit.fire', text: '#% to Fire Resistance', type: 'implicit' },
+            ],
+          },
+          {
+            label: 'Explicit',
+            entries: texts.map((text, i) => ({
+              id: `explicit.${i}`,
+              text,
+              type: 'explicit',
+            })),
+          },
+        ],
+      }),
+      { game: 'poe2' },
+    );
+    const parsed = parseItemText(`Item Class: Rings
+Rarity: Rare
+Test Loop
+Ruby Ring
+--------
+Item Level: 82
+--------
++27% to Fire Resistance (implicit)
+--------
+33% increased Chaos Damage
+Adds 7 to 20 Physical Damage to Attacks
+Remnants you create have 15% increased effect
++41% to Cold Resistance
+16% increased Rarity of Items found
++21% to Fire Resistance`);
+    if (!parsed.ok) throw new Error(parsed.message);
+    const rows = buildPriceFilters(parsed.item, ringStats);
+    const picked = rows.filter((row) => row.selected && row.kind === 'stat');
+    expect(picked.map((row) => [row.label, row.min])).toEqual([
+      ['Total Elemental Resistance: 89%', 89],
+      ['33% increased Chaos Damage', 33],
+      ['Adds 7 to 20 Physical Damage to Attacks', 13.5],
+      ['16% increased Rarity of Items found', 16],
+    ]);
+    const index = new BaseTypeIndex([{ entries: [{ type: 'Ruby Ring' }] }]);
+    const { query } = fitQuery(
+      buildQuery(parsed.item, rows, { baseTypes: index, game: 'poe2' }),
+      LIMIT,
+    );
+    expect(query.query.stats[0]!.filters.map((stat) => stat.id)).toEqual([
+      'explicit.1',
+      'pseudo.pseudo_total_elemental_resistance',
+      'explicit.0',
+      'explicit.4',
+    ]);
+  });
+
   it('picks the added damage of a unique weapon', () => {
     const { rows } = weapon(`Item Class: Spears
 Rarity: Unique

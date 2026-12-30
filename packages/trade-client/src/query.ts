@@ -157,12 +157,14 @@ const MAX_PRESELECTED = 3;
  * Jewellery has no totals to search, so more of its modifiers fit the limit.
  * Five would too, but that many exact rolls rarely match any listing.
  */
-const MAX_JEWELLERY = 4;
+export const MAX_JEWELLERY = 4;
+/** A resistance roll on jewellery, just below its damage. */
+export const JEWELLERY_RESISTANCE = 78;
 
 /** What PoE 2 rings, amulets and belts are bought for, best first. */
 const JEWELLERY_RULES: readonly PreselectRule[] = [
   { pattern: /^\d+% increased (?:\w+ ){0,2}Damage\b(?! taken)/i, weight: 80 },
-  { pattern: /^\+\d+% to .*Resistances?$/i, weight: 78 },
+  { pattern: /^\+\d+% to .*Resistances?$/i, weight: JEWELLERY_RESISTANCE },
   // Welcome on a good ring, but never the reason to buy one.
   { pattern: /^Leech(?:es)? [\d.]+% of .* as (?:Life|Mana)$/i, weight: 16 },
   { pattern: /^Remnants\b/i, weight: 15 },
@@ -531,7 +533,7 @@ function baseFilters(item: ParsedItem, game: Game): SelectableFilter[] {
 }
 
 /** PoE 2 rings, amulets and belts other than uniques, which have rules of their own. */
-function isJewellery(item: ParsedItem, game: Game): boolean {
+export function isJewellery(item: ParsedItem, game: Game): boolean {
   return (
     game === 'poe2' &&
     item.kind === 'equipment' &&

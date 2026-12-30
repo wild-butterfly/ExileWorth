@@ -1,6 +1,12 @@
 import { knownTradeCategory } from './category';
 import type { ParsedItem } from '@vaaluation/shared-types';
-import { buildFilters, type SelectableFilter } from './query';
+import {
+  JEWELLERY_RESISTANCE,
+  MAX_JEWELLERY,
+  buildFilters,
+  isJewellery,
+  type SelectableFilter,
+} from './query';
 import type { StatIndex } from './stats';
 
 export function applyMinimumPreset(
@@ -179,5 +185,33 @@ export function buildPriceFilters(
     combinedKeys: elementalKeys,
     tooltip: breakdown,
   });
-  return filters;
+  return isJewellery(item, stats.game) ? preferResistanceTotal(filters) : filters;
+}
+
+/**
+ * Searches several resistance rolls on jewellery as their total. It takes one
+ * place instead of one for each roll, which leaves room for the item's other
+ * modifiers, and matches listings that reach the same sum in another way.
+ */
+function preferResistanceTotal(filters: SelectableFilter[]): SelectableFilter[] {
+  const total = filters.find((row) => row.key === 'combined:elemental-resistance')!;
+  const keys = new Set(total.combinedKeys);
+  const rolls = filters.filter(
+    (row) => keys.has(row.key) && row.weight >= JEWELLERY_RESISTANCE,
+  );
+  if (rolls.length < 2) return filters;
+  const chosen = new Set(
+    filters
+      .filter((row) => row.kind === 'stat' && row.weight > 0)
+      .filter((row) => !row.key.startsWith('combined:') && !keys.has(row.key))
+      .sort((a, b) => b.weight - a.weight)
+      .slice(0, MAX_JEWELLERY - 1),
+  );
+  return filters.map((row) =>
+    row === total
+      ? { ...row, selected: true, weight: JEWELLERY_RESISTANCE }
+      : row.kind === 'stat' && row.weight > 0
+        ? { ...row, selected: chosen.has(row) }
+        : row,
+  );
 }
