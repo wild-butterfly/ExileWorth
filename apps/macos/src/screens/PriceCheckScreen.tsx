@@ -520,7 +520,18 @@ export function PriceCheckScreen({
               </Text>
 
               {state.warnings.map((warning, index) => (
-                <Text key={index} style={[styles.warning, { color: theme.accentText }]}>
+                <Text
+                  key={index}
+                  style={[
+                    styles.warning,
+                    {
+                      color:
+                        warning.kind === 'search-limit'
+                          ? colors.textSecondary
+                          : theme.accentText,
+                    },
+                  ]}
+                >
                   {warning.message}
                 </Text>
               ))}

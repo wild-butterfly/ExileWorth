@@ -98,8 +98,7 @@ describe('trade search complexity', () => {
     expect(limitWarnings(result, rows)).toEqual([
       {
         kind: 'search-limit',
-        message:
-          'Trade search limit reached. Only Dragonscale Boots compared. Not matched on: Item rarity, Corrupted, Identified, Sanctified, Mirrored.',
+        message: "To fit the trade site's limit: only Dragonscale Boots compared.",
       },
     ]);
     // Repeating the search reuses the result and still explains it.
@@ -132,6 +131,20 @@ describe('trade search complexity', () => {
     expect(fitted.matchedBase).toBeUndefined();
     expect(fitted.query.query).not.toHaveProperty('type');
     expect(fitted.query.query.filters).toHaveProperty('type_filters.filters.category');
+  });
+
+  it('names only what matters when filters are left out', () => {
+    const { rows } = search(bootsText);
+    const states = ['rarity', 'corrupted', 'identified', 'sanctified', 'mirrored'];
+    expect(limitWarnings({ omitted: states }, rows)).toEqual([]);
+    expect(limitWarnings({ omitted: ['ev', ...states] }, rows)[0]?.message).toBe(
+      "To fit the trade site's limit: not matched on Evasion Rating.",
+    );
+    // A state the player is actually looking for is worth mentioning.
+    const corrupted = search(bootsText + '--------\nCorrupted\n').rows;
+    expect(limitWarnings({ omitted: states }, corrupted)[0]?.message).toBe(
+      "To fit the trade site's limit: not matched on Corrupted.",
+    );
   });
 
   it('scores searches as the live site did', () => {

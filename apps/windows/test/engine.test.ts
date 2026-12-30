@@ -151,7 +151,7 @@ describe('editable minimums', () => {
       type: 'Driftwood Wand',
       filters: { weapon_filters: { filters: { pdps: { min: 20.25 } } } },
     });
-    expect(edited.limitNotice).toContain('Only Driftwood Wand compared.');
+    expect(edited.limitNotice).toContain('only Driftwood Wand compared.');
     expect(edited.filters.find((f) => f.key === life.key)).toMatchObject({
       value: 80,
       min: 70,

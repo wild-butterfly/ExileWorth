@@ -160,7 +160,7 @@ describe('a PoE 2 item copied while PoE 1 is chosen', () => {
       await flush();
       expect(mockCalls.filter((c) => c.method === 'search')).toHaveLength(1);
       expect(screenText(tree)).toContain('Heavy Belt');
-      expect(screenText(tree)).toContain('Not matched on: Mirrored.');
+      expect(screenText(tree)).not.toContain("trade site's limit");
       act(() =>
         mockCopy.handler!({
           text: ring,

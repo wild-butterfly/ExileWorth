@@ -185,25 +185,38 @@ export function isTooComplex(error: unknown): boolean {
 
 type Outcome = Pick<SearchResponse, 'omitted' | 'matchedBase'>;
 
-/** Tells the player how the search differs from the filters they chose. */
+/** The state of nearly every rare listing, which each check adds by itself. */
+const ORDINARY: Readonly<Record<string, string>> = {
+  rarity: 'rare',
+  identified: 'true',
+  corrupted: 'false',
+  sanctified: 'false',
+  mirrored: 'false',
+};
+
+/**
+ * Tells the player how the search differs from the filters they see. Ordinary
+ * item states are left out on nearly every check, so naming them would turn
+ * the notice into noise.
+ */
 export function omittedNotice(
   { omitted = [], matchedBase }: Outcome,
   filters: readonly SelectableFilter[],
 ): string | null {
-  if (!omitted.length && !matchedBase) return null;
-  const names = omitted.map((id) => {
+  const names = omitted.flatMap((id) => {
     const row = filters.find(
       (filter) =>
         filter.selected &&
         (filter.key === 'base:' + id || filter.property === id || filter.statId === id),
     );
-    return row?.label ?? (id === 'price' ? 'Listing currency' : id.replace(/_/g, ' '));
+    if (row?.choice !== undefined && row.choice === ORDINARY[id]) return [];
+    return [row?.label ?? (id === 'price' ? 'Listing currency' : id.replace(/_/g, ' '))];
   });
-  return [
-    'Trade search limit reached.',
-    ...(matchedBase ? [`Only ${matchedBase} compared.`] : []),
-    ...(names.length ? [`Not matched on: ${[...new Set(names)].join(', ')}.`] : []),
-  ].join(' ');
+  const parts = [
+    ...(matchedBase ? [`only ${matchedBase} compared`] : []),
+    ...(names.length ? [`not matched on ${[...new Set(names)].join(', ')}`] : []),
+  ];
+  return parts.length ? `To fit the trade site's limit: ${parts.join('; ')}.` : null;
 }
 
 export function limitWarnings(

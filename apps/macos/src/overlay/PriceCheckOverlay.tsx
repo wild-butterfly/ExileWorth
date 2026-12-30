@@ -34,6 +34,7 @@ import {
   tradeSearchUrl,
 } from '@vaaluation/trade-client';
 import {
+  colors,
   borders,
   fonts,
   radii,
@@ -718,7 +719,15 @@ export function PriceCheckOverlay({
 
               {state.status === 'done'
                 ? state.warnings.map((warning, index) => (
-                    <Text key={index} style={styles.warning}>
+                    <Text
+                      key={index}
+                      style={[
+                        styles.warning,
+                        warning.kind === 'search-limit' && {
+                          color: colors.textSecondary,
+                        },
+                      ]}
+                    >
                       {warning.message}
                     </Text>
                   ))
