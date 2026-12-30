@@ -459,8 +459,14 @@ internal sealed class GamePriceOverlay : Form
                 ($"{ExchangeQuote.NameOf(entry.Currency)} · {WindowTheme.ExchangeAmount(entry.PerItem)}", entry.Currency))];
             var corner = PointToClient(header.PriceIn.PointToScreen(new Point(header.PriceIn.Width, header.PriceIn.Height + S(4))));
             pricePicker.Toggle(new Point(Math.Max(S(4), corner.X - S(176)), corner.Y), price.Currency);
+            // Pressing a button can take keyboard focus: hand it back, so the player keeps moving.
+            if (HasKeyboardFocus && game != 0) SetForegroundWindow(game);
         };
-        pricePicker.Chosen += id => ExchangeCurrencyChosen?.Invoke(id);
+        pricePicker.Chosen += id =>
+        {
+            ExchangeCurrencyChosen?.Invoke(id);
+            if (HasKeyboardFocus && game != 0) SetForegroundWindow(game);
+        };
         statusPicker.Chosen += id => selectStatus(id, modifiers.Selected, modifiers.Minimums);
         tip.SetToolTip(tradeSite, "Open this search on pathofexile.com");
         currency.Click += (_, _) =>

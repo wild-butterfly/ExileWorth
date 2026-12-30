@@ -446,6 +446,7 @@ internal static class Program
                 {
                     // The capture shows the currency list open over the quote.
                     InvokeButton(overlay, "Price in: Chaos");
+                    await Until(() => GetForegroundWindow() == game.Handle, "game focus with the currency list open");
                 }
 
                 if (args.Length > 1)
@@ -461,7 +462,8 @@ internal static class Program
                     var choice = FindButton(overlay, "Price in: Chaos")!.Current.BoundingRectangle;
                     Click(new Point((int)(choice.Right - 40 * scale), (int)(choice.Bottom + (8 + 28 * 1.5) * scale)));
                     await Until(() => FindButton(overlay, "Price in: Divine") is not null, "overlay price in Divine");
-                    Assert(GetForegroundWindow() == game.Handle, "Choosing a currency took game focus.");
+                    await Until(() => GetForegroundWindow() == game.Handle, "game focus after choosing a currency");
+                    Assert(IsWindowVisible(overlay), "Choosing a currency closed the overlay.");
                     ShowWindow(desktop, 4);
                     Foreground(desktop);
                     await Until(() => IsWindowVisible(desktop) && GetForegroundWindow() == desktop, "desktop exchange quote");
