@@ -28,6 +28,7 @@ import {
   distribution,
   formatAmount,
   listingAge,
+  noMatchHint,
   relaxWeakest,
   gameProfile,
   toPricedListings,
@@ -384,7 +385,7 @@ export function PriceCheckOverlay({
           automatic && search.total === 0 && relaxations < MAX_RELAXATIONS;
         ) {
           if (revision !== searchRevision.current) return;
-          const loosened = relaxWeakest(applied);
+          const loosened = relaxWeakest(applied, search.omitted);
           if (loosened === null) break;
           applied = loosened;
           relaxations += 1;
@@ -734,11 +735,7 @@ export function PriceCheckOverlay({
                 : null}
 
               {state.status === 'done' && state.listings.length === 0 ? (
-                <Text style={styles.empty}>
-                  {filters.some((row) => row.key.startsWith('base:'))
-                    ? 'No matches. Open ⚙ Item filters to lower or untick a minimum, then Search.'
-                    : 'No priced listings matched. Try deselecting a modifier.'}
-                </Text>
+                <Text style={styles.empty}>{noMatchHint(filters)}</Text>
               ) : null}
             </View>
           )}

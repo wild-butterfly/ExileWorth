@@ -149,7 +149,7 @@ export class PriceCheckEngine {
       enabled === null && search.total === 0 && attempt < 2;
       attempt++
     ) {
-      const next = relaxWeakest(filters);
+      const next = relaxWeakest(filters, search.omitted);
       if (next === null) break;
       filters = next;
       query = makeQuery();

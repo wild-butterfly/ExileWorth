@@ -795,6 +795,7 @@ internal sealed class ModifierView : ScrollList
     private readonly ToolTip modifierTip = new() { InitialDelay = 250, ShowAlways = true };
     private static bool IsProperty(Modifier item) => item.Key.StartsWith("base:", StringComparison.Ordinal);
     public bool HasProperties => sourceItems.Any(IsProperty);
+    public bool HasTotals => sourceItems.Any(item => item.Key.StartsWith("combined:", StringComparison.Ordinal) && item.Value is > 0);
     public bool PropertiesOpen { get; private set; }
     public bool HasFilters => sourceItems.Count > 0;
 

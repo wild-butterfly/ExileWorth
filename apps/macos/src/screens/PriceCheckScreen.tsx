@@ -22,6 +22,7 @@ import {
   buildQuery,
   detectPriceWarnings,
   limitWarnings,
+  noMatchHint,
   summarize,
   toPricedListings,
   tradeSearchUrl,
@@ -532,11 +533,7 @@ export function PriceCheckScreen({
               ))}
 
               {state.listings.length === 0 ? (
-                <Text style={styles.hint}>
-                  {filters.some((row) => row.key.startsWith('base:'))
-                    ? 'No matches. Open ⚙ Item filters to lower or untick a minimum, then Search.'
-                    : 'No priced listings matched. Try deselecting a modifier.'}
-                </Text>
+                <Text style={styles.hint}>{noMatchHint(filters)}</Text>
               ) : (
                 state.listings.map((listing) => (
                   <View key={listing.id} style={styles.listingRow}>

@@ -1285,7 +1285,7 @@ internal sealed class PriceWindow : Form
         string scope = listingCurrency is null ? $"{result.Selected} · {sellers}" : $"{result.Selected} · {sellers} · {currency} only";
         meta = result.Total == 0 ? $"Trade · {scope} · no matches" : $"Trade · {scope} · {result.Total:N0} matches";
         statusText = result.Total == 0
-            ? filters.HasProperties ? "No matches. Open ⚙ to lower or untick an item filter, then Search." : $"Trade · no matches in {scope}. Try All currencies or fewer modifiers."
+            ? filters.HasProperties ? "No matches. Lower or untick a minimum, then Search." + (filters.HasTotals ? " Or tick a Total instead of the exact roll." : "") : $"Trade · no matches in {scope}. Try All currencies or fewer modifiers."
             : $"Trade · {scope} · {result.Total:N0} matches · showing the {result.Listings.Length} cheapest asking prices.";
         if (result.LimitNotice is { Length: > 0 } notice) statusText = notice + "  " + statusText;
         if (result.MatchWarning is { Length: > 0 } warning)

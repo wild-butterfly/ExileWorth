@@ -152,8 +152,15 @@ const PRESELECT_RULES: readonly PreselectRule[] = [
 
 const MAX_PRESELECTED = 3;
 
-/** Below every other rule, so attributes fill a place nothing better wants. */
-const ATTRIBUTE_WEIGHT = 20;
+/**
+ * PoE 2 buyers pay for item rarity on any gear: more than for a single
+ * resistance or added damage, less than for movement speed.
+ */
+const RARITY_WEIGHT = 55;
+const RARITY = /^\d+(?:\.\d+)?% increased Rarity of Items found$/i;
+
+/** Above maximum Mana, below every resistance. */
+const ATTRIBUTE_WEIGHT = 30;
 const ATTRIBUTE =
   /^[+-]?\d+ to (?:all Attributes|(?:Strength|Dexterity|Intelligence)(?: and (?:Strength|Dexterity|Intelligence))?)$/i;
 
@@ -733,8 +740,11 @@ export function buildFilters(
           : preselectAllowed && !(game === 'poe2' && modifier.type === 'rune')
             ? defences && DEFENCE_ROLL.test(modifier.text)
               ? 0
-              : preselectWeight(modifier, jewel, match.values) ||
-                (defences && ATTRIBUTE.test(modifier.text) ? ATTRIBUTE_WEIGHT : 0)
+              : (defences && ATTRIBUTE.test(modifier.text) ? ATTRIBUTE_WEIGHT : 0) ||
+                preselectWeight(modifier, jewel, match.values) ||
+                (game === 'poe2' && !jewel && RARITY.test(modifier.text)
+                  ? RARITY_WEIGHT
+                  : 0)
             : 0,
       ...(uniqueJewel && match.equivalentOptions
         ? { equivalentOptions: match.equivalentOptions }
@@ -1095,21 +1105,19 @@ function leadingTotal(filters: readonly SelectableFilter[]): string | undefined 
  * stops describing it at all. Only once a filter has no bound left does it
  * come off, so the search degrades toward a looser description of the same
  * item rather than collapsing to the bare base type. Returns `null` when
- * nothing is left to relax.
+ * nothing is left to relax. Filters the last search left out are skipped:
+ * loosening those would only repeat it.
  */
 export function relaxWeakest(
   filters: readonly SelectableFilter[],
+  omitted: readonly string[] = [],
 ): SelectableFilter[] | null {
-  const bounded = filters.filter(
+  const searched = filters.filter(
     (filter) =>
-      filter.selected &&
-      filter.relaxable !== false &&
-      (filter.min !== null || filter.max !== null),
+      filter.selected && filter.relaxable !== false && !omitted.includes(filter.statId),
   );
-  const pool =
-    bounded.length > 0
-      ? bounded
-      : filters.filter((f) => f.selected && f.relaxable !== false);
+  const bounded = searched.filter((filter) => filter.min !== null || filter.max !== null);
+  const pool = bounded.length > 0 ? bounded : searched;
   if (pool.length === 0) return null;
 
   let weakest = pool[0] as SelectableFilter;

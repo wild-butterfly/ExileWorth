@@ -11,8 +11,11 @@ import {
   fitQuery,
   limitWarnings,
   lookupWatch,
+  noMatchHint,
   queryComplexity,
+  relaxWeakest,
   type FetchLike,
+  type SelectableFilter,
   type TradeQuery,
 } from '../src';
 import { parseStatGroups } from '../src/validate';
@@ -88,17 +91,17 @@ describe('trade search complexity', () => {
           type: 'and',
           filters: [
             { id: 'explicit.stat_2250533757', value: { min: 30 } },
+            { id: 'explicit.stat_3917489142', value: { min: 15 } },
             { id: 'explicit.stat_3372524247', value: { min: 34 } },
           ],
         },
       ],
-      type: 'Dragonscale Boots',
-      filters: { equipment_filters: { filters: { ev: { min: 244 } } } },
+      filters: { type_filters: { filters: { category: { option: 'armour.boots' } } } },
     });
     expect(limitWarnings(result, rows)).toEqual([
       {
         kind: 'search-limit',
-        message: "To fit the trade site's limit: only Dragonscale Boots compared.",
+        message: "To fit the trade site's limit: not matched on Evasion Rating.",
       },
     ]);
     // Repeating the search reuses the result and still explains it.
@@ -152,6 +155,81 @@ Item Level: 81
     expect(omitted).not.toContain('es');
     expect(fitted).not.toHaveProperty('total');
     expect(fitted).not.toHaveProperty('base');
+  });
+
+  it('searches item rarity ahead of a single resistance', () => {
+    const { rows, query } = search(`Item Class: Boots
+Rarity: Rare
+Soul Trail
+Dragonscale Boots
+--------
+Energy Shield: 249 (augmented)
+--------
+Item Level: 82
+--------
+35% increased Movement Speed
+80% increased Energy Shield
++27 to maximum Energy Shield
+18% increased Rarity of Items found
++37% to Lightning Resistance`);
+    expect(
+      rows.filter((r) => r.selected && r.kind === 'stat').map((r) => r.label),
+    ).toEqual([
+      '35% increased Movement Speed',
+      '18% increased Rarity of Items found',
+      '+37% to Lightning Resistance',
+    ]);
+    const { query: fitted } = fitQuery(query, LIMIT);
+    expect(fitted.query.stats[0]!.filters.map((stat) => stat.value?.min)).toEqual([
+      35, 18,
+    ]);
+    expect(fitted.query.filters).toHaveProperty('equipment_filters.filters.es');
+  });
+
+  it('picks attributes over mana and offers the totals as swaps', () => {
+    const { rows, query } = search(`Item Class: Helmets
+Rarity: Rare
+Soul Crown
+Dragonscale Boots
+--------
+Energy Shield: 377 (augmented)
+--------
+Item Level: 82
+--------
++24 to maximum Mana
+95% increased Energy Shield
++25 to Intelligence
+18% increased Rarity of Items found
++39% to Fire Resistance`);
+    expect(
+      rows.filter((r) => r.selected && r.kind === 'stat').map((r) => r.label),
+    ).toEqual([
+      '+25 to Intelligence',
+      '18% increased Rarity of Items found',
+      '+39% to Fire Resistance',
+    ]);
+    const total = (label: string, replaces: string): SelectableFilter => ({
+      ...rows.find((row) => row.label === replaces)!,
+      key: 'combined:' + label,
+      label: label + ': 1',
+      selected: false,
+      combinedKeys: [rows.find((row) => row.label === replaces)!.key],
+    });
+    const totals = [
+      total('Total Attributes', '+25 to Intelligence'),
+      total('Total Elemental Resistance', '+39% to Fire Resistance'),
+    ];
+    expect(noMatchHint([...totals, ...rows])).toBe(
+      'No matches. Lower or untick a minimum, then Search. Or tick Total Attributes or Total Elemental Resistance instead of the exact roll.',
+    );
+    // Intelligence did not fit, so loosening it would repeat the same search.
+    const { omitted } = fitQuery(query, LIMIT);
+    const intelligence = rows.find((row) => row.label === '+25 to Intelligence')!;
+    expect(omitted).toContain(intelligence.statId);
+    const loosened = relaxWeakest(rows, omitted)!;
+    expect(
+      loosened.filter((row) => row.kind === 'stat' && row.selected && row.min === null),
+    ).toMatchObject([{ label: '+39% to Fire Resistance' }]);
   });
 
   it('keeps modifiers ahead of defences that were not rolled', () => {
@@ -334,7 +412,7 @@ Item Level: 80
   });
 
   it('fits Watchlist searches saved before the limit applied', async () => {
-    const { query } = search(bootsText);
+    const { query } = search(bootsText.replace(/^.*Rarity of Items found\n/m, ''));
     const { sent, fetch } = site(LIMIT);
     const client = new TradeClient({ fetch, userAgent: 'test', game: 'poe2' });
     await lookupWatch(client, async () => '', 'poe2', 'Standard', {

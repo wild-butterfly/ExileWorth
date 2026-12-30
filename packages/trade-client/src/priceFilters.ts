@@ -54,6 +54,24 @@ export function matchingMinimumPreset(
   );
 }
 
+/** What to try after a search found nothing, naming any total worth swapping in. */
+export function noMatchHint(filters: readonly SelectableFilter[]): string {
+  const totals = filters
+    .filter(
+      (row) =>
+        row.key.startsWith('combined:') &&
+        !row.selected &&
+        filters.some((other) => other.selected && row.combinedKeys?.includes(other.key)),
+    )
+    .map((row) => row.label.replace(/:.*$/, ''));
+  const swap = totals.length
+    ? ` Or tick ${totals.join(' or ')} instead of the exact roll.`
+    : '';
+  return filters.some((row) => row.key.startsWith('base:'))
+    ? `No matches. Lower or untick a minimum, then Search.${swap}`
+    : 'No priced listings matched. Try deselecting a modifier.';
+}
+
 // A roll to all attributes contributes three times its value. The trade
 // site's "total to all Attributes" is a different stat and cannot substitute.
 function addAttributeTotal(
