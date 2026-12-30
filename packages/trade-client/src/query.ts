@@ -170,6 +170,20 @@ const JEWELLERY_RULES: readonly PreselectRule[] = [
   { pattern: /^Remnants\b/i, weight: 15 },
 ];
 
+/** Amulets carry modifiers other jewellery cannot, and buyers want those first. */
+const AMULET_RULES: readonly PreselectRule[] = [
+  { pattern: /^\+\d+% to Quality of all Skills$/i, weight: 99 },
+  { pattern: /^\+\d+ to Spirit$/i, weight: 98 },
+  { pattern: /increased Rarity of Items found/i, weight: 97 },
+  { pattern: /^\+\d+ to Level of all .*Skills?(?: Gems)?$/i, weight: 96 },
+  {
+    pattern: /^\+\d+ to (?:all Attributes|Strength|Dexterity|Intelligence)\b/i,
+    weight: 77,
+  },
+  // Life from tier 3 up, as elsewhere, but after what amulets are bought for.
+  { pattern: /^\+\d+ to maximum Life$/i, weight: 76 },
+];
+
 /**
  * PoE 2 buyers pay for item rarity on any gear: more than for a single
  * resistance or added damage, less than for movement speed.
@@ -592,14 +606,17 @@ function rareWeight(
   defences: boolean,
   jewel: boolean,
   jewellery: boolean,
+  amulet: boolean,
   values: readonly number[],
 ): number {
   const { text } = modifier;
   if (jewellery) {
     // Every ring of the same base has the implicit, so it says little.
     if (modifier.type === 'implicit') return Math.min(10, preselectWeight(modifier));
-    const rule = JEWELLERY_RULES.find(({ pattern }) => pattern.test(text));
-    if (rule) return rule.weight;
+    const rules = amulet ? [...AMULET_RULES, ...JEWELLERY_RULES] : JEWELLERY_RULES;
+    const rule = rules.find(({ pattern }) => pattern.test(text));
+    const tier = LIFE_OR_MANA.test(text) ? modifier.annotation?.tier : undefined;
+    if (rule) return tier !== undefined && tier > LOWEST_POOL_TIER ? 0 : rule.weight;
   }
   if (defences && DEFENCE_ROLL.test(text)) return 0;
   if (defences && ATTRIBUTE.test(text)) return ATTRIBUTE_WEIGHT;
@@ -684,6 +701,10 @@ export function buildFilters(
   const local = usesLocalStats(item);
   const defences = printsDefences(item);
   const jewellery = preselectAllowed && isJewellery(item, game);
+  const amulet =
+    jewellery &&
+    item.kind === 'equipment' &&
+    knownTradeCategory(game, item.itemClass, item.baseType) === 'accessory.amulet';
   const staff =
     game === 'poe2' &&
     item.kind === 'equipment' &&
@@ -847,7 +868,7 @@ export function buildFilters(
             ? uniqueWeight(modifier, [damage.low]) && UNIQUE_DAMAGE_BONUS
             : uniqueWeight(modifier, match.values)
           : preselectAllowed && !(game === 'poe2' && modifier.type === 'rune')
-            ? rareWeight(modifier, game, defences, jewel, jewellery, match.values)
+            ? rareWeight(modifier, game, defences, jewel, jewellery, amulet, match.values)
             : 0,
       ...(uniqueJewel && match.equivalentOptions
         ? { equivalentOptions: match.equivalentOptions }

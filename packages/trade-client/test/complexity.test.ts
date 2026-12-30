@@ -521,6 +521,72 @@ Remnants you create have 15% increased effect
     ]);
   });
 
+  it('searches an amulet by skill quality, spirit, rarity and skill levels first', () => {
+    const texts = [
+      '# to Spirit',
+      '# to Accuracy Rating',
+      '# to maximum Life',
+      '#% to Lightning Resistance',
+      '#% to Quality of all Skills',
+      '#% increased Rarity of Items found',
+      '# to Level of all Spell Skills',
+      '# to Intelligence',
+    ];
+    const entries = (type: string) =>
+      texts.map((text, i) => ({ id: `${type}.${i}`, text, type }));
+    const amuletStats = new StatIndex(
+      parseStatGroups({
+        result: [
+          { label: 'Implicit', entries: entries('implicit') },
+          { label: 'Explicit', entries: entries('explicit') },
+        ],
+      }),
+      { game: 'poe2' },
+    );
+    const picked = (mods: string) => {
+      const parsed = parseItemText(`Item Class: Amulets
+Rarity: Rare
+Test Pendant
+Solar Amulet
+--------
+Item Level: 82
+--------
++15 to Spirit (implicit)
+--------
+${mods}`);
+      if (!parsed.ok) throw new Error(parsed.message);
+      return buildPriceFilters(parsed.item, amuletStats)
+        .filter((row) => row.selected && row.kind === 'stat')
+        .sort((a, b) => b.weight - a.weight)
+        .map((row) => row.label);
+    };
+    expect(
+      picked(`+46 to Spirit
++140 to Accuracy Rating
++111 to maximum Life
++36% to Lightning Resistance
++5% to Quality of all Skills
+16% increased Rarity of Items found`),
+    ).toEqual([
+      '+5% to Quality of all Skills',
+      '+46 to Spirit',
+      '16% increased Rarity of Items found',
+      '+36% to Lightning Resistance',
+    ]);
+    expect(
+      picked(`+111 to maximum Life
++36% to Lightning Resistance
++3 to Level of all Spell Skills
++30 to Intelligence
+16% increased Rarity of Items found`),
+    ).toEqual([
+      '16% increased Rarity of Items found',
+      '+3 to Level of all Spell Skills',
+      '+36% to Lightning Resistance',
+      '+30 to Intelligence',
+    ]);
+  });
+
   it('picks the added damage of a unique weapon', () => {
     const { rows } = weapon(`Item Class: Spears
 Rarity: Unique
