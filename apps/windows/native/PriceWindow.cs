@@ -1157,13 +1157,22 @@ internal sealed class PriceWindow : Form
         open.Enabled = tradeUrl is not null && !busy;
     }
 
+    /// <summary>The price card grows for the extra currency rows and shrinks back without them.</summary>
+    private void FitHero()
+    {
+        if (hero.Parent is not { Parent: TableLayoutPanel page } card) return;
+        int height = Math.Max(112 * DeviceDpi / 96, hero.MeasuredHeight + card.Padding.Vertical + card.Margin.Vertical);
+        if (page.RowStyles[1].Height != height) page.RowStyles[1].Height = height;
+    }
+
     /// <summary>Pushes the current state to the desktop page and the overlay.</summary>
     private void Render()
     {
         int seconds = CooldownSeconds;
         string message = seconds > 0 ? CooldownMessage(seconds) : statusText;
         string title = itemName ?? (busy ? "Checking prices…" : hasItem ? "Unknown item" : "No item checked yet");
-        hero.Show(title, rewardSummary is not null || exchange is not null && seconds == 0 ? meta : message, typical, total, exchange is not null);
+        hero.Show(title, rewardSummary is not null || exchange is not null && seconds == 0 ? meta : message, typical, total, exchange is not null, exchange);
+        FitHero();
         listings.Exchange = exchange is not null;
         listings.ExchangeUnit = exchange?.Unit ?? "chaos";
         pricesHeading.Text = exchange?.Source == "completed-exchange" ? "COMPLETED TRADES" : exchange is null ? "TRADE LISTINGS" : "EXCHANGE OFFERS";
@@ -1183,7 +1192,7 @@ internal sealed class PriceWindow : Form
         {
             overlay.Present(new PriceView(itemName ?? "ExileWorth", meta.Length > 0 && seconds == 0 ? meta : message, currentListings,
                 currentFilters, typical, total, listingCurrency, busy, hasItem, tradeUrl, seconds, exchange is not null,
-                exchange?.Unit ?? "chaos", ListingStatus, game, rewardSummary), message, leagueName);
+                exchange?.Unit ?? "chaos", ListingStatus, game, rewardSummary, exchange), message, leagueName);
         }
     }
 
@@ -1265,10 +1274,13 @@ internal sealed class PriceWindow : Form
             meta = exchange.PerItemChaos is null ? $"Exchange · no offers in {UnitName(exchange.Unit)}"
                 : exchange.Quantity > 1 && exchange.StackChaos is double stack
                     ? $"Stack {exchange.Quantity} ≈ {WindowTheme.ExchangeAmount(stack)} {exchange.Unit}" : "Exchange · bulk offers";
+            // The header lists the stack in every currency when it has rates.
+            bool converted = exchange is { PerItemChaos: not null, Equivalents.Length: > 0 };
+            if (converted) meta = "Exchange · bulk offers";
             var checkedAt = DateTimeOffset.FromUnixTimeMilliseconds(exchange.UpdatedAt).ToLocalTime();
             if (exchange.Source == "completed-exchange")
             {
-                if (exchange.Quantity == 1) meta = "Currency Exchange · completed trades";
+                if (converted || exchange.Quantity == 1) meta = "Currency Exchange · completed trades";
                 statusText = $"{exchange.TradedUnits:N0} traded · hourly average ending {checkedAt:g}";
                 filters.Placeholder = "Currency Exchange\nCompleted trades in the selected league.";
                 return;

@@ -17,6 +17,7 @@
     "quantity": 20,
     "perItemChaos": 1,
     "stackChaos": 20,
+    "equivalents": [{ "currency": "divine", "perItem": 0.005, "stack": 0.1 }],
     "offers": [
       {
         "wantCurrency": "chaos",

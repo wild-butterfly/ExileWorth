@@ -1461,6 +1461,7 @@ internal sealed class PriceHeader : Control
     private TypicalPrice? typical;
     private int total;
     private bool exchange;
+    private (string Label, string[] Amounts)[] conversions = [];
     private readonly bool compact;
 
     public PriceHeader(bool compact)
@@ -1484,7 +1485,12 @@ internal sealed class PriceHeader : Control
     /// The height both the title block and the price block need at this DPI.
     /// A fixed row height clipped the "typical · listings" line at 125–150 % scaling.
     /// </summary>
-    public int MeasuredHeight
+    public int MeasuredHeight => BaseHeight + (conversions.Length == 0 ? 0 : conversions.Length * ConversionLine + this.Px(6));
+
+    private Font ConversionFont => WindowTheme.Sans(compact ? 9f : 10f, FontStyle.Bold);
+    private int ConversionLine => Line(ConversionFont) + this.Px(4);
+
+    private int BaseHeight
     {
         get
         {
@@ -1495,16 +1501,32 @@ internal sealed class PriceHeader : Control
         }
     }
 
-    public void Show(string title, string meta, TypicalPrice? typical, int total, bool exchange = false)
+    public void Show(string title, string meta, TypicalPrice? typical, int total, bool exchange = false, ExchangeQuote? quote = null)
     {
         this.title = title;
         this.meta = meta;
         this.typical = typical;
         this.total = total;
         this.exchange = exchange;
+        conversions = Conversions(quote);
         AccessibleName = typical is null ? title
-            : $"{title}, {(exchange ? "Exchange rate per item" : "typical price")} {WindowTheme.Amount(typical.Amount)} {typical.Currency}";
+            : $"{title}, {(exchange ? "Exchange rate per item" : "typical price")} {WindowTheme.Amount(typical.Amount)} {typical.Currency}"
+                + string.Concat(conversions.Select(row => $", {row.Label}: {string.Join(", ", row.Amounts)}"));
         Invalidate();
+    }
+
+    /// <summary>The each and stack prices in every currency with a known rate, the game's base currency first.</summary>
+    private static (string, string[])[] Conversions(ExchangeQuote? quote)
+    {
+        if (quote is not { PerItemChaos: { } each, Equivalents: { Length: > 0 } others }) return [];
+        string Text(double amount, string currency) => $"{WindowTheme.ExchangeAmount(amount)} {currency}";
+        var rows = new List<(string, string[])>
+        {
+            ("Each", [Text(each, quote.Unit), .. others.Select(other => Text(other.PerItem, other.Currency))]),
+        };
+        if (quote.Quantity > 1 && quote.StackChaos is { } stack)
+            rows.Add(($"Stack {quote.Quantity}", [Text(stack, quote.Unit), .. others.Select(other => Text(other.Stack, other.Currency))]));
+        return [.. rows];
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -1569,11 +1591,33 @@ internal sealed class PriceHeader : Control
         int titleTop = this.Px(compact ? 8 : 4);
         var titleBox = new Rectangle(pad, titleTop, Math.Max(0, Width - pad * 2 - priceWidth), Line(titleFont) + this.Px(2));
         WindowTheme.Text(g, title, titleFont, titleBox, WindowTheme.Foreground, TextFormatFlags.Top | TextFormatFlags.NoPadding);
-        var metaBox = new Rectangle(pad, titleBox.Bottom + this.Px(1), titleBox.Width, Math.Max(0, Height - titleBox.Bottom - this.Px(1)));
+        var metaBox = new Rectangle(pad, titleBox.Bottom + this.Px(1), titleBox.Width,
+            Math.Max(0, (conversions.Length == 0 ? Height : BaseHeight) - titleBox.Bottom - this.Px(1)));
         // The compact panel has room for one line; the desktop card may wrap to two.
         TextRenderer.DrawText(g, meta, MetaFont, metaBox, WindowTheme.Secondary,
-            (compact ? TextFormatFlags.SingleLine : TextFormatFlags.WordBreak) |
+            (compact || conversions.Length > 0 ? TextFormatFlags.SingleLine : TextFormatFlags.WordBreak) |
             TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+        DrawConversions(g, pad);
+    }
+
+    private void DrawConversions(Graphics g, int pad)
+    {
+        if (conversions.Length == 0) return;
+        int labelWidth = conversions.Max(row =>
+            TextRenderer.MeasureText(g, row.Label, MetaFont, Size.Empty, TextFormatFlags.NoPadding).Width) + this.Px(12);
+        int left = pad + labelWidth;
+        int column = Math.Min(this.Px(180), Math.Max(0, Width - pad - left) / conversions[0].Amounts.Length);
+        int y = BaseHeight;
+        using (var line = new Pen(WindowTheme.Hairline)) g.DrawLine(line, pad, y, Width - pad, y);
+        y += this.Px(4);
+        foreach (var (label, amounts) in conversions)
+        {
+            WindowTheme.Text(g, label, MetaFont, new Rectangle(pad, y, labelWidth, ConversionLine), WindowTheme.Secondary);
+            for (int index = 0; index < amounts.Length; index++)
+                WindowTheme.Text(g, amounts[index], ConversionFont, new Rectangle(left + index * column, y, column, ConversionLine),
+                    WindowTheme.Foreground);
+            y += ConversionLine;
+        }
     }
 
     protected override void Dispose(bool disposing)

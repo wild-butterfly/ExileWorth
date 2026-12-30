@@ -12,6 +12,7 @@ const quote: ExchangeQuote = {
   perItemChaos: 0.0025,
   stackChaos: 0.05,
   quantity: 20,
+  equivalents: [],
   offers: [],
   rate: null,
   updatedAt: 1000,
@@ -79,5 +80,44 @@ describe('Mac exchange quote', () => {
     expect(text()).toMatch(/Bulk offers ·\s+Exalted/);
     expect(text()).toContain('410 exalted each');
     expect(text()).not.toContain('chaos');
+  });
+  it('lists each and stack prices in Exalted, Chaos and Divine', () => {
+    act(() => {
+      tree = renderer.create(
+        <ExchangePriceCard
+          quote={{
+            ...quote,
+            source: 'completed-exchange',
+            unit: 'exalted',
+            perItemChaos: 3519,
+            stackChaos: 7038,
+            quantity: 2,
+            equivalents: [
+              { currency: 'chaos', perItem: 703.8, stack: 1407.6 },
+              { currency: 'divine', perItem: 0.00879, stack: 0.01758 },
+            ],
+          }}
+        />,
+      );
+    });
+    expect(text()).toContain('3519 exalted each');
+    expect(text()).toMatch(/≈\s+703\.8 chaos · 0\.00879 divine\s+each/);
+    expect(text()).toMatch(
+      /2\s+in stack ≈\s+7038\s+exalted\s+· 1408 chaos · 0\.01758 divine/,
+    );
+  });
+  it('leaves out a currency without a rate', () => {
+    act(() => {
+      tree = renderer.create(
+        <ExchangePriceCard
+          quote={{
+            ...quote,
+            equivalents: [{ currency: 'divine', perItem: 0.0000125, stack: 0.00025 }],
+          }}
+        />,
+      );
+    });
+    expect(text()).toContain('0.0000125 divine');
+    expect(text()).not.toContain('exalted');
   });
 });

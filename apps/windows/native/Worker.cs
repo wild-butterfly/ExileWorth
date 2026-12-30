@@ -105,7 +105,10 @@ internal record PriceResult(League[] Leagues, string Selected, int Total, Listin
     Modifier[] Filters, string TradeUrl, string? ItemName, TypicalPrice? Typical, ExchangeQuote? Exchange = null, WatchItem? Watch = null, string? MatchWarning = null);
 internal record ExchangeItem(string Id, string Name);
 /// <summary>PerItemChaos and StackChaos are priced in Unit: chaos on PoE 1, exalted on PoE 2.</summary>
-internal record ExchangeQuote(double? PerItemChaos, double? StackChaos, int Quantity, long UpdatedAt, ExchangeItem Item, string Unit = "chaos", string Source = "bulk-exchange", double? TradedUnits = null);
+internal record ExchangeQuote(double? PerItemChaos, double? StackChaos, int Quantity, long UpdatedAt, ExchangeItem Item, string Unit = "chaos", string Source = "bulk-exchange", double? TradedUnits = null,
+    ExchangeEquivalent[]? Equivalents = null);
+/// <summary>The same price in another currency. Currencies without a known rate are not sent.</summary>
+internal record ExchangeEquivalent(string Currency, double PerItem, double Stack);
 /// <summary>Chaos is the amount in Base (chaos on PoE 1, exalted on PoE 2) when the headline was restated.</summary>
 internal record TypicalPrice(double Amount, string Currency, double? Chaos, string? Base = null);
 internal record Listing(double Amount, string Currency, string AccountName, int? Ilvl, string Presence,

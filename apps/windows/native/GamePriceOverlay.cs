@@ -7,7 +7,7 @@ namespace ExileWorth.Windows;
 internal sealed record PriceView(
     string Title, string Meta, IReadOnlyList<Listing> Listings, IReadOnlyList<Modifier> Filters,
     TypicalPrice? Typical, int Total, string? Currency, bool Busy, bool HasItem, Uri? TradeUrl, int CooldownSeconds = 0, bool Exchange = false,
-    string ExchangeUnit = "chaos", string Status = "securable", string Game = "poe1", string? Rewards = null);
+    string ExchangeUnit = "chaos", string Status = "securable", string Game = "poe1", string? Rewards = null, ExchangeQuote? Quote = null);
 
 /// <summary>
 /// The compact in-game panel. It opens without focus; clicking a minimum input
@@ -775,7 +775,7 @@ internal sealed class GamePriceOverlay : Form
         busy = view.Busy;
         cooldownSeconds = view.CooldownSeconds;
         hasItem = view.HasItem;
-        header.Show(view.Title, view.Meta, view.Typical, view.Total, view.Exchange);
+        header.Show(view.Title, view.Meta, view.Typical, view.Total, view.Exchange, view.Quote);
         rewards.Visible = view.Rewards is not null;
         listings.Visible = view.Rewards is null;
         if (rewards.Text != (view.Rewards ?? ""))

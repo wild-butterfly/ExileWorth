@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { parseItemText } from '@vaaluation/item-parser';
 import { CurrencyHistoryClient } from '../src/history';
 import { MarketCatalog, CHAOS_ID, EXALTED_ID, DIVINE_ID } from '../src/market';
 import { TradeClient, type FetchLike } from '../src/client';
+import { exchangeEquivalents, formatExchangeAmount } from '../src/exchangeItems';
 const name = 'Omen of Whittling';
 const league = 'Current';
 function market(volume: Record<string, number>, realm = league) {
@@ -12,6 +13,7 @@ function setup(
   markets: unknown[],
   listed = true,
   extraNames: Record<string, { name: string; item_class?: string }> = {},
+  game: 'poe1' | 'poe2' = 'poe2',
 ) {
   const requests: string[] = [];
   const fetch: FetchLike = async (url) => {
@@ -42,7 +44,7 @@ function setup(
       text: async () => JSON.stringify(data),
     };
   };
-  const options = { fetch, game: 'poe2' as const, userAgent: 'test', now: () => 7200000 };
+  const options = { fetch, game, userAgent: 'test', now: () => 7200000 };
   const history = new CurrencyHistoryClient(options);
   const catalog = Promise.resolve(
     new MarketCatalog({ omen: { name }, duplicate: { name }, ...extraNames }, {}),
@@ -81,6 +83,10 @@ it.each([true, false])(
       perItemChaos: 60,
       stackChaos: 180,
       updatedAt: 7200000,
+      equivalents: [
+        { currency: 'chaos', perItem: 12, stack: 36 },
+        { currency: 'divine', perItem: 0.6, stack: expect.closeTo(1.8) },
+      ],
     });
     await quote();
     expect(requests).toHaveLength(2);
@@ -169,4 +175,79 @@ it('prices named lineage supports even without a bulk entry and protects cut gem
         league,
       ),
     ).toBeNull();
+});
+
+const currency = (name: string, stack: number) =>
+  copy(
+    `Item Class: Stackable Currency\nRarity: Currency\n${name}\n--------\nStack Size: ${stack}/20`,
+  );
+describe('exchange prices in other currencies', () => {
+  it('leaves out a currency not traded for the base unit in the same league', async () => {
+    const { quote } = setup([
+      market({ omen: 1, [EXALTED_ID]: 40 }),
+      market({ [EXALTED_ID]: 100, [DIVINE_ID]: 1 }),
+      market({ [EXALTED_ID]: 10, [CHAOS_ID]: 2 }, 'Other'),
+      market({ [DIVINE_ID]: 1, [CHAOS_ID]: 20 }),
+    ]);
+    expect((await quote())?.equivalents).toEqual([
+      { currency: 'divine', perItem: 0.4, stack: 1.2000000000000002 },
+    ]);
+    const none = setup([market({ omen: 1, [EXALTED_ID]: 40 })]);
+    expect((await none.quote())?.equivalents).toEqual([]);
+  });
+
+  it('prices PoE 1 items in Chaos and Divine only', async () => {
+    const { quote } = setup(
+      [
+        market({ omen: 4, [CHAOS_ID]: 1 }),
+        market({ [CHAOS_ID]: 200, [DIVINE_ID]: 1 }),
+        market({ [CHAOS_ID]: 10, [EXALTED_ID]: 1 }),
+      ],
+      true,
+      {},
+      'poe1',
+    );
+    const result = await quote();
+    expect(result).toMatchObject({
+      unit: 'chaos',
+      perItemChaos: 0.25,
+      equivalents: [{ currency: 'divine', perItem: 0.00125, stack: 0.00375 }],
+    });
+    expect(formatExchangeAmount(result!.equivalents[0]!.perItem)).toBe('0.00125');
+  });
+
+  it('converts bulk offers with the same hourly rates', async () => {
+    const { quote, requests } = setup([market({ [EXALTED_ID]: 100, [DIVINE_ID]: 1 })]);
+    expect(await quote()).toMatchObject({
+      source: 'bulk-exchange',
+      equivalents: [{ currency: 'divine', perItem: 0.04, stack: 0.12 }],
+    });
+    expect(requests.filter((url) => url.includes('/api/trade2/exchange/'))).toHaveLength(
+      1,
+    );
+  });
+
+  it('converts the base currency and keeps one Divine Orb at exactly one divine', () => {
+    const rates = new Map([
+      ['chaos', 5],
+      ['divine', 400],
+    ]);
+    const list = ['chaos', 'divine'];
+    expect(exchangeEquivalents('exalted', 1, 20, list, rates)).toEqual([
+      { currency: 'chaos', perItem: 0.2, stack: 4 },
+      { currency: 'divine', perItem: 0.0025, stack: 0.05 },
+    ]);
+    expect(exchangeEquivalents('divine', 410, 3, list, rates)).toEqual([
+      { currency: 'chaos', perItem: 82, stack: 246 },
+      { currency: 'divine', perItem: 1, stack: 3 },
+    ]);
+    expect(exchangeEquivalents('omen', null, 3, list, rates)).toEqual([]);
+    expect(exchangeEquivalents('omen', 5, 1, list, new Map([['chaos', 0]]))).toEqual([]);
+  });
+
+  it('still quotes the price when the hourly rates are unavailable', async () => {
+    const { client } = setup([]);
+    const quote = await client.quoteExchangeItem(currency(name, 3), 'Missing');
+    expect(quote).toMatchObject({ perItemChaos: 4, stackChaos: 12, equivalents: [] });
+  });
 });
