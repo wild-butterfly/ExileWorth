@@ -75,6 +75,7 @@ export {
   buildPriceFilters,
   applyMinimumPreset,
   matchingMinimumPreset,
+  FILTERS_CHANGED,
   noMatchHint,
 } from './priceFilters';
 export {

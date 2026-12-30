@@ -1,12 +1,18 @@
 import React from 'react';
 import { NativeModules } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
-import { TradeClient, StatIndex, BaseTypeIndex } from '@vaaluation/trade-client';
+import {
+  TradeClient,
+  StatIndex,
+  BaseTypeIndex,
+  type SelectableFilter,
+} from '@vaaluation/trade-client';
 import type { Game, ListingStatus } from '@vaaluation/shared-types';
 import type { ItemCopiedPayload } from '../src/native/VLEvents';
 // jest.mock below is hoisted above these imports, so the overlay sees the mocks.
 import { openSystemSettings } from '../src/native/VLPermissions';
 jest.mock('../src/native/VLPermissions', () => ({ openSystemSettings: jest.fn() }));
+import { PriceModifiers } from '../src/components/PriceModifiers';
 import { PriceCheckOverlay } from '../src/overlay/PriceCheckOverlay';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -248,6 +254,35 @@ describe('a PoE 2 item copied while PoE 1 is chosen', () => {
     toggle();
     measure(280);
     expect(report).toHaveBeenLastCalledWith(326);
+  });
+
+  it('replaces the old result notes once a filter changes, until the next search', async () => {
+    act(() => {
+      tree = renderer.create(<Overlay game="poe2" status="securable" />);
+    });
+    await flush();
+    act(() =>
+      mockCopy.handler!({ text: ring, persistent: false, game: 'poe2', switched: false }),
+    );
+    await flush();
+    expect(screenText(tree)).toContain('No matches.');
+    const modifiers = () => tree.root.findByType(PriceModifiers).props;
+    act(() =>
+      modifiers().onChange(
+        modifiers().filters.map((row: SelectableFilter, index: number) =>
+          index === 0 ? { ...row, selected: !row.selected } : row,
+        ),
+      ),
+    );
+    expect(screenText(tree)).toContain('Filters changed. Press Search');
+    expect(screenText(tree)).not.toContain('No matches.');
+    let search = tree.root.find(
+      (node) => (node.type as unknown) === 'Text' && node.props.children === 'Search',
+    );
+    while (!search.props.onPress) search = search.parent!;
+    act(() => search.props.onPress());
+    await flush();
+    expect(screenText(tree)).not.toContain('Filters changed.');
   });
 
   it('waits for the switch, then prices it on PoE 2 only', async () => {

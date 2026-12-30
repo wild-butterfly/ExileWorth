@@ -28,6 +28,7 @@ import {
   distribution,
   formatAmount,
   listingAge,
+  FILTERS_CHANGED,
   noMatchHint,
   relaxWeakest,
   gameProfile,
@@ -613,7 +614,8 @@ export function PriceCheckOverlay({
                 run 1 to 11 chaos beside a divine, and a mean would answer
                 with a price nobody is asking. */}
               <Text style={styles.priceMeta}>
-                Trade · {listingCount} listing{listingCount === 1 ? '' : 's'}
+                {dirty ? 'Last search' : 'Trade'} · {listingCount} listing
+                {listingCount === 1 ? '' : 's'}
               </Text>
             </View>
           ) : null}
@@ -718,7 +720,7 @@ export function PriceCheckOverlay({
                 </Text>
               ) : null}
 
-              {state.status === 'done'
+              {state.status === 'done' && !dirty
                 ? state.warnings.map((warning, index) => (
                     <Text
                       key={index}
@@ -734,8 +736,10 @@ export function PriceCheckOverlay({
                   ))
                 : null}
 
-              {state.status === 'done' && state.listings.length === 0 ? (
-                <Text style={styles.empty}>{noMatchHint(filters)}</Text>
+              {state.status === 'done' && (dirty || state.listings.length === 0) ? (
+                <Text style={styles.empty}>
+                  {dirty ? FILTERS_CHANGED : noMatchHint(filters)}
+                </Text>
               ) : null}
             </View>
           )}

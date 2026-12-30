@@ -22,6 +22,7 @@ import {
   buildQuery,
   detectPriceWarnings,
   limitWarnings,
+  FILTERS_CHANGED,
   noMatchHint,
   summarize,
   toPricedListings,
@@ -495,7 +496,8 @@ export function PriceCheckScreen({
             <View style={styles.card}>
               <View style={styles.headerRow}>
                 <Text style={styles.cardTitle}>
-                  Trade · {state.total} listing{state.total === 1 ? '' : 's'}
+                  {dirty ? 'Last search' : 'Trade'} · {state.total} listing
+                  {state.total === 1 ? '' : 's'}
                 </Text>
                 {state.summary ? (
                   <Text style={styles.summary}>
@@ -515,7 +517,7 @@ export function PriceCheckScreen({
                 These are current asking prices for comparable listings, not a valuation.
               </Text>
 
-              {state.warnings.map((warning, index) => (
+              {(dirty ? [] : state.warnings).map((warning, index) => (
                 <Text
                   key={index}
                   style={[
@@ -532,8 +534,11 @@ export function PriceCheckScreen({
                 </Text>
               ))}
 
+              {dirty ? <Text style={styles.hint}>{FILTERS_CHANGED}</Text> : null}
               {state.listings.length === 0 ? (
-                <Text style={styles.hint}>{noMatchHint(filters)}</Text>
+                dirty ? null : (
+                  <Text style={styles.hint}>{noMatchHint(filters)}</Text>
+                )
               ) : (
                 state.listings.map((listing) => (
                   <View key={listing.id} style={styles.listingRow}>

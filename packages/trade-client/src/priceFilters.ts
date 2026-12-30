@@ -60,6 +60,9 @@ export function matchingMinimumPreset(
   );
 }
 
+/** Shown instead of a result's notes once the filters no longer match it. */
+export const FILTERS_CHANGED = 'Filters changed. Press Search to update prices.';
+
 /** What to try after a search found nothing, naming any total worth swapping in. */
 export function noMatchHint(filters: readonly SelectableFilter[]): string {
   const totals = filters
