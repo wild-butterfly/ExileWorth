@@ -106,7 +106,27 @@ internal record PriceResult(League[] Leagues, string Selected, int Total, Listin
 internal record ExchangeItem(string Id, string Name);
 /// <summary>PerItemChaos and StackChaos are priced in Unit: chaos on PoE 1, exalted on PoE 2.</summary>
 internal record ExchangeQuote(double? PerItemChaos, double? StackChaos, int Quantity, long UpdatedAt, ExchangeItem Item, string Unit = "chaos", string Source = "bulk-exchange", double? TradedUnits = null,
-    ExchangeEquivalent[]? Equivalents = null);
+    ExchangeEquivalent[]? Equivalents = null)
+{
+    /// <summary>The price in every currency with a known rate, the game's base currency first.</summary>
+    public ExchangeEquivalent[] Prices() => PerItemChaos is { } each
+        ? [new(Unit, each, StackChaos ?? each * Quantity), .. Equivalents ?? []] : [];
+
+    /// <summary>The price in the chosen currency, or in the base currency when that one has no rate.</summary>
+    public ExchangeEquivalent? PriceIn(string? currency)
+    {
+        var prices = Prices();
+        return prices.FirstOrDefault(price => price.Currency == currency) ?? prices.FirstOrDefault();
+    }
+
+    public static string NameOf(string currency) => currency switch
+    {
+        "chaos" => "Chaos",
+        "exalted" => "Exalted",
+        "divine" => "Divine",
+        _ => currency,
+    };
+}
 /// <summary>The same price in another currency. Currencies without a known rate are not sent.</summary>
 internal record ExchangeEquivalent(string Currency, double PerItem, double Stack);
 /// <summary>Chaos is the amount in Base (chaos on PoE 1, exalted on PoE 2) when the headline was restated.</summary>

@@ -38,7 +38,9 @@ internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, st
     string[]? QuickReplies = null, string? Theme = null, bool? AdvancedItemCopy = null,
     bool? StartupPromptAnswered = null, int ShortcutDefaultsVersion = 0, string? Game = null,
     string? ListingStatus = null, bool? UpdateChecks = null, bool? TradePopup = null,
-    bool? UsageCount = null, string? Poe2ListingStatus = null)
+    bool? UsageCount = null, string? Poe2ListingStatus = null,
+    // The currency exchange prices are shown in. Null, or one without a rate, uses the game's base currency.
+    string? ExchangeCurrency = null)
 {
     /// <summary>The anonymous "ExileWorth is open" count is sent unless turned off in Settings.</summary>
     [JsonIgnore]
@@ -104,9 +106,10 @@ internal sealed record DesktopPreferences(Shortcut Shortcut, bool NearCursor, st
         StartupPromptAnswered == other.StartupPromptAnswered && ShortcutDefaultsVersion == other.ShortcutDefaultsVersion &&
         GameId == other.GameId && ListingStatus == other.ListingStatus && UpdateChecks == other.UpdateChecks &&
         TradePopup == other.TradePopup && UsageCount == other.UsageCount && Poe2ListingStatus == other.Poe2ListingStatus &&
+        ExchangeCurrency == other.ExchangeCurrency &&
         Replies.SequenceEqual(other.Replies);
 
-    public override int GetHashCode() => HashCode.Combine(HashCode.Combine(Shortcut, NearCursor, ThanksMessage, Theme, AdvancedItemCopy, StartupPromptAnswered, ShortcutDefaultsVersion, GameId), ListingStatus, UpdateChecks, TradePopup, UsageCount, Poe2ListingStatus);
+    public override int GetHashCode() => HashCode.Combine(HashCode.Combine(Shortcut, NearCursor, ThanksMessage, Theme, AdvancedItemCopy, StartupPromptAnswered, ShortcutDefaultsVersion, GameId), ListingStatus, UpdateChecks, TradePopup, UsageCount, Poe2ListingStatus, ExchangeCurrency);
     [JsonIgnore]
     public string Thanks => string.IsNullOrWhiteSpace(ThanksMessage) ? DefaultThanks : ThanksMessage.Trim();
 

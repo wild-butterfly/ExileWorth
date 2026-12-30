@@ -442,6 +442,12 @@ internal static class Program
                     return;
                 }
 
+                if (exchangeCapture)
+                {
+                    // The capture shows the currency list open over the quote.
+                    InvokeButton(overlay, "Price in: Chaos");
+                }
+
                 if (args.Length > 1)
                 {
                     await Task.Delay(350);
@@ -450,9 +456,16 @@ internal static class Program
 
                 if (exchangeCapture)
                 {
+                    // Divine is the second of the list's 28-unit rows, which start 8 units under the button.
+                    double scale = GetDpiForWindow(overlay) / 96.0;
+                    var choice = FindButton(overlay, "Price in: Chaos")!.Current.BoundingRectangle;
+                    Click(new Point((int)(choice.Right - 40 * scale), (int)(choice.Bottom + (8 + 28 * 1.5) * scale)));
+                    await Until(() => FindButton(overlay, "Price in: Divine") is not null, "overlay price in Divine");
+                    Assert(GetForegroundWindow() == game.Handle, "Choosing a currency took game focus.");
                     ShowWindow(desktop, 4);
                     Foreground(desktop);
                     await Until(() => IsWindowVisible(desktop) && GetForegroundWindow() == desktop, "desktop exchange quote");
+                    Assert(FindButton(desktop, "Price in: Divine") is not null, "The desktop price did not follow the chosen currency.");
                     await Task.Delay(350);
                     CaptureOverlay(desktop, args[2]);
                     Console.WriteLine("PASS: Captured actual Exchange desktop and compact overlay with the same recorded quote.");

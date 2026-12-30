@@ -7,7 +7,8 @@ namespace ExileWorth.Windows;
 internal sealed record PriceView(
     string Title, string Meta, IReadOnlyList<Listing> Listings, IReadOnlyList<Modifier> Filters,
     TypicalPrice? Typical, int Total, string? Currency, bool Busy, bool HasItem, Uri? TradeUrl, int CooldownSeconds = 0, bool Exchange = false,
-    string ExchangeUnit = "chaos", string Status = "securable", string Game = "poe1", string? Rewards = null, ExchangeQuote? Quote = null);
+    string ExchangeUnit = "chaos", string Status = "securable", string Game = "poe1", string? Rewards = null, ExchangeQuote? Quote = null,
+    string? ExchangeCurrency = null);
 
 /// <summary>
 /// The compact in-game panel. It opens without focus; clicking a minimum input
@@ -63,6 +64,9 @@ internal sealed class GamePriceOverlay : Form
         Options = DesktopPreferences.ListingStatuses.Select(option => (option.Label, option.Id)).ToArray(),
     };
     private readonly OptionPicker leaguePicker = new("Trade league", 190);
+    private readonly OptionPicker pricePicker = new("Price in", 176);
+    private ExchangeQuote? shownQuote;
+    private string? exchangeCurrency;
     private string? selectedLeague;
     private League[] availableLeagues = [];
     private readonly FlatButton sellers = new(ButtonKind.Chip, "Instant  ▾") { TabStop = false, AccessibleName = "Sellers" };
@@ -205,6 +209,8 @@ internal sealed class GamePriceOverlay : Form
 
     /// <summary>Raised by the in-game "Update now" button.</summary>
     public event Action? UpdateRequested;
+    /// <summary>The player chose the currency exchange prices are shown in.</summary>
+    public event Action<string>? ExchangeCurrencyChosen;
 
     private int UpdateBarHeight => updateVersion is not null && updateVersion != laterVersion ? this.Px(30) : 0;
     private readonly TradeLauncher launcher = new();
@@ -380,7 +386,7 @@ internal sealed class GamePriceOverlay : Form
         {
             if (game != 0) SetForegroundWindow(game);
             if (availableLeagues.Length == 0) return;
-            picker.Visible = presetPicker.Visible = statusPicker.Visible = false;
+            picker.Visible = presetPicker.Visible = statusPicker.Visible = pricePicker.Visible = false;
             var corner = PointToClient(league.Parent!.PointToScreen(new Point(league.Right, league.Bottom + S(2))));
             leaguePicker.Toggle(new Point(Math.Max(S(4), corner.X - S(190)), corner.Y), selectedLeague ?? "");
         };
@@ -426,7 +432,7 @@ internal sealed class GamePriceOverlay : Form
         tip.SetToolTip(properties, "Edit item level, quality, sockets and item conditions. Untick to remove a filter, then Search.");
         properties.Click += (_, _) =>
         {
-            picker.Visible = presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false;
+            picker.Visible = presetPicker.Visible = statusPicker.Visible = pricePicker.Visible = leaguePicker.Visible = false;
             modifiers.ToggleProperties();
             UpdateModifierTools();
             if (HasKeyboardFocus && game != 0) SetForegroundWindow(game);
@@ -439,16 +445,27 @@ internal sealed class GamePriceOverlay : Form
         tip.SetToolTip(sellers, "Count Instant Buyout listings, In Person (whisper) listings, or both.\nIn Person prices can be bait from sellers who never answer.");
         sellers.Click += (_, _) =>
         {
-            picker.Visible = presetPicker.Visible = false;
+            picker.Visible = presetPicker.Visible = pricePicker.Visible = false;
             var below = PointToClient(sellers.Parent!.PointToScreen(new Point(sellers.Left, sellers.Bottom + S(4))));
             below.X = Math.Clamp(below.X, 0, Math.Max(0, ClientSize.Width - S(212)));
             statusPicker.Toggle(below, selectedStatus);
         };
+        tip.SetToolTip(header.PriceIn, "Show the price in another currency");
+        header.PriceIn.Click += (_, _) =>
+        {
+            if (shownQuote?.PriceIn(exchangeCurrency) is not { } price) return;
+            picker.Visible = presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false;
+            pricePicker.Options = [.. shownQuote.Prices().Select(entry =>
+                ($"{ExchangeQuote.NameOf(entry.Currency)} · {WindowTheme.ExchangeAmount(entry.PerItem)}", entry.Currency))];
+            var corner = PointToClient(header.PriceIn.PointToScreen(new Point(header.PriceIn.Width, header.PriceIn.Height + S(4))));
+            pricePicker.Toggle(new Point(Math.Max(S(4), corner.X - S(176)), corner.Y), price.Currency);
+        };
+        pricePicker.Chosen += id => ExchangeCurrencyChosen?.Invoke(id);
         statusPicker.Chosen += id => selectStatus(id, modifiers.Selected, modifiers.Minimums);
         tip.SetToolTip(tradeSite, "Open this search on pathofexile.com");
         currency.Click += (_, _) =>
         {
-            presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false;
+            presetPicker.Visible = statusPicker.Visible = pricePicker.Visible = leaguePicker.Visible = false;
             var below = PointToClient(currency.Parent!.PointToScreen(new Point(currency.Left, currency.Bottom + S(4))));
             picker.Toggle(below, selectedCurrency);
         };
@@ -478,7 +495,7 @@ internal sealed class GamePriceOverlay : Form
         tip.SetToolTip(preset, "Lower checked search minimums from the original item values");
         preset.Click += (_, _) =>
         {
-            picker.Visible = statusPicker.Visible = false;
+            picker.Visible = statusPicker.Visible = pricePicker.Visible = false;
             var below = PointToClient(preset.Parent!.PointToScreen(new Point(preset.Left, preset.Bottom + S(4))));
             below.X = Math.Clamp(below.X, 0, Math.Max(0, ClientSize.Width - S(112)));
             presetPicker.Toggle(below, selectedPreset);
@@ -570,15 +587,17 @@ internal sealed class GamePriceOverlay : Form
         Controls.Add(presetPicker);
         Controls.Add(statusPicker);
         Controls.Add(leaguePicker);
+        Controls.Add(pricePicker);
         Controls.Add(picker);
         Controls.Add(root);
         picker.BringToFront();
         presetPicker.BringToFront();
         statusPicker.BringToFront();
         leaguePicker.BringToFront();
+        pricePicker.BringToFront();
         // Any click outside the dropdown closes it.
         foreach (var control in new Control[] { strip, header, toolbar, comparisons, modifiers, listings, trades, status, search, tradeSite, sellers })
-            control.MouseDown += (_, _) => { picker.Visible = false; presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false; };
+            control.MouseDown += (_, _) => { picker.Visible = false; presetPicker.Visible = statusPicker.Visible = pricePicker.Visible = leaguePicker.Visible = false; };
         ClientSize = FullSize;
         ShowTrades(false);
         CurrencyIcons.Changed += ShowCurrency;
@@ -681,7 +700,7 @@ internal sealed class GamePriceOverlay : Form
         if (autoPin) SetPin(false);
         ShowTrades(false);
         picker.Visible = false;
-        presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false;
+        presetPicker.Visible = statusPicker.Visible = pricePicker.Visible = leaguePicker.Visible = false;
         if (Visible && !leavingTrades) return;
         Point cursor = Cursor.Position;
         Rectangle area = Screen.FromHandle(target).WorkingArea;
@@ -704,7 +723,7 @@ internal sealed class GamePriceOverlay : Form
     {
         if (target != 0) game = target;
         picker.Visible = false;
-        presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false;
+        presetPicker.Visible = statusPicker.Visible = pricePicker.Visible = leaguePicker.Visible = false;
         temporarilyHidden = false;
         autoPin = !pin.Selected;
         pin.Icon = FixedPin;
@@ -775,7 +794,10 @@ internal sealed class GamePriceOverlay : Form
         busy = view.Busy;
         cooldownSeconds = view.CooldownSeconds;
         hasItem = view.HasItem;
-        header.Show(view.Title, view.Meta, view.Typical, view.Total, view.Exchange, view.Quote);
+        header.Show(view.Title, view.Meta, view.Typical, view.Total, view.Exchange, view.Quote, view.ExchangeCurrency);
+        if (!ReferenceEquals(shownQuote, view.Quote)) pricePicker.Visible = false;
+        shownQuote = view.Quote;
+        exchangeCurrency = view.ExchangeCurrency;
         rewards.Visible = view.Rewards is not null;
         listings.Visible = view.Rewards is null;
         if (rewards.Text != (view.Rewards ?? ""))
@@ -825,7 +847,7 @@ internal sealed class GamePriceOverlay : Form
         }
         properties.Enabled = !view.Busy && cooldownSeconds == 0 && modifiers.HasValidMinimums;
         preset.Enabled = !view.Busy && cooldownSeconds == 0;
-        if (view.Busy) presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false;
+        if (view.Busy) presetPicker.Visible = statusPicker.Visible = pricePicker.Visible = leaguePicker.Visible = false;
         currency.Visible = sellers.Visible = !view.Exchange;
         currency.Enabled = sellers.Enabled = !view.Busy && cooldownSeconds == 0;
         selectedCurrency = view.Currency;
@@ -909,7 +931,7 @@ internal sealed class GamePriceOverlay : Form
         pricePage.Visible = !show;
         tradePage.Visible = show;
         picker.Visible = false;
-        presetPicker.Visible = statusPicker.Visible = leaguePicker.Visible = false;
+        presetPicker.Visible = statusPicker.Visible = pricePicker.Visible = leaguePicker.Visible = false;
     }
 
     private async Task SendAsync(string command, string description)
