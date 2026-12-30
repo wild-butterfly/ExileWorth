@@ -692,8 +692,8 @@ internal static class Program
                     ((ValuePattern)input.GetCurrentPattern(ValuePattern.Pattern)).SetValue(
                         "https://pathofexile2.com/trade/search/poe2/Conquerors%20of%20Wraeclast/H4sIFixture");
                     InvokeButton(dialog, "Check price");
-                    await Until(() => FindButton(dialog, "Save") != null, "watch price preview");
-                    InvokeButton(dialog, "Save");
+                    await Until(() => FindButton(dialog, "Save to watchlist") != null, "watch price preview");
+                    InvokeButton(dialog, "Save to watchlist");
                     await Until(() => FindButton(desktop, "Edit") != null, "watchlist row");
                     InvokeButton(desktop, "Sellers: Both");
                     await Task.Delay(300);
