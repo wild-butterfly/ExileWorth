@@ -10,7 +10,6 @@ import {
   borders,
   fonts,
   radii,
-  spacing,
   surfaces,
   text as palette,
   useTheme,
@@ -169,6 +168,7 @@ export function PriceModifiers({
 }) {
   const theme = useTheme();
   const [expanded, setExpanded] = useState(false);
+  const [valid, setValid] = useState(true);
   const warning = filters.find((row) => row.matchWarning)?.matchWarning;
   function edit(row: SelectableFilter, selected: boolean, min = row.min ?? row.value) {
     onChange(
@@ -186,7 +186,14 @@ export function PriceModifiers({
         )
           return { ...current, selected: false };
         if (current.key === row.key)
-          return { ...current, selected, min, max: current.exact ? min : current.max };
+          return {
+            ...current,
+            selected,
+            // Editing the value of a ticked row is not a new choice.
+            picked: (selected && (current.picked || !current.selected)) || undefined,
+            min,
+            max: current.exact ? min : current.max,
+          };
         if (
           selected &&
           row.key !== 'jewel:seed' &&
@@ -211,6 +218,7 @@ export function PriceModifiers({
   const signature = filters.map((filter) => filter.key).join('|');
   useEffect(() => {
     invalid.current.clear();
+    setValid(true);
     onValidityChange(true);
   }, [signature, onValidityChange]);
   const callbacks = useMemo(
@@ -224,6 +232,7 @@ export function PriceModifiers({
             (valid: boolean) => {
               if (valid) invalid.current.delete(key);
               else invalid.current.add(key);
+              setValid(invalid.current.size === 0);
               onValidityChange(invalid.current.size === 0);
             },
           ]),
@@ -255,6 +264,11 @@ export function PriceModifiers({
             </Text>
           </Pressable>
         ) : null}
+        <PriceFilterActions
+          filters={filters}
+          onChange={onChange}
+          disabled={disabled || !valid}
+        />
       </View>
       {(expanded ? [...properties, ...modifiers] : modifiers).map((filter) =>
         filter.choices ? (
@@ -326,49 +340,51 @@ export function PriceModifiers({
   );
 }
 
+/**
+ * Sets every minimum at once, right above the column of minimums it changes.
+ * The choices open in its own place, so the panel around them never resizes.
+ */
 export function PriceFilterActions({ filters, onChange, disabled = false }: Props) {
+  const theme = useTheme();
   const [open, setOpen] = useState(false);
   const preset = matchingMinimumPreset(filters);
   useEffect(() => {
     if (disabled) setOpen(false);
   }, [disabled]);
+  if (!filters.length) return null;
+  const name = (percent: number) => (percent === 0 ? 'Exact' : `−${percent}%`);
   return (
     <View style={styles.actions}>
-      {filters.length ? (
-        <View style={styles.picker}>
+      {open ? (
+        [0, 5, 10, 20].map((percent) => (
           <Pressable
-            disabled={disabled}
-            style={styles.button}
-            accessibilityLabel="Search minimum preset"
-            accessibilityState={{ expanded: open }}
-            onPress={() => setOpen(!open)}
+            key={percent}
+            accessibilityRole="button"
+            accessibilityLabel={`Apply ${name(percent)} minimum preset`}
+            accessibilityState={{ selected: preset === percent }}
+            style={[styles.button, preset === percent && { borderColor: theme.accent }]}
+            onPress={() => {
+              onChange(applyMinimumPreset(filters, percent));
+              setOpen(false);
+            }}
           >
-            <Text style={styles.buttonText}>
-              {preset === null ? 'Custom' : preset === 0 ? 'Exact' : `−${preset}%`} ▾
-            </Text>
+            <Text style={styles.buttonText}>{name(percent)}</Text>
           </Pressable>
-          {open ? (
-            <View style={styles.menu}>
-              {[0, 5, 10, 20].map((percent) => (
-                <Pressable
-                  key={percent}
-                  accessibilityLabel={`Apply ${percent === 0 ? 'Exact' : `−${percent}%`} minimum preset`}
-                  style={styles.option}
-                  onPress={() => {
-                    onChange(applyMinimumPreset(filters, percent));
-                    setOpen(false);
-                  }}
-                >
-                  <Text style={styles.buttonText}>
-                    {percent === 0 ? 'Exact' : `−${percent}%`}
-                    {preset === percent ? '  ✓' : ''}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+        ))
+      ) : (
+        <Pressable
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel="Search minimum preset"
+          accessibilityState={{ expanded: open }}
+          style={styles.button}
+          onPress={() => setOpen(true)}
+        >
+          <Text style={styles.buttonText}>
+            Min: {preset === null ? 'Custom' : name(preset)} ▾
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -420,8 +436,7 @@ const styles = StyleSheet.create({
     backgroundColor: surfaces.sunkenStrong,
   },
   info: { color: palette.secondary, fontSize: 12 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 6, zIndex: 30 },
-  picker: { position: 'relative', zIndex: 30 },
+  actions: { flexDirection: 'row', gap: 4, marginLeft: 'auto' },
   button: {
     borderWidth: 1,
     borderColor: borders.standard,
@@ -431,16 +446,4 @@ const styles = StyleSheet.create({
     backgroundColor: surfaces.chip,
   },
   buttonText: { fontFamily: fonts.sans, fontSize: 11, color: palette.primary },
-  menu: {
-    position: 'absolute',
-    bottom: 33,
-    right: 0,
-    minWidth: 104,
-    padding: 4,
-    backgroundColor: surfaces.card,
-    borderWidth: 1,
-    borderColor: borders.strong,
-    borderRadius: radii.field,
-  },
-  option: { paddingHorizontal: spacing.md, paddingVertical: 7 },
 });

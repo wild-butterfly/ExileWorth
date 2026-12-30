@@ -435,6 +435,20 @@ internal static class Program
                 {
                     await Until(() => FindButton(overlay, "Trade site")?.Current.IsEnabled == true, $"{sellersGame} result");
                     VerifyOverlayHeader(overlay, sellersGame);
+                    if (sellersGame == "poe2")
+                    {
+                        await Until(() => HasLabel(overlay, "Closest matches: 10 divine") &&
+                            FindButton(overlay, "Check more listings")?.Current.IsEnabled == true, "automatic comparison");
+                        var button = FindButton(overlay, "Check more listings")!.Current.BoundingRectangle;
+                        Click(new Point((int)(button.Left + button.Width / 2), (int)(button.Top + button.Height / 2)));
+                        await Until(() => HasLabel(overlay, "Closest matches: 12 divine"), "closer match after Check more");
+                        Assert(FindButton(overlay, "Check more listings") is null, "Check more stayed with nothing left to check.");
+                        await Until(() => GetForegroundWindow() == game.Handle, "game focus after Check more");
+                        await Task.Delay(300);
+                        CaptureOverlay(overlay, Path.Combine(Path.GetDirectoryName(args[1])!, "windows-compare-overlay.png"));
+                        await VerifyListingHeader(overlay);
+                        Console.WriteLine("PASS: Check more compared further listings without taking game focus.");
+                    }
                     InvokeSellers(overlay);
                     await Task.Delay(500);
                     CaptureOverlay(overlay, args[1]);
@@ -707,8 +721,8 @@ internal static class Program
                     ((ValuePattern)input.GetCurrentPattern(ValuePattern.Pattern)).SetValue(
                         "https://pathofexile2.com/trade/search/poe2/Conquerors%20of%20Wraeclast/H4sIFixture");
                     InvokeButton(dialog, "Check price");
-                    await Until(() => FindButton(dialog, "Save") != null, "watch price preview");
-                    InvokeButton(dialog, "Save");
+                    await Until(() => FindButton(dialog, "Save to watchlist") != null, "watch price preview");
+                    InvokeButton(dialog, "Save to watchlist");
                     await Until(() => FindButton(desktop, "Edit") != null, "watchlist row");
                     InvokeButton(desktop, "Sellers: Both");
                     await Task.Delay(300);
@@ -857,6 +871,36 @@ internal static class Program
     private static bool HasLabel(nint window, string text) =>
         AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
             new PropertyCondition(AutomationElement.NameProperty, text)) != null;
+
+    /// <summary>Scrolled rows must stay under the PRICE / ACCOUNT / LISTED header, not on top of it.</summary>
+    private static async Task VerifyListingHeader(nint overlay)
+    {
+        var list = AutomationElement.FromHandle(overlay).FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.NameProperty, "Trade listings"))
+            ?? throw new InvalidOperationException("Could not find the listings.");
+        var area = list.Current.BoundingRectangle;
+        int header = (int)(22 * GetDpiForWindow(overlay) / 96.0) - 1;
+        byte[] Pixels(int top, int height)
+        {
+            using var image = new Bitmap((int)area.Width, height);
+            using var graphics = Graphics.FromImage(image);
+            graphics.CopyFromScreen((int)area.Left, (int)area.Top + top, 0, 0, image.Size);
+            using var stream = new MemoryStream();
+            image.Save(stream, System.Drawing.Imaging.ImageFormat.Bmp);
+            return stream.ToArray();
+        }
+        int rows = (int)area.Height - header - 2;
+        var headerBefore = Pixels(0, header);
+        var rowsBefore = Pixels(header + 2, rows);
+        // One wheel notch down leaves a row partly under the header.
+        PostMessageW(list.Current.NativeWindowHandle, 0x020A, unchecked((nint)(int)0xFF880000), 0);
+        await Task.Delay(400);
+        Assert(!rowsBefore.AsSpan().SequenceEqual(Pixels(header + 2, rows)), "The listings did not scroll.");
+        Assert(headerBefore.AsSpan().SequenceEqual(Pixels(0, header)), "Scrolled listings drew over their header.");
+        PostMessageW(list.Current.NativeWindowHandle, 0x020A, 0x00780000, 0);
+        await Task.Delay(400);
+        Console.WriteLine("PASS: Scrolled listings stay under their header.");
+    }
 
     private static async Task HideDesktopToTray(nint desktop, string description)
     {

@@ -11,6 +11,8 @@ import {
 import { parseItemText } from '@vaaluation/item-parser';
 import type { Game, ParsedItem } from '@vaaluation/shared-types';
 import type {
+  ComparedListing,
+  OtherModifier,
   PriceSummary,
   PriceWarning,
   PricedListing,
@@ -18,9 +20,15 @@ import type {
   ExchangeQuote,
 } from '@vaaluation/trade-client';
 import {
+  AUTO_COMPARED,
   buildPriceFilters,
   buildQuery,
+  compareListings,
+  otherModifiers,
   detectPriceWarnings,
+  limitWarnings,
+  FILTERS_CHANGED,
+  noMatchHint,
   summarize,
   toPricedListings,
   tradeSearchUrl,
@@ -31,6 +39,7 @@ import { useTheme } from '@vaaluation/ui';
 import { useSettings } from '../state/SettingsContext';
 import { GameSwitch } from '../components/GameSwitch';
 import { LeaguePicker } from '../components/LeaguePicker';
+import { AlsoHas, ClosestMatches } from '../components/ListingMatches';
 import { SellersMenu } from '../components/SellersMenu';
 import {
   effectiveListingStatus,
@@ -46,7 +55,7 @@ import { onItemCopied } from '../native/VLEvents';
 import { readClipboardText } from '../native/VLClipboard';
 import { log } from '../native/VLLog';
 import { useTradeCooldown } from '../hooks/useTradeCooldown';
-import { PriceModifiers, PriceFilterActions } from '../components/PriceModifiers';
+import { PriceModifiers } from '../components/PriceModifiers';
 import { ExchangePriceCard } from '../components/ExchangePriceCard';
 import { itemIcon, readWatch, saveWatch, type WatchItem } from '../state/home';
 import { recordDesktopCheck } from '../native/VLTrade';
@@ -60,7 +69,13 @@ type SearchState =
       total: number;
       queryId: string;
       watch: WatchItem;
-      listings: PricedListing[];
+      listings: ComparedListing[];
+      /** The same listings in the trade site's price order. */
+      loaded: PricedListing[];
+      others: OtherModifier[];
+      /** Ids the search found but has not loaded. */
+      rest: string[];
+      checked: number;
       summary: PriceSummary | null;
       warnings: PriceWarning[];
     }
@@ -109,6 +124,7 @@ export function PriceCheckScreen({
   const setText = (value: string) => setInput({ game, text: value });
   const [validMinimums, setValidMinimums] = useState(true);
   const [dirty, setDirty] = useState(false);
+  const [more, setMore] = useState<'ready' | 'loading' | 'failed'>('ready');
   const [filters, setFilters] = useState<SelectableFilter[]>([]);
   const [state, setState] = useState<SearchState>({ status: 'idle' });
 
@@ -256,8 +272,9 @@ export function PriceCheckScreen({
           check,
         );
         if (revision !== searchRevision.current) return;
-        const listings = toPricedListings(results);
-        const summary = summarize(listings);
+        const loaded = toPricedListings(results);
+        const others = otherModifiers(item, applied, search.omitted);
+        const summary = summarize(loaded);
         const first = firstAsk(search.result, results);
         const watch: WatchItem = {
           url: tradeSearchUrl(league, search.id, game),
@@ -303,16 +320,39 @@ export function PriceCheckScreen({
         }
         recordDesktopCheck(game);
         setDirty(false);
-        setState({
-          status: 'done',
-          total: search.total,
-          queryId: search.id,
-          listings,
-          summary,
-          watch,
-          warnings: detectPriceWarnings(listings),
-        });
+        setMore('ready');
+        // The headline price stays with the cheapest listings, whatever is
+        // loaded after them to be compared.
+        const publish = (entries: PricedListing[], checked: number) =>
+          setState({
+            status: 'done',
+            total: search.total,
+            queryId: search.id,
+            listings: compareListings(entries, others),
+            loaded: entries,
+            others,
+            rest: search.result.slice(checked),
+            checked: Math.min(checked, search.result.length),
+            summary,
+            watch,
+            warnings: [...limitWarnings(search, applied), ...detectPriceWarnings(loaded)],
+          });
+        publish(loaded, 10);
         log('info', 'trade', `Search returned ${search.total} listings`);
+        let entries = loaded;
+        const wanted = Math.min(others.length ? AUTO_COMPARED : 10, search.result.length);
+        for (let checked = 10; checked < wanted; checked += 10) {
+          if (!client.canCompareMore()) break;
+          setMore('loading');
+          const page = await client
+            .fetchListings(search.result.slice(checked, checked + 10), search.id, true)
+            .catch(() => null);
+          if (revision !== searchRevision.current) return;
+          if (page === null) break;
+          entries = [...entries, ...toPricedListings(page)];
+          publish(entries, checked + 10);
+        }
+        setMore('ready');
       } catch (cause: unknown) {
         if (revision !== searchRevision.current) return;
         const rateLimited = cooldown.start(
@@ -358,6 +398,32 @@ export function PriceCheckScreen({
     }
     setFilters(next);
     setDirty(true);
+  };
+
+  /** Loads the next listings of the finished search, to compare them too. */
+  const checkMore = async () => {
+    if (state.status !== 'done' || state.rest.length === 0) return;
+    const revision = searchRevision.current;
+    setMore('loading');
+    try {
+      const page = await getTradeClient(game).fetchListings(
+        state.rest.slice(0, 10),
+        state.queryId,
+        true,
+      );
+      if (revision !== searchRevision.current) return;
+      const loaded = [...state.loaded, ...toPricedListings(page)];
+      setState({
+        ...state,
+        loaded,
+        listings: compareListings(loaded, state.others),
+        rest: state.rest.slice(10),
+        checked: state.checked + Math.min(10, state.rest.length),
+      });
+      setMore('ready');
+    } catch {
+      if (revision === searchRevision.current) setMore('failed');
+    }
   };
 
   return (
@@ -461,11 +527,6 @@ export function PriceCheckScreen({
               size="page"
               disabled={state.status === 'searching'}
             />
-            <PriceFilterActions
-              filters={filters}
-              onChange={editFilters}
-              disabled={state.status === 'searching' || !validMinimums}
-            />
             <Pressable
               style={styles.button}
               onPress={() => {
@@ -498,7 +559,8 @@ export function PriceCheckScreen({
             <View style={styles.card}>
               <View style={styles.headerRow}>
                 <Text style={styles.cardTitle}>
-                  Trade · {state.total} listing{state.total === 1 ? '' : 's'}
+                  {dirty ? 'Last search' : 'Trade'} · {state.total} listing
+                  {state.total === 1 ? '' : 's'}
                 </Text>
                 {state.summary ? (
                   <Text style={styles.summary}>
@@ -518,40 +580,69 @@ export function PriceCheckScreen({
                 These are current asking prices for comparable listings, not a valuation.
               </Text>
 
-              {state.warnings.map((warning, index) => (
-                <Text key={index} style={[styles.warning, { color: theme.accentText }]}>
+              {(dirty ? [] : state.warnings).map((warning, index) => (
+                <Text
+                  key={index}
+                  style={[
+                    styles.warning,
+                    {
+                      color:
+                        warning.kind === 'search-limit'
+                          ? colors.textSecondary
+                          : theme.accentText,
+                    },
+                  ]}
+                >
                   {warning.message}
                 </Text>
               ))}
 
+              {dirty ? <Text style={styles.hint}>{FILTERS_CHANGED}</Text> : null}
+              {dirty ? null : (
+                <ClosestMatches
+                  listings={state.listings}
+                  others={state.others}
+                  checked={state.checked}
+                  total={state.total}
+                  more={state.rest.length ? more : null}
+                  onMore={() => void checkMore()}
+                />
+              )}
               {state.listings.length === 0 ? (
-                <Text style={styles.hint}>
-                  {filters.some((row) => row.key.startsWith('base:'))
-                    ? 'No matches. Open ⚙ Item filters to lower or untick a minimum, then Search.'
-                    : 'No priced listings matched. Try deselecting a modifier.'}
-                </Text>
+                dirty ? null : (
+                  <Text style={styles.hint}>{noMatchHint(filters)}</Text>
+                )
               ) : (
-                state.listings.map((listing) => (
-                  <View key={listing.id} style={styles.listingRow}>
-                    <Text style={styles.price}>
-                      {listing.amount} {listing.currency}
-                    </Text>
-                    <View
-                      style={[
-                        styles.presenceDot,
-                        listing.presence === 'online'
-                          ? styles.dotOnline
-                          : listing.presence === 'afk'
-                            ? styles.dotAfk
-                            : styles.dotOffline,
-                      ]}
-                    />
-                    <Text style={styles.seller} numberOfLines={1}>
-                      {listing.accountName}
-                    </Text>
-                    <Text style={styles.age}>{relativeAge(listing.indexed)}</Text>
-                  </View>
-                ))
+                // The closest come first; the rest of a long list only adds length.
+                state.listings
+                  .slice(
+                    0,
+                    Math.max(10, state.listings.filter((l) => l.also.length).length),
+                  )
+                  .map((listing) => (
+                    <View key={listing.id}>
+                      <View style={styles.listingRow}>
+                        <Text style={styles.price}>
+                          {listing.amount} {listing.currency}
+                        </Text>
+                        <View
+                          style={[
+                            styles.presenceDot,
+                            listing.presence === 'online'
+                              ? styles.dotOnline
+                              : listing.presence === 'afk'
+                                ? styles.dotAfk
+                                : styles.dotOffline,
+                          ]}
+                        />
+                        <Text style={styles.seller} numberOfLines={1}>
+                          {listing.accountName}
+                        </Text>
+                        <Text style={styles.age}>{relativeAge(listing.indexed)}</Text>
+                      </View>
+                      <AlsoHas listing={listing} />
+                    </View>
+                  ))
               )}
 
               <View style={styles.row}>

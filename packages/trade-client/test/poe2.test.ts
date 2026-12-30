@@ -405,10 +405,9 @@ describe('PoE 2 trade client', () => {
     const sent = JSON.parse(
       calls.find((call) => call.url.includes('/search/'))?.body ?? '{}',
     );
-    expect(sent.query.type).toBeUndefined();
-    expect(sent.query.filters).toMatchObject({
-      type_filters: { filters: { category: { option: 'accessory.ring' } } },
-    });
+    // The base type costs less than the category, which leaves room for more modifiers.
+    expect(sent.query.type).toBe('Sapphire Ring');
+    expect(sent.query.filters?.type_filters?.filters.category).toBeUndefined();
     expect(sent.query.stats[0].filters.map((f: { id: string }) => f.id)).toContain(
       'explicit.stat_3299347043',
     );
@@ -545,7 +544,7 @@ it('compares Agony Cry across staff bases with all four selected rolls', () => {
   });
 });
 
-it('keeps both Tier 1 waystone modifiers with only Monster Life bounded', () => {
+it('leaves the dangers of a Tier 1 waystone for the player to tick', () => {
   const parsed = parseItemText(
     'Item Class: Waystones\nRarity: Rare\nDread Path\nWaystone (Tier 1)\n--------\nWaystone Tier: 1\n--------\n10% more Monster Life\nArea has patches of Shocked Ground',
   );
@@ -573,6 +572,10 @@ it('keeps both Tier 1 waystone modifiers with only Monster Life bounded', () => 
   const filters = buildPriceFilters(parsed.item, index);
   expect(relaxWeakest(filters)).toBeNull();
   const { query } = buildQuery(parsed.item, filters, { game: 'poe2' });
+  expect(query.stats).toEqual([{ type: 'and', filters: [] }]);
+  const ticked = filters.map((row) =>
+    row.kind === 'stat' ? { ...row, selected: true, min: row.value } : row,
+  );
   expect(query.filters).toMatchObject({
     type_filters: {
       filters: { category: { option: 'map.waystone' }, rarity: { option: 'rare' } },
@@ -580,7 +583,7 @@ it('keeps both Tier 1 waystone modifiers with only Monster Life bounded', () => 
     misc_filters: { filters: { corrupted: { option: 'false' } } },
     map_filters: { filters: { map_tier: { min: 1, max: 1 } } },
   });
-  expect(query.stats).toEqual([
+  expect(buildQuery(parsed.item, ticked, { game: 'poe2' }).query.stats).toEqual([
     {
       type: 'and',
       filters: [
@@ -651,7 +654,7 @@ it('retains the twice corrupted flag on magic waystones', () => {
     misc_filters: {
       filters: { corrupted: { option: 'true' }, twice_corrupted: { option: 'true' } },
     },
-    map_filters: { filters: { map_revives: { min: 2 }, map_tier: { min: 10, max: 10 } } },
+    map_filters: { filters: { map_tier: { min: 10, max: 10 } } },
   });
 });
 

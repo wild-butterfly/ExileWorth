@@ -1,0 +1,15 @@
+Item Class: Boots
+Rarity: Rare
+Hypnotic Pace
+Dragonscale Boots
+--------
+Evasion Rating: 244
+--------
+Requires: Level 75, 101 Dex
+--------
+Item Level: 80
+--------
+30% increased Movement Speed
+15% increased Rarity of Items found
++34% to Fire Resistance
+60% reduced Shock duration on you

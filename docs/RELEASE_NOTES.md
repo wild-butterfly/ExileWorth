@@ -1,11 +1,13 @@
-PoE 2 tablet price checks now match the tablet type and exact number of remaining uses. Open ⚙ Item filters to change the type on non-unique tablets, enter a missing count or untick Uses remaining to compare all counts.
+The official trade site now limits how complex a search can be. In PoE 1 and PoE 2, searches with more than about three or four modifiers were rejected with “Query is too complex”. This update makes price checks work within that limit.
 
-Waystone searches match the tier, up to three farming bonuses, extra monster damage and ground effects. Jewel searches prioritize strong rolls and distinguish unique variants. Untick the exact seed to compare other seeds for the same figure.
+**Searches that fit.** ExileWorth searches the most valuable modifiers first and tells you which filters it left out. It then checks up to 40 listings for the modifiers that didn’t fit, puts the closest matches first and names what each one is missing. Choose **Check more** to compare another ten.
 
-Supported omens, uncut gems and eligible support gems now use completed Currency Exchange trades in your league when available. Hourly averages can differ from current orders. If there is no usable completed price, the app can fall back to bulk offers or trade listings.
+**Better modifiers ticked for you.** On rare and magic gear, tier 1 to 3 rolls go first, along with item rarity and attack speed. Resistances and added damage lead on rings; skill levels, item rarity and Spirit lead on amulets. You can still tick, untick or edit any modifier.
 
-While ExileWorth is running in the background, opening Steam or launching Path of Exile can restore the main window. Enable Open at login on Mac or Start with Windows to keep ExileWorth available after signing in.
+**Waystones** search by tier, Pack Size, Monster Effectiveness, Item Rarity, Monster Rarity and Waystone Drop Chance instead of their dangerous modifiers.
 
-On Mac, the Runeshape guide now keeps the instructions next to the screenshot when space allows. Go to Settings → Help → Report an issue to send feedback on GitHub.
+**Inscribed Ultimatums** match the trial hint, number of trials and area level. **Djinn Barya** match the number of trials and area level.
 
-Thanks to the players who reported the tablet matching issue and helped test these improvements.
+**Exchange prices** for omens, currency and similar items can be shown in Exalted, Chaos or Divine Orbs. ExileWorth remembers your choice. PoE 1 offers Chaos and Divine.
+
+If there are no matches, untick a modifier or lower its minimum, then search again. Total Resistance and Total Attributes can stand in for several separate rolls.

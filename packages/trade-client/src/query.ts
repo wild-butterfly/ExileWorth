@@ -1,10 +1,10 @@
+import { hintOf, isTrialKey, trialAreas, trialKeyFilters } from './trialKeys';
 import { rankJewelPairs, jewelVariant, missingVariant } from './jewels';
 import {
   selectWaystoneRewards,
   isWaystone,
   waystoneTier,
   waystoneTotals,
-  waystoneHazard,
 } from './waystones';
 import { tabletType, tabletRows, usesStat } from './tablets';
 import { knownTradeCategory, tradeCategory } from './category';
@@ -47,6 +47,8 @@ export type PropertyFilterId =
   | 'map_magic_monsters'
   | 'map_rare_monsters'
   | 'area_level'
+  | 'trials'
+  | 'ultimatum_hint'
   | 'unidentified_tier'
   | 'sanctum_gold'
   | 'stack_size'
@@ -89,6 +91,8 @@ export interface SelectableFilter {
   /** Human-readable text as shown on the item. */
   readonly label: string;
   readonly selected: boolean;
+  /** Ticked by the player, so a search that must shrink keeps it first. */
+  readonly picked?: boolean;
   readonly value: number | null;
   readonly min: number | null;
   readonly max: number | null;
@@ -151,6 +155,101 @@ const PRESELECT_RULES: readonly PreselectRule[] = [
 ];
 
 const MAX_PRESELECTED = 3;
+/**
+ * Jewellery has no totals to search, so more of its modifiers fit the limit.
+ * Five would too, but that many exact rolls rarely match any listing.
+ */
+export const MAX_JEWELLERY = 4;
+/** A resistance roll on jewellery, just below its damage. */
+export const JEWELLERY_RESISTANCE = 78;
+
+/** What PoE 2 rings, amulets and belts are bought for, best first. */
+const JEWELLERY_RULES: readonly PreselectRule[] = [
+  { pattern: /^\d+% increased (?:\w+ ){0,2}Damage\b(?! taken)/i, weight: 80 },
+  { pattern: /^\+\d+% to .*Resistances?$/i, weight: JEWELLERY_RESISTANCE },
+  // Welcome on a good ring, but never the reason to buy one.
+  { pattern: /^Leech(?:es)? [\d.]+% of .* as (?:Life|Mana)$/i, weight: 16 },
+  { pattern: /^Remnants\b/i, weight: 15 },
+];
+
+/** Amulets carry modifiers other jewellery cannot, and buyers want those first. */
+const AMULET_RULES: readonly PreselectRule[] = [
+  { pattern: /^\+\d+% to Quality of all Skills$/i, weight: 99 },
+  { pattern: /^\+\d+ to Spirit$/i, weight: 98 },
+  { pattern: /increased Rarity of Items found/i, weight: 97 },
+  { pattern: /^\+\d+ to Level of all .*Skills?(?: Gems)?$/i, weight: 96 },
+  {
+    pattern: /^\+\d+ to (?:all Attributes|Strength|Dexterity|Intelligence)\b/i,
+    weight: 77,
+  },
+  // Life from tier 3 up, as elsewhere, but after what amulets are bought for.
+  { pattern: /^\+\d+ to maximum Life$/i, weight: 76 },
+];
+
+/**
+ * PoE 2 buyers pay for item rarity on any gear: more than for a single
+ * resistance or added damage, less than for movement speed.
+ */
+const RARITY_WEIGHT = 55;
+const RARITY = /^\d+(?:\.\d+)?% increased Rarity of Items found$/i;
+
+/**
+ * Life and mana sell an item only at tiers 1 to 3. A lower roll is usually
+ * filler on an item bought for its other modifiers.
+ */
+export const LIFE_OR_MANA = /^[+-]?\d+ to maximum (Life|Mana)$/i;
+const LOWEST_GOOD_TIER = 3;
+/** Above a single resistance, below item rarity. */
+const HIGH_MANA_WEIGHT = 52;
+
+/**
+ * High tiers sell gear, so a tier 1 to 3 roll no rule names still counts: just
+ * above a single resistance, or lower when few builds look for it.
+ */
+const HIGH_TIER_WEIGHT = 45;
+const MINOR_WEIGHT = 35;
+const MAGNITUDE = /increased (?:Magnitude of|\w+ Magnitude\b)/i;
+const MINOR = /\bAccuracy\b|\bDuration\b/i;
+/** Not worth a place in the search at any tier. */
+const FILLER =
+  /Light Radius|Threshold|Thorns|Regeneration|\bKill(?:ed)?\b|Flask|Charm|Reflect/i;
+const ROLLED_TYPES = ['explicit', 'fractured', 'desecrated', 'crafted'];
+/** Below this, a roll is only picked when the item has nothing better. */
+export const STRONG_WEIGHT = 1;
+/** Sought after at any tier. */
+const ANY_TIER = /% increased (?:Rarity of Items found|Attack Speed)$/i;
+
+/** Above Mana of unknown tier, below every resistance. */
+const ATTRIBUTE_WEIGHT = 30;
+const ATTRIBUTE =
+  /^[+-]?\d+ to (?:all Attributes|(?:Strength|Dexterity|Intelligence)(?: and (?:Strength|Dexterity|Intelligence))?)$/i;
+
+const ATTRIBUTE_REQUIREMENTS = /^\d+% (?:reduced|increased) Attribute Requirements$/i;
+
+const DEFENCE =
+  '(?:Armour|Evasion(?: Rating)?|(?:maximum )?Energy Shield|(?:Runic )?Ward)';
+/** A roll that only raises defences the item already prints as totals. */
+export const DEFENCE_ROLL = new RegExp(
+  `^(?:[+-]?\\d+ to|\\d+(?:\\.\\d+)?% increased) ${DEFENCE}(?:(?:, | and )${DEFENCE})*$`,
+  'i',
+);
+
+/** "Adds 72 to 128 Chaos damage", in any damage type and to any target. */
+export const ADDED_DAMAGE = /^Adds (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?) (.*\bDamage\b.*)$/i;
+/** Added damage makes gear, so only life, gem levels and big multipliers beat it. */
+const ADDED_DAMAGE_WEIGHT = 75;
+/** Puts a unique's added damage ahead of how well its other modifiers rolled. */
+const UNIQUE_DAMAGE_BONUS = 600;
+/** A roll that raises the damage per second a weapon is compared on. */
+const DAMAGE_ROLL =
+  /^(?:Adds [\d.]+ to [\d.]+ \w+ Damage|\d+% increased (?:\w+ Damage|Attack Speed))$/i;
+
+/** Whether the item prints the totals its local defence rolls feed into. */
+function printsDefences(item: ParsedItem): boolean {
+  if (item.kind !== 'equipment' || !usesLocalStats(item)) return false;
+  const p = item.properties;
+  return !!(p?.armour || p?.evasion || p?.energyShield || p?.ward);
+}
 
 /**
  * Item classes that never carry the item's own defences or weapon stats, so
@@ -272,10 +371,20 @@ const DEFAULT_TOTALS = new Set<PropertyFilterId>([
   'spirit',
 ]);
 
+const DAMAGE_TOTALS = new Set<PropertyFilterId>(['pdps', 'edps', 'dps']);
+const DEFENCE_TOTALS = new Set<PropertyFilterId>(['ar', 'ev', 'es', 'ward']);
+
 function propertyFilters(item: ParsedItem, game: Game): SelectableFilter[] {
   if (item.kind === 'map') return isWaystone(item, game) ? [] : mapTotals(item, game);
   if (item.kind !== 'equipment') return [];
   const properties = item.properties ?? {};
+  // Rolled defences are part of what the item sells for, so their total
+  // speaks for those rolls. A plain base's defences say much less.
+  const rolled = (pattern: RegExp) =>
+    (item.rarity === 'rare' || item.rarity === 'magic') &&
+    item.modifiers.some((mod) => mod.type !== 'rune' && pattern.test(mod.text));
+  const rolledDefences = printsDefences(item) && rolled(DEFENCE_ROLL);
+  const rolledDamage = rolled(DAMAGE_ROLL);
   return PROPERTY_ROWS.flatMap((row) => {
     if (game !== 'poe2' && (row.id === 'spirit' || row.id === 'total_augment_sockets'))
       return [];
@@ -297,7 +406,11 @@ function propertyFilters(item: ParsedItem, game: Game): SelectableFilter[] {
         value,
         min: value,
         max: null,
-        weight: 0,
+        weight:
+          (rolledDefences && DEFENCE_TOTALS.has(row.id)) ||
+          (rolledDamage && DAMAGE_TOTALS.has(row.id))
+            ? 100
+            : 0,
       },
     ];
   });
@@ -454,6 +567,16 @@ function baseFilters(item: ParsedItem, game: Game): SelectableFilter[] {
   return [...rows, ...conditionRows(item, game), ...optional];
 }
 
+/** PoE 2 rings, amulets and belts other than uniques, which have rules of their own. */
+export function isJewellery(item: ParsedItem, game: Game): boolean {
+  return (
+    game === 'poe2' &&
+    item.kind === 'equipment' &&
+    item.rarity !== 'unique' &&
+    !!knownTradeCategory(game, item.itemClass, item.baseType)?.startsWith('accessory.')
+  );
+}
+
 /** Whether this item's modifiers should resolve to the "(Local)" stats. */
 function usesLocalStats(item: ParsedItem): boolean {
   if (item.kind !== 'equipment') return false;
@@ -495,6 +618,62 @@ function preselectWeight(
     (tier === 1 ? 65 : tier === 2 ? 30 : 0) +
     Math.round(quality * 25)
   );
+}
+
+/** The preselect weight on rare and magic items: tiers 1 to 3 first, where the copy has them. */
+function rareWeight(...args: Parameters<typeof ruleWeight>): number {
+  const [modifier, , defences, jewel, jewellery, , values] = args;
+  const { text, type, annotation } = modifier;
+  const weight = ruleWeight(...args);
+  if (jewel || !ROLLED_TYPES.includes(type) || (defences && DEFENCE_ROLL.test(text)))
+    return weight;
+  const tier = annotation?.tier;
+  if (weight === 0) {
+    if (LIFE_OR_MANA.test(text)) return 0;
+    if (tier === undefined) return MAGNITUDE.test(text) ? HIGH_TIER_WEIGHT : 0;
+    if (tier > LOWEST_GOOD_TIER || values.length !== 1) return 0;
+    if (directionSensitive(text, values[0]!) || FILLER.test(text)) return 0;
+    return MINOR.test(text) ? MINOR_WEIGHT : HIGH_TIER_WEIGHT;
+  }
+  // Resistances on jewellery are bought for their sum, whatever each one rolled.
+  const summed = jewellery && / Resistances?$/i.test(text);
+  return tier === undefined || tier <= LOWEST_GOOD_TIER || summed || ANY_TIER.test(text)
+    ? weight
+    : weight / 1000;
+}
+
+function ruleWeight(
+  modifier: Modifier,
+  game: Game,
+  defences: boolean,
+  jewel: boolean,
+  jewellery: boolean,
+  amulet: boolean,
+  values: readonly number[],
+): number {
+  const { text } = modifier;
+  if (jewellery) {
+    // Every ring of the same base has the implicit, so it says little.
+    if (modifier.type === 'implicit') return Math.min(10, preselectWeight(modifier));
+    const rules = amulet ? [...AMULET_RULES, ...JEWELLERY_RULES] : JEWELLERY_RULES;
+    const rule = rules.find(({ pattern }) => pattern.test(text));
+    const tier = LIFE_OR_MANA.test(text) ? modifier.annotation?.tier : undefined;
+    if (rule) return tier !== undefined && tier > LOWEST_GOOD_TIER ? 0 : rule.weight;
+  }
+  if (defences && DEFENCE_ROLL.test(text)) return 0;
+  if (defences && ATTRIBUTE.test(text)) return ATTRIBUTE_WEIGHT;
+  if (!jewel) {
+    if (ADDED_DAMAGE.test(text)) return ADDED_DAMAGE_WEIGHT;
+    if (game === 'poe2' && RARITY.test(text)) return RARITY_WEIGHT;
+    // Only the advanced item text prints tiers; without one, the usual rule stands.
+    const pool = LIFE_OR_MANA.exec(text)?.[1]?.toLowerCase();
+    const tier = modifier.annotation?.tier;
+    if (pool && tier !== undefined) {
+      if (tier > LOWEST_GOOD_TIER) return 0;
+      if (pool === 'mana') return HIGH_MANA_WEIGHT;
+    }
+  }
+  return preselectWeight(modifier, jewel, values);
 }
 
 // Prefer high rolls within a known range. With a plain copy, prioritise
@@ -542,6 +721,7 @@ export function buildFilters(
 ): SelectableFilter[] {
   const game = options.game ?? stats.game;
   if (item.kind === 'gem') return baseFilters(item, game);
+  if (isTrialKey(item, game)) return trialKeyFilters(item);
   if (item.kind !== 'equipment' && item.kind !== 'map' && item.kind !== 'catalogue')
     return [];
 
@@ -562,6 +742,12 @@ export function buildFilters(
     preselectAllowed &&
     knownTradeCategory(game, item.itemClass, item.baseType) === 'map.tablet';
   const local = usesLocalStats(item);
+  const defences = printsDefences(item);
+  const jewellery = preselectAllowed && isJewellery(item, game);
+  const amulet =
+    jewellery &&
+    item.kind === 'equipment' &&
+    knownTradeCategory(game, item.itemClass, item.baseType) === 'accessory.amulet';
   const staff =
     game === 'poe2' &&
     item.kind === 'equipment' &&
@@ -591,6 +777,8 @@ export function buildFilters(
     attackSpeed: boolean;
     label: string;
     value: number | null;
+    /** Set on added damage, which one row can total over several modifiers. */
+    damage?: { low: number; high: number; rolls: number };
     weight: number;
     option?: number;
     equivalentOptions?: readonly number[];
@@ -603,6 +791,8 @@ export function buildFilters(
     if (index < consumed) return;
     // Also protect callers passing a previously parsed item to the matcher.
     if (isModifierReminder(modifier.text)) return;
+    // Nobody pays for these, so they are neither offered nor reported missing.
+    if (item.kind === 'equipment' && ATTRIBUTE_REQUIREMENTS.test(modifier.text)) return;
     // Attack speed modifies the item's own attack rate only on weapons.
     // Gloves can have local defences and a global attack speed roll together.
     const attackSpeed =
@@ -665,14 +855,27 @@ export function buildFilters(
     }
     if (tablet && (match.id === usesStat || /uses? remaining/i.test(modifier.text)))
       return;
+    // The trade site compares the average of an added damage roll, and the sum
+    // when an item has several of the same kind, so they share one row.
+    const added = match.values.length === 2 ? ADDED_DAMAGE.exec(modifier.text) : null;
+    const damage = added && { low: Number(added[1]), high: Number(added[2]), rolls: 1 };
+    const same =
+      damage && candidates.find((row) => row.damage && row.statId === match.id);
+    if (damage && same?.damage) {
+      damage.low += same.damage.low;
+      damage.high += same.damage.high;
+      damage.rolls += same.damage.rolls;
+      same.damage = damage;
+      same.label = `Adds ${damage.low} to ${damage.high} ${added![3]}`;
+      same.value = (damage.low + damage.high) / 2;
+      same.tooltip = `Total of ${damage.rolls} modifiers. The trade site compares the average.`;
+      return;
+    }
     const variant = uniqueJewel
       ? jewelVariant(item.baseType, modifier.text, match)
       : undefined;
-    const hazard =
-      waystone &&
-      (waystoneHazard(modifier.text) || /^\d+% more Monster Life$/i.test(modifier.text));
     candidates.push({
-      ...(variant?.required || hazard ? { required: true } : {}),
+      ...(variant?.required ? { required: true } : {}),
       ...(variant?.exact ? { exact: true } : {}),
       ...(variant?.seed ? { seed: true } : {}),
       key: `${index}:${match.id}`,
@@ -680,7 +883,8 @@ export function buildFilters(
       attackSpeed,
       ...(match.inverted ? { inverted: true } : {}),
       label: modifier.text.replace(/\s+/g, ' '),
-      value: match.values[0] ?? null,
+      value: damage ? (damage.low + damage.high) / 2 : (match.values[0] ?? null),
+      ...(damage ? { damage } : {}),
       ...(match.values.length === 0 &&
       /^(?:Map|Area) contains \d+ additional /i.test(modifier.text)
         ? { tooltip: 'Trade checks for this modifier without a minimum count.' }
@@ -693,16 +897,20 @@ export function buildFilters(
                 ? ' (' + modifier.range.min + '–' + modifier.range.max + ')'
                 : ''),
           }
-        : unique && modifier.range
-          ? { tooltip: 'Roll range ' + modifier.range.min + '–' + modifier.range.max }
-          : {}),
+        : damage
+          ? { tooltip: 'The trade site compares the average of the two numbers.' }
+          : unique && modifier.range
+            ? { tooltip: 'Roll range ' + modifier.range.min + '–' + modifier.range.max }
+            : {}),
       // PoE 2 runes and soul cores are socketed by the player and can be
       // swapped at will, so they never argue for a search on their own.
       weight:
         unique && match.option === undefined
-          ? uniqueWeight(modifier, match.values)
+          ? damage && !uniqueJewel
+            ? uniqueWeight(modifier, [damage.low]) && UNIQUE_DAMAGE_BONUS
+            : uniqueWeight(modifier, match.values)
           : preselectAllowed && !(game === 'poe2' && modifier.type === 'rune')
-            ? preselectWeight(modifier, jewel, match.values)
+            ? rareWeight(modifier, game, defences, jewel, jewellery, amulet, match.values)
             : 0,
       ...(uniqueJewel && match.equivalentOptions
         ? { equivalentOptions: match.equivalentOptions }
@@ -729,7 +937,12 @@ export function buildFilters(
     [...candidates]
       .filter((candidate) => !candidate.required && candidate.weight > 0)
       .sort((a, b) => b.weight - a.weight)
-      .slice(0, MAX_PRESELECTED)
+      // Low tiers would only hide listings, unless the item has nothing else.
+      .filter(
+        ({ weight }, _, [best]) =>
+          weight >= STRONG_WEIGHT || best!.weight < STRONG_WEIGHT,
+      )
+      .slice(0, jewellery ? MAX_JEWELLERY : MAX_PRESELECTED)
       .map((candidate) => candidate.key),
   );
 
@@ -887,7 +1100,7 @@ export function buildQuery(
     item.kind === 'equipment' &&
     item.rarity === 'unique' &&
     /^Jewels?$/i.test(item.itemClass);
-  const stats: StatFilter[] = [];
+  const ranked: { stat: StatFilter; weight: number; picked: boolean }[] = [];
   const alternatives: TradeQuery['query']['stats'][number][] = [];
   for (const filter of filters) {
     if (
@@ -929,13 +1142,28 @@ export function buildQuery(
         value: { min: 1 },
         filters: filter.equivalentOptions.map(entry),
       });
-    } else stats.push(entry(filter.option));
+    } else
+      ranked.push({
+        stat: entry(filter.option),
+        weight: filter.weight,
+        picked: filter.picked ?? false,
+      });
   }
+  // A search over the trade site's limit loses its last modifiers, so those the
+  // player ticked go first. The strongest follow where few fit: beside a
+  // leading total, and on jewellery, which is searched on more of them.
+  const total = leadingTotal(filters);
+  const strongestFirst = !!total || isJewellery(item, options.game ?? 'poe1');
+  ranked.sort(
+    (a, b) =>
+      Number(b.picked) - Number(a.picked) || (strongestFirst ? b.weight - a.weight : 0),
+  );
+  const stats = ranked.map(({ stat }) => stat);
 
   const game = options.game ?? 'poe1';
-  const conditions = itemConditions(item, game, filters).filter(
-    (row) => row.choice !== 'any',
-  );
+  const conditions = (
+    isTrialKey(item, game) ? [] : itemConditions(item, game, filters)
+  ).filter((row) => row.choice !== 'any');
   const rarity = conditions.find((row) => row.id === 'rarity')?.choice;
   for (const { id } of conditions) {
     if (id.startsWith('pseudo.')) stats.push({ id });
@@ -978,6 +1206,8 @@ export function buildQuery(
 
     case 'map':
     case 'equipment': {
+      if (item.kind === 'equipment' && isTrialKey(item, options.game ?? 'poe1'))
+        return { query: { ...base, type: item.baseType }, sort: { price: 'asc' } };
       if (item.rarity === 'unique' && (rarity === 'unique' || rarity === 'uniquefoil')) {
         const identity = baseTypes?.identity(item.name);
         const named = item.name !== item.baseType;
@@ -1017,6 +1247,8 @@ export function buildQuery(
       return {
         query: { ...base, ...(exactBase ? { type: resolved } : {}) },
         sort: { price: 'asc' },
+        ...(!exactBase && baseTypes?.isKnown(resolved) ? { base: resolved } : {}),
+        ...(total ? { total } : {}),
       };
     }
 
@@ -1028,6 +1260,20 @@ export function buildQuery(
       );
     }
   }
+}
+
+/**
+ * The rolled defence or damage total to search ahead of the modifiers. One is
+ * enough: on the same base type, armour, evasion and energy shield rise
+ * together, and the highest damage total includes the others.
+ */
+function leadingTotal(filters: readonly SelectableFilter[]): string | undefined {
+  return filters
+    .filter(
+      (row) =>
+        row.selected && row.kind === 'property' && row.weight > 0 && row.min !== null,
+    )
+    .sort((a, b) => b.min! - a.min!)[0]?.property;
 }
 
 /**
@@ -1043,21 +1289,19 @@ export function buildQuery(
  * stops describing it at all. Only once a filter has no bound left does it
  * come off, so the search degrades toward a looser description of the same
  * item rather than collapsing to the bare base type. Returns `null` when
- * nothing is left to relax.
+ * nothing is left to relax. Filters the last search left out are skipped:
+ * loosening those would only repeat it.
  */
 export function relaxWeakest(
   filters: readonly SelectableFilter[],
+  omitted: readonly string[] = [],
 ): SelectableFilter[] | null {
-  const bounded = filters.filter(
+  const searched = filters.filter(
     (filter) =>
-      filter.selected &&
-      filter.relaxable !== false &&
-      (filter.min !== null || filter.max !== null),
+      filter.selected && filter.relaxable !== false && !omitted.includes(filter.statId),
   );
-  const pool =
-    bounded.length > 0
-      ? bounded
-      : filters.filter((f) => f.selected && f.relaxable !== false);
+  const bounded = searched.filter((filter) => filter.min !== null || filter.max !== null);
+  const pool = bounded.length > 0 ? bounded : searched;
   if (pool.length === 0) return null;
 
   let weakest = pool[0] as SelectableFilter;
@@ -1145,8 +1389,16 @@ function queryFilterGroups(
       add('map_filters', { map_tier: { min: tier, max: tier } });
   }
   const sockets: Record<string, number> = {};
-  for (const filter of filters) {
+  // When a waystone search has to drop rewards, the weakest go first.
+  const ordered = isWaystone(item, game)
+    ? [...filters].sort((a, b) => b.weight - a.weight)
+    : filters;
+  for (const filter of ordered) {
     if (!filter.selected || filter.kind !== 'property' || filter.property === undefined) {
+      continue;
+    }
+    if (filter.property === 'ultimatum_hint') {
+      add('map_filters', { ultimatum_hint: { option: hintOf(item) } });
       continue;
     }
     const bound: { min?: number; max?: number } = {};
@@ -1196,8 +1448,25 @@ function queryFilterGroups(
         add('map_filters', { [property]: bound });
         break;
       case 'area_level':
-        add(game === 'poe1' ? 'map_filters' : 'misc_filters', { [property]: bound });
+      case 'trials': {
+        const group = game === 'poe1' ? 'map_filters' : 'misc_filters';
+        const limits: typeof bound | null =
+          property === 'trials' ? trialAreas(item, bound.min!) : bound;
+        if (!limits)
+          throw new TradeError('not_searchable', 'No trial key has that many trials.');
+        const other = groups[group]?.filters.area_level as typeof bound | undefined;
+        const min = Math.max(limits.min ?? 0, other?.min ?? 0);
+        const max = Math.min(limits.max ?? Infinity, other?.max ?? Infinity);
+        if (min > max)
+          throw new TradeError(
+            'not_searchable',
+            'That area level has a different number of trials. Untick one of them.',
+          );
+        add(group, {
+          area_level: { ...(min ? { min } : {}), ...(max < Infinity ? { max } : {}) },
+        });
         break;
+      }
       case 'sanctum_gold':
         if (game === 'poe2') add('misc_filters', { [property]: bound });
         break;

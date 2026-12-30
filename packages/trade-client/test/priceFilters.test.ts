@@ -110,10 +110,14 @@ describe('shared editable price filters', () => {
         ...r,
         selected: r.statId === 'explicit.2' || r.key === 'combined:elemental-resistance',
       }));
-      expect(buildQuery(rolled, selected, { game }).query.stats[0]?.filters).toEqual([
-        { id: 'pseudo.pseudo_total_elemental_resistance', value: { min: 30 } },
-        { id: 'explicit.2', value: { min: 14 } },
-      ]);
+      const sent = buildQuery(rolled, selected, { game }).query.stats[0]?.filters;
+      expect(sent).toHaveLength(2);
+      expect(sent).toEqual(
+        expect.arrayContaining([
+          { id: 'pseudo.pseudo_total_elemental_resistance', value: { min: 30 } },
+          { id: 'explicit.2', value: { min: 14 } },
+        ]),
+      );
     },
   );
 });

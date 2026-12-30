@@ -1,6 +1,13 @@
 import { knownTradeCategory } from './category';
 import type { ParsedItem } from '@vaaluation/shared-types';
-import { buildFilters, type SelectableFilter } from './query';
+import {
+  JEWELLERY_RESISTANCE,
+  MAX_JEWELLERY,
+  STRONG_WEIGHT,
+  buildFilters,
+  isJewellery,
+  type SelectableFilter,
+} from './query';
 import type { StatIndex } from './stats';
 
 export function applyMinimumPreset(
@@ -52,6 +59,27 @@ export function matchingMinimumPreset(
       ),
     ) ?? null
   );
+}
+
+/** Shown instead of a result's notes once the filters no longer match it. */
+export const FILTERS_CHANGED = 'Filters changed. Press Search to update prices.';
+
+/** What to try after a search found nothing, naming any total worth swapping in. */
+export function noMatchHint(filters: readonly SelectableFilter[]): string {
+  const totals = filters
+    .filter(
+      (row) =>
+        row.key.startsWith('combined:') &&
+        !row.selected &&
+        filters.some((other) => other.selected && row.combinedKeys?.includes(other.key)),
+    )
+    .map((row) => row.label.replace(/:.*$/, ''));
+  const swap = totals.length
+    ? ` Or tick ${totals.join(' or ')} instead of the exact roll.`
+    : '';
+  return filters.some((row) => row.key.startsWith('base:'))
+    ? `No matches. Lower or untick a minimum, then Search.${swap}`
+    : 'No priced listings matched. Try deselecting a modifier.';
 }
 
 // A roll to all attributes contributes three times its value. The trade
@@ -161,5 +189,33 @@ export function buildPriceFilters(
     combinedKeys: elementalKeys,
     tooltip: breakdown,
   });
-  return filters;
+  return isJewellery(item, stats.game) ? preferResistanceTotal(filters) : filters;
+}
+
+/**
+ * Searches several resistance rolls on jewellery as their total. It takes one
+ * place instead of one for each roll, which leaves room for the item's other
+ * modifiers, and matches listings that reach the same sum in another way.
+ */
+function preferResistanceTotal(filters: SelectableFilter[]): SelectableFilter[] {
+  const total = filters.find((row) => row.key === 'combined:elemental-resistance')!;
+  const keys = new Set(total.combinedKeys);
+  const rolls = filters.filter(
+    (row) => keys.has(row.key) && row.weight >= JEWELLERY_RESISTANCE,
+  );
+  if (rolls.length < 2) return filters;
+  const chosen = new Set(
+    filters
+      .filter((row) => row.kind === 'stat' && row.weight >= STRONG_WEIGHT)
+      .filter((row) => !row.key.startsWith('combined:') && !keys.has(row.key))
+      .sort((a, b) => b.weight - a.weight)
+      .slice(0, MAX_JEWELLERY - 1),
+  );
+  return filters.map((row) =>
+    row === total
+      ? { ...row, selected: true, weight: JEWELLERY_RESISTANCE }
+      : row.kind === 'stat' && row.weight > 0
+        ? { ...row, selected: chosen.has(row) }
+        : row,
+  );
 }

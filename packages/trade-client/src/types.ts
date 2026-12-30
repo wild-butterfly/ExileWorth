@@ -27,6 +27,10 @@ export interface SearchResponse {
   /** Result hashes, most relevant first for the requested sort. */
   readonly result: readonly string[];
   readonly total: number;
+  /** Filters left out to fit the trade site's complexity limit, by API id. */
+  readonly omitted?: readonly string[];
+  /** Base type searched in place of the whole item category, to fit the limit. */
+  readonly matchedBase?: string;
 }
 
 export interface ListingPrice {
@@ -64,6 +68,13 @@ export interface FetchResultItem {
   readonly ilvl?: number;
   readonly corrupted?: boolean;
   readonly identified?: boolean;
+  readonly rolls?: readonly ListingRoll[];
+}
+
+/** One rolled modifier of a listed item, by its stat number. */
+export interface ListingRoll {
+  readonly stat: string;
+  readonly value: number;
 }
 
 export interface FetchResult {
@@ -104,10 +115,25 @@ export interface TradeQuery {
     readonly filters?: Record<string, unknown>;
   };
   readonly sort: { readonly price: 'asc' };
+  /**
+   * The item's own base type, for a search by category. Never sent as is: a
+   * search over the complexity limit may use it as the cheaper `type`.
+   */
+  readonly base?: string;
+  /**
+   * API id of the rolled defence or damage total that outranks the modifiers when the
+   * search has to shrink. Never sent.
+   */
+  readonly total?: string;
 }
 
 export type TradeErrorCode =
-  'rate_limited' | 'network' | 'unexpected_response' | 'not_searchable' | 'http_error';
+  | 'rate_limited'
+  | 'network'
+  | 'unexpected_response'
+  | 'not_searchable'
+  | 'too_complex'
+  | 'http_error';
 
 export class TradeError extends Error {
   constructor(
