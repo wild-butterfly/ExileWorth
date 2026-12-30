@@ -36,8 +36,14 @@ separately, its robots.txt can also advertise this project's sitemap.
 `website/llms.txt` is a plain-text summary of ExileWorth for AI assistants and
 their search tools. Keep its facts, download links and guide list in step with
 the README and website whenever a release or guide changes. The
+`guides/features/` page is the full list of what each game and platform supports.
+When a release adds or changes a feature, update that page, `llms.txt` and the
+`featureList` on the homepage together. The
 `guides/mac-price-checker/` comparison cites other tools' GitHub release files;
 re-check them and update the "Checked" date when editing that page.
+
+AI assistants often answer "best PoE 2 price checker" from third-party tool lists.
+Changes to this site cannot add ExileWorth to those lists.
 
 ## Content maintenance
 

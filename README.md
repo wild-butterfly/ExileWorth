@@ -59,13 +59,17 @@ For identified uniques, ExileWorth selects numeric rolls, prioritizing up to thr
 
 ## Features
 
-| Tool                                                                                                                   | In the game                                                                                                  |
-| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| [In-game item price checker](https://wild-butterfly.github.io/ExileWorth/guides/price-check/)                          | Compare rare gear, normal bases and unique rolls. Filter by identification, corruption, quality and sockets. |
-| [Expedition Runeshape Combinations](https://wild-butterfly.github.io/ExileWorth/guides/poe2-expedition-price-checker/) | Pin the panel and scroll through rewards to find the most valuable stack.                                    |
-| [Item price alerts](https://wild-butterfly.github.io/ExileWorth/guides/item-price-alerts/)                             | Save a Watchlist search for desktop alerts at your target price or open Live Search on the trade site.       |
-| [Trade overlay](https://wild-butterfly.github.io/ExileWorth/guides/trade-overlay/)                                     | See buyer whispers in game, invite a player, request a trade or send a quick reply.                          |
-| [Currency Exchange history](https://wild-butterfly.github.io/ExileWorth/guides/price-check/#currency-history)          | Review completed trades, 24-hour volume and price history over 24 hours, 7 days or 30 days.                  |
+[See every item type ExileWorth can price check in PoE 1 and PoE 2](https://wild-butterfly.github.io/ExileWorth/guides/features/).
+
+| Tool                                                                                                                   | In the game                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| [In-game item price checker](https://wild-butterfly.github.io/ExileWorth/guides/price-check/)                          | Compare rare gear, normal bases and unique rolls. Filter by identification, corruption, quality and sockets.                   |
+| [Waystones, tablets and trial keys](https://wild-butterfly.github.io/ExileWorth/guides/features/#items)                | Search PoE 2 waystones by tier and rewards, tablets by uses left, and Inscribed Ultimatums or Djinn Barya by number of trials. |
+| [Omen and currency prices](https://wild-butterfly.github.io/ExileWorth/guides/features/#currency-prices)               | See completed Currency Exchange prices in Exalted, Chaos or Divine Orbs. PoE 1 offers Chaos and Divine.                        |
+| [Expedition Runeshape Combinations](https://wild-butterfly.github.io/ExileWorth/guides/poe2-expedition-price-checker/) | Pin the panel and scroll through rewards to find the most valuable stack.                                                      |
+| [Item price alerts](https://wild-butterfly.github.io/ExileWorth/guides/item-price-alerts/)                             | Save a Watchlist search for desktop alerts at your target price or open Live Search on the trade site.                         |
+| [Trade overlay](https://wild-butterfly.github.io/ExileWorth/guides/trade-overlay/)                                     | See buyer whispers in game, invite a player, request a trade or send a quick reply.                                            |
+| [Currency Exchange history](https://wild-butterfly.github.io/ExileWorth/guides/price-check/#currency-history)          | Review completed trades, 24-hour volume and price history over 24 hours, 7 days or 30 days.                                    |
 
 <details>
 <summary><strong>Screenshots and examples</strong></summary>
